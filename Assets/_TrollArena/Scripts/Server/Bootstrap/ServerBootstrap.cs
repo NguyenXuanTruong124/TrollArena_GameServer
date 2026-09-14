@@ -1,3 +1,4 @@
+using TrollArena.Server.Connection;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -5,6 +6,7 @@ namespace TrollArena.Server.Bootstrap
 {
     public class ServerBootstrap : MonoBehaviour
     {
+        [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
         private void Start()
         {
 #if UNITY_SERVER
@@ -14,7 +16,8 @@ namespace TrollArena.Server.Bootstrap
 
         private void StartDedicatedServer()
         {
-            if (NetworkManager.Singleton == null)
+            NetworkManager networkManager = NetworkManager.Singleton;
+            if (networkManager == null)
             {
                 Debug.LogError(
                     "[SERVER] NetworkManager.Singleton was not found."
@@ -22,6 +25,18 @@ namespace TrollArena.Server.Bootstrap
 
                 return;
             }
+
+            if (connectionApprovalHandler == null)
+            {
+                Debug.LogError(
+                    "[SERVER] ConnectionApprovalHandler not assigned."
+                );
+
+                return;
+            }
+            networkManager.NetworkConfig.ConnectionApproval = true;
+
+            connectionApprovalHandler.Initialize(networkManager);
 
             bool started = NetworkManager.Singleton.StartServer();
 
