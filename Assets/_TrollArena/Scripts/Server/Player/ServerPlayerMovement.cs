@@ -1,3 +1,4 @@
+using TrollArena.Server.Player;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -17,9 +18,10 @@ public class ServerPlayerMovement : NetworkBehaviour
     {
         if(!IsServer || !IsSpawned) return;
         Vector2 input = networkMovement.ServerMovementInput;
+        if(!MovementInputValidator.TryValidate(input, out Vector2 validatedInput)) return;
 
-        Vector3 direction = new Vector3(input.x, 0f, input.y);
-
-        transform.position += direction * moveSpeed * Time.fixedDeltaTime;
+        Vector3 direction = new Vector3(validatedInput.x, 0f, validatedInput.y);
+           
+        transform.position += direction * moveSpeed * Time.fixedDeltaTime; ;
     }
 }
