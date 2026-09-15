@@ -7,6 +7,8 @@ namespace TrollArena.Server.Bootstrap
     public class ServerBootstrap : MonoBehaviour
     {
         [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
+
+        [SerializeField] private PlayerSessionManager playerSessionManager;
         private void Start()
         {
 #if UNITY_SERVER
@@ -37,6 +39,7 @@ namespace TrollArena.Server.Bootstrap
             networkManager.NetworkConfig.ConnectionApproval = true;
 
             connectionApprovalHandler.Initialize(networkManager);
+            playerSessionManager.Initialize(networkManager);
 
             bool started = NetworkManager.Singleton.StartServer();
 

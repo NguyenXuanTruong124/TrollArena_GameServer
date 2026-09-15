@@ -1,6 +1,7 @@
 using TrollArena.Shared.Network;
 using Unity.Netcode;
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace TrollArena.Server.Connection
 {
@@ -9,6 +10,8 @@ namespace TrollArena.Server.Connection
         private const string EXPECTED_PROTOCOL_VERSION = "1.0.0";
 
         private NetworkManager networkManager;
+
+        private readonly Dictionary<ulong, ConnectionPayload> approvedPayloads = new();
         public void Initialize(NetworkManager manager)
         {
             networkManager = manager;
@@ -45,7 +48,7 @@ namespace TrollArena.Server.Connection
                 Reject(response, validationError);
                 return;
             }
-
+            approvedPayloads[request.ClientNetworkId] = payload;
             Approve(request, response, payload);
         }
 
@@ -109,6 +112,20 @@ namespace TrollArena.Server.Connection
             response.CreatePlayerObject = false;
             response.Pending = false;
             response.Reason = reason; 
+        }
+
+        public bool TryGetApprovedPayload(
+            ulong clientId,
+            out ConnectionPayload payload)
+        {
+            return approvedPayloads.TryGetValue(
+                clientId,
+                out payload
+            );
+        }
+        public void RemoveApprovedPayload(ulong clientId)
+        {
+            approvedPayloads.Remove(clientId);
         }
 
         private void OnClientConnected(ulong clientId)
