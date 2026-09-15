@@ -4,6 +4,7 @@ using TrollArena.Server.Session;
 using TrollArena.Shared.Network;
 using Unity.Netcode;
 using UnityEngine;
+using TrollArena.Shared.Player;
 
 public class PlayerSessionManager : MonoBehaviour
 {
@@ -58,7 +59,18 @@ public class PlayerSessionManager : MonoBehaviour
     private void SpawnPlayer(ulong clientId, string playerId)
     {
         NetworkObject playerInstance = Instantiate(playerPrefab);
+        
         playerInstance.SpawnAsPlayerObject(clientId, true);
+        NetworkPlayerState playerState = playerInstance.GetComponent<NetworkPlayerState>();
+        if (playerState == null)
+        {
+            Debug.Log("[SESSION] NetworkPlayerState not found on player prefab");
+            Destroy(playerInstance.gameObject);
+            return;
+        }
+        playerState.PlayerId.Value = playerId;
+        playerState.IsAlive.Value = true;   
+        
         PlayerSession session = new PlayerSession(clientId, playerId);
         session.PlayerObject = playerInstance;
         sessions.Add(clientId, session);
