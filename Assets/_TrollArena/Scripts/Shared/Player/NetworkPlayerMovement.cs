@@ -12,7 +12,7 @@ namespace TrollArena.Shared.Player
         public void SubmitMovementInputRpc(Vector2 input)
         {
             if(!IsServer) return;
-            serverMovementInput = Vector2.ClampMagnitude(input, 1f);
+            serverMovementInput = input;
         }
     }
 }
