@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace TrollArena.Server.Room
+{
+    public class RoomManager : MonoBehaviour
+    {
+        private const int DefaultMaxPlayers = 4;
+
+        private readonly Dictionary<string, GameRoom> rooms = new();
+
+        private readonly Dictionary<ulong, string> clientRooms = new();
+        private void Awake()
+        {
+            Debug.Log("[ROOM] RoomManager initialized.");
+        }
+        public bool TryCreateRoom(
+            ulong clientId,
+            string playerId,
+            out GameRoom room,
+            out string error)
+        {
+            room = null;
+            error = null;
+            if(clientRooms.ContainsKey(clientId))
+            {
+                error = "Client is already in a room.";
+                return false;
+            }
+            string roomId = GenerateRoomId();
+            room = new GameRoom(roomId, clientId, DefaultMaxPlayers);
+            RoomPlayer host = new RoomPlayer(clientId, playerId);
+            if(!room.TryAddPlayer(host))
+            {
+                error = "Create room failed.";
+                room = null;
+                return false;
+            }
+            rooms.Add(roomId, room);
+            clientRooms.Add(clientId, roomId);
+            Debug.Log(
+                $"[ROOM] Room created. " +
+                $"RoomId={roomId}, " +
+                $"HostClientId={clientId}"
+            );
+
+            return true;
+        }
+
+        public bool TryJoinRoom(
+            ulong clientId,
+            string playerId,
+            string roomId,
+            out GameRoom room,
+            out string error)
+        {
+            room = null;
+            error = null;
+            if(clientRooms.ContainsKey(clientId))
+            {
+                error = "Client is already in a room.";
+                return false;
+            }
+            if (string.IsNullOrWhiteSpace(roomId)) {
+                error = "Room ID is empty.";
+                return false;
+            }
+            roomId = roomId.Trim().ToUpperInvariant();
+            if(!rooms.TryGetValue(roomId, out room))
+            {
+                error = "Room not found.";
+                return false;
+            }
+            if(room.IsFull)
+            {
+                error = "Room is full.";
+                return false;
+            }
+            RoomPlayer player = new RoomPlayer(clientId, playerId);
+            if(!room.TryAddPlayer(player))
+            {
+                error = "Join room failed.";
+                return false;
+            }
+            clientRooms.Add(clientId, roomId);
+            Debug.Log(
+                $"[ROOM] Player joined room. " +
+                $"RoomId={roomId}, " +
+                $"ClientId={clientId}"
+            );
+            return true;
+        }
+
+        public bool TryLeaveRoom(
+            ulong clientId,
+            out string roomId)
+        {
+            if(!clientRooms.TryGetValue(clientId, out roomId))
+            {
+                return false;
+            }
+            if(!rooms.TryGetValue(roomId, out GameRoom room))
+            {
+                clientRooms.Remove(clientId);
+                return false;
+            }
+            bool wasHost = room.IsHost(clientId);
+            room.RemovePlayer(clientId);
+            clientRooms.Remove(clientId);
+            Debug.Log(
+                $"[ROOM] Room created. " +
+                $"RoomId={roomId}, " +
+                $"HostClientId={clientId}"
+            );
+            if(room.Players.Count == 0)
+            {
+                rooms.Remove(roomId);
+                Debug.Log(
+                    $"[ROOM] Room removed. " +
+                    $"RoomId={roomId}"
+                );
+                return true;
+            }
+            if (wasHost && room.TryAssignNewHost()) 
+            {
+                Debug.Log(
+                    $"[ROOM] Host migrated. " +
+                    $"RoomId={roomId}, " +
+                    $"NewHostClientId={room.HostClientId}"
+                );
+            }
+            return true;
+        }
+
+        private string GenerateRoomId()
+        {
+            string roomId;
+            do
+            {
+                roomId = Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant();
+            } while (rooms.ContainsKey(roomId));
+            return roomId;
+        }
+    }
+}
