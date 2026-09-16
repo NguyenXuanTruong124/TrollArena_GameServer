@@ -111,4 +111,9 @@ public class PlayerSessionManager : MonoBehaviour
         networkManager.OnClientConnectedCallback -= OnClientConnected;
         networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
     }
+
+    public bool TryGetSession(ulong clientId, out PlayerSession session)
+    {
+        return sessions.TryGetValue(clientId, out session);
+    }
 }
