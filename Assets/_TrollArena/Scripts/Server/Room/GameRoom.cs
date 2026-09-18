@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using TrollArena.Shared.Room;
+using Unity.VisualScripting;
 using UnityEngine;
 
 namespace TrollArena.Server.Room
@@ -54,6 +56,37 @@ namespace TrollArena.Server.Room
                 return true;
             }
             return false;
+        }
+
+        public bool TrySetPlayerReady(ulong clientId, bool isReady)
+        {
+            if (!players.TryGetValue(clientId, out RoomPlayer player)) 
+            {
+                return false;
+            }
+            player.SetReady(isReady);
+            return true;
+        }
+
+        public bool AreAllPlayersReady()
+        {
+            if(players.Count == 0) return false;
+            foreach(RoomPlayer player in players.Values)
+            {
+                if (!player.IsReady) return false;
+            }
+            return true;
+        }
+
+        public RoomStateSnapshot CreateRoomStateSnapshot()
+        {
+            List<RoomPlayerSnapshot> roomPlayerSnapshots = new List<RoomPlayerSnapshot>();
+            foreach(RoomPlayer player in players.Values)
+            {
+                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady);
+                roomPlayerSnapshots.Add(roomPlayerSnapshot);
+            }
+            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray());
         }
     }
 }
