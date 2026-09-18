@@ -1,3 +1,5 @@
+using NUnit.Framework;
+using System.Collections.Generic;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -9,6 +11,7 @@ namespace TrollArena.Server.Room
     {
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private PlayerSessionManager playerSessionManager;
+        [SerializeField] private RoomNetworkBridge roomNetworkBridge;
 
         private void Awake()
         {
@@ -20,6 +23,7 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.CreateRoomRequested += HandleCreateRoom;
             NetworkRoomClient.JoinRoomRequested += HandleJoinRoom;
             NetworkRoomClient.LeaveRoomRequested += HandleLeaveRoom;
+            NetworkRoomClient.SetPlayerReadyRequested += HandleSetPlayerReady;
             Debug.Log("[ROOM] Room request handler initialized.");
         }
 
@@ -28,6 +32,7 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.CreateRoomRequested -= HandleCreateRoom;
             NetworkRoomClient.JoinRoomRequested -= HandleJoinRoom;
             NetworkRoomClient.LeaveRoomRequested -= HandleLeaveRoom;
+            NetworkRoomClient.SetPlayerReadyRequested -= HandleSetPlayerReady;
         }
 
         private void HandleCreateRoom(ulong clientId, NetworkRoomClient networkRoomClient)
@@ -64,6 +69,7 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}"
             );
             networkRoomClient.CreateRoomResultRpc(room.RoomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            BroadcastRoomState(room);
         }
 
         private void HandleJoinRoom(
@@ -101,8 +107,8 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}, " +
                 $"Players={room.Players.Count}/{room.MaxPlayers}"
             );
-
             networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            BroadcastRoomState(room);
         }
 
         private void HandleLeaveRoom(
@@ -120,7 +126,8 @@ namespace TrollArena.Server.Room
 
             if(!roomManager.TryLeaveRoom(
                 clientId,
-                out string roomId))
+                out string roomId,
+                out GameRoom room))
             {
                 Debug.LogWarning(
                     $"[ROOM] Leave failed. " +
@@ -135,7 +142,57 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}"            
             );
             networkRoomClient.LeaveRoomResultRpc(networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            if(room == null)
+            {
+                return;
+            }
+            BroadcastRoomState(room);
+        }
 
+        private void HandleSetPlayerReady(
+            ulong clientId,
+            bool isReady,
+            NetworkRoomClient networkRoomClient)
+        {
+            if (!playerSessionManager.TryGetSession(clientId, out PlayerSession session))
+            {
+                Debug.LogWarning(
+                    $"[STATE] Set ready rejected. " +
+                    $"Session not found. ClientId={clientId}"
+                );
+                return;
+            }
+            if (!roomManager.TrySetPlayerReady(clientId, isReady, out GameRoom room))
+            {
+                Debug.LogWarning(
+                    $"[STATE] Set ready rejected. " +
+                    $"ClientId={clientId}"
+                );
+                return;
+            }
+            Debug.Log(
+                    $"[STATE] Set ready successful. " +
+                    $"ClientId={clientId}" +
+                    $"IsReady={isReady}"
+            );
+            networkRoomClient.SetPlayerReadyResultRpc(isReady, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            BroadcastRoomState(room);
+        }
+
+        public void SetRoomNetworkBridge(RoomNetworkBridge roomNetworkBridge)
+        {
+            this.roomNetworkBridge = roomNetworkBridge;
+        }
+
+        private void BroadcastRoomState(GameRoom room)
+        {
+            RoomStateSnapshot roomStateSnapshot = room.CreateRoomStateSnapshot();
+            List<ulong> listPlayerIds = new List<ulong>();
+            foreach (RoomPlayerSnapshot roomPlayerSnapshot in roomStateSnapshot.Players)
+            {
+                listPlayerIds.Add(roomPlayerSnapshot.ClientId);
+            }
+            roomNetworkBridge.RoomStateUpdatedRpc(roomStateSnapshot, roomNetworkBridge.RpcTarget.Group(listPlayerIds, RpcTargetUse.Temp));
         }
     }
 }

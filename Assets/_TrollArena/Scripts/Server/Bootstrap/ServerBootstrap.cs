@@ -1,4 +1,6 @@
 using TrollArena.Server.Connection;
+using TrollArena.Server.Room;
+using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -9,6 +11,10 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
 
         [SerializeField] private PlayerSessionManager playerSessionManager;
+
+        [SerializeField] private RoomNetworkBridge roomNetworkBridgePrefab;
+
+        [SerializeField] private RoomRequestHandler roomRequestHandler;
         private void Start()
         {
 #if UNITY_SERVER
@@ -55,6 +61,13 @@ namespace TrollArena.Server.Bootstrap
             Debug.Log(
                 "[SERVER] Dedicated server started successfully."
             );
+            RoomNetworkBridge roomNetworkBridge = Instantiate(roomNetworkBridgePrefab);
+            NetworkObject networkObject = roomNetworkBridge.GetComponent<NetworkObject>();
+            networkObject.Spawn();
+            Debug.Log(
+                $"[ROOM-NETWORK] RoomNetworkBridge spawned. NetworkObjectId={networkObject.NetworkObjectId}"
+            );
+            roomRequestHandler.SetRoomNetworkBridge(roomNetworkBridge);
         }
     }
 }

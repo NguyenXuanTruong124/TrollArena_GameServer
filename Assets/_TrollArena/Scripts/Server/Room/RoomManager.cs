@@ -93,14 +93,16 @@ namespace TrollArena.Server.Room
         }
 
         public bool TryLeaveRoom(
-            ulong clientId,
-            out string roomId)
+            ulong clientId, 
+            out string roomId,
+            out GameRoom room)
         {
             if(!clientRooms.TryGetValue(clientId, out roomId))
             {
+                room = null;
                 return false;
             }
-            if(!rooms.TryGetValue(roomId, out GameRoom room))
+            if(!rooms.TryGetValue(roomId, out room))
             {
                 clientRooms.Remove(clientId);
                 return false;
@@ -109,9 +111,9 @@ namespace TrollArena.Server.Room
             room.RemovePlayer(clientId);
             clientRooms.Remove(clientId);
             Debug.Log(
-                $"[ROOM] Room created. " +
+                $"[ROOM] Player left. " +
                 $"RoomId={roomId}, " +
-                $"HostClientId={clientId}"
+                $"ClientId={clientId}"
             );
             if(room.Players.Count == 0)
             {
@@ -120,6 +122,7 @@ namespace TrollArena.Server.Room
                     $"[ROOM] Room removed. " +
                     $"RoomId={roomId}"
                 );
+                room = null;
                 return true;
             }
             if (wasHost && room.TryAssignNewHost()) 
@@ -131,6 +134,22 @@ namespace TrollArena.Server.Room
                 );
             }
             return true;
+        }
+
+        public bool TrySetPlayerReady(
+            ulong clientId,
+            bool isReady,
+            out GameRoom room)
+        {
+            room = null;
+            if(!clientRooms.TryGetValue(clientId, out string roomId)){
+                return false;
+            }
+            if(!rooms.TryGetValue(roomId, out room))
+            {
+                return false;
+            }
+            return room.TrySetPlayerReady(clientId, isReady);
         }
 
         private string GenerateRoomId()

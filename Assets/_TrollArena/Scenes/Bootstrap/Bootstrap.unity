@@ -197,6 +197,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomRequestHandler
   roomManager: {fileID: 778569098}
   playerSessionManager: {fileID: 249351655}
+  roomNetworkBridge: {fileID: 8312097539202268425, guid: a29a295a2d215c74bb693d2f4c4e6e17, type: 3}
 --- !u!114 &778569098
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -488,6 +489,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Bootstrap.ServerBootstrap
   connectionApprovalHandler: {fileID: 1994253826}
   playerSessionManager: {fileID: 249351655}
+  roomNetworkBridgePrefab: {fileID: 8312097539202268425, guid: a29a295a2d215c74bb693d2f4c4e6e17, type: 3}
+  roomRequestHandler: {fileID: 778569097}
 --- !u!4 &1691031091
 Transform:
   m_ObjectHideFlags: 0
