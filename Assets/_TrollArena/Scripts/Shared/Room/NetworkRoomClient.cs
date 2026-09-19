@@ -1,6 +1,5 @@
-using NUnit.Framework;
 using System;
-using System.Collections.Generic;
+using TrollArena.Server.Room;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -8,10 +7,11 @@ namespace TrollArena.Shared.Room
 {
     public class NetworkRoomClient : NetworkBehaviour
     {
-        public static event Action<ulong, NetworkRoomClient> CreateRoomRequested;
+        public static event Action<ulong, NetworkRoomClient, GameMode> CreateRoomRequested;
         public string CurrentRoomId { get; private set; }
 
         public event Action<string> RoomCreated;
+        public event Action<string> RoomJoined;
 
         public static event Action<ulong, string, NetworkRoomClient> JoinRoomRequested;
 
@@ -24,6 +24,10 @@ namespace TrollArena.Shared.Room
         public static event Action<NetworkRoomClient> NetworkRoomSpawned;
 
         public static event Action<NetworkRoomClient> NetworkRoomDespawned;
+
+        public static event Action<ulong, NetworkRoomClient> StartGameRequested;
+
+        public static event Action<ulong, NetworkRoomClient, GameMode> ChangeGameModeRequested;
 
         public override void OnNetworkSpawn()
         {
@@ -40,13 +44,13 @@ namespace TrollArena.Shared.Room
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        public void CreateRoomRpc()
+        public void CreateRoomRpc(GameMode gameMode)
         {
             Debug.Log(
                 $"[ROOM] Create room request received. " +
                 $"ClientId={OwnerClientId}"
             );
-            CreateRoomRequested?.Invoke(OwnerClientId, this);
+            CreateRoomRequested?.Invoke(OwnerClientId, this, gameMode);
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
@@ -86,6 +90,7 @@ namespace TrollArena.Shared.Room
                 $"[ROOM] Joined room successfully. " +
                 $"RoomId={roomId}"
             );
+            RoomJoined?.Invoke(roomId);
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
@@ -132,6 +137,27 @@ namespace TrollArena.Shared.Room
                 $"ClientId={OwnerClientId} " +
                 $"IsReady={isReady}"
             );
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void StartGameRpc()
+        {
+            Debug.Log(
+                $"[GAME] Start game request received. " +
+                $"ClientId={OwnerClientId} "
+            );
+            StartGameRequested?.Invoke(OwnerClientId, this);
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership =true)]
+        public void ChangeModeRpc(
+            GameMode gameMode)
+        {
+            Debug.Log(
+                $"[GAME] Change game mode request received. " +
+                $"ClientId={OwnerClientId} "
+            );
+            ChangeGameModeRequested?.Invoke(OwnerClientId, this, gameMode);
         }
     }
 }

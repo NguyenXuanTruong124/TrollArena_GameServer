@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using TrollArena.Shared.Room;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TrollArena.Server.Room
@@ -11,6 +13,10 @@ namespace TrollArena.Server.Room
         private readonly Dictionary<string, GameRoom> rooms = new();
 
         private readonly Dictionary<ulong, string> clientRooms = new();
+        [SerializeField] private double countdownDuration = 5;
+        public double CountdownDuration => countdownDuration;
+
+        public event Action<GameRoom> RoomStateChanged;
         private void Awake()
         {
             Debug.Log("[ROOM] RoomManager initialized.");
@@ -18,6 +24,7 @@ namespace TrollArena.Server.Room
         public bool TryCreateRoom(
             ulong clientId,
             string playerId,
+            GameMode gameMode,
             out GameRoom room,
             out string error)
         {
@@ -29,7 +36,7 @@ namespace TrollArena.Server.Room
                 return false;
             }
             string roomId = GenerateRoomId();
-            room = new GameRoom(roomId, clientId, DefaultMaxPlayers);
+            room = new GameRoom(roomId, clientId, DefaultMaxPlayers, gameMode);
             RoomPlayer host = new RoomPlayer(clientId, playerId);
             if(!room.TryAddPlayer(host))
             {
@@ -160,6 +167,62 @@ namespace TrollArena.Server.Room
                 roomId = Guid.NewGuid().ToString("N").Substring(0, 6).ToUpperInvariant();
             } while (rooms.ContainsKey(roomId));
             return roomId;
+        }
+
+        public bool TryStartGame(
+            ulong clientId,
+            out GameRoom room)
+        {
+            if (!clientRooms.TryGetValue(clientId, out string roomId)) 
+            {
+                Debug.Log(
+                    $"Client does not exist"
+                    );
+                room = null;
+                return false;
+            }
+            if (!rooms.TryGetValue(roomId, out room)) 
+            {
+                Debug.Log(
+                    $"Room does not exist"
+                    );
+                return false;
+            }
+            double currentServerTime = NetworkManager.Singleton.ServerTime.Time;
+            return room.TryStart(clientId, currentServerTime, countdownDuration);
+        }
+
+        public bool TryChangeGameMode(
+            ulong clientId,
+            GameMode gameMode,
+            out GameRoom room)
+        {
+            if(!clientRooms.TryGetValue(clientId, out string roomId))
+            {
+                room = null;
+                return false;
+            }
+            if(!rooms.TryGetValue(roomId, out room))
+            {
+                return false;
+            }
+            return room.TryChangeMode(clientId, gameMode);
+        }
+
+        private void Update()
+        {
+            double serverTime = NetworkManager.Singleton.ServerTime.Time;
+            foreach (GameRoom room in rooms.Values) 
+            {
+                if(room.RoomState == RoomState.STARTING && serverTime >= room.MatchStartTime)
+                {
+                    bool tryEnterMatch = room.TryEnterMatch();
+                    if (tryEnterMatch) 
+                    {
+                        RoomStateChanged?.Invoke(room); 
+                    }
+                }
+            }
         }
     }
 }

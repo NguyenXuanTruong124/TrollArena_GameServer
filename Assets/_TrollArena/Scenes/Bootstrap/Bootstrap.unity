@@ -148,7 +148,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 74efdb22b6c0c1f4f9e170476249cc60, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
-  playerPrefab: {fileID: 3983737646114657144, guid: f85af9f32a278c644a91eb6de69b88b6, type: 3}
   connectionApprovalHandler: {fileID: 1994253826}
 --- !u!4 &249351656
 Transform:
@@ -210,6 +209,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80b17c0de60953a43839d2c5aa64583c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
+  countdownDuration: 5
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
@@ -352,6 +352,53 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &1029546201
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1029546203}
+  - component: {fileID: 1029546202}
+  m_Layer: 0
+  m_Name: GameplayPlayerSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1029546202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029546201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6c223d3589abb241ae7b33474691745, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameplayPlayerSpawner
+  playerPrefab: {fileID: 3983737646114657144, guid: f85af9f32a278c644a91eb6de69b88b6, type: 3}
+  playerSessionManager: {fileID: 249351655}
+  roomManager: {fileID: 778569098}
+--- !u!4 &1029546203
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029546201}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0, y: -0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1255400894
 GameObject:
   m_ObjectHideFlags: 0
@@ -458,6 +505,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1319176696
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1319176698}
+  - component: {fileID: 1319176697}
+  m_Layer: 0
+  m_Name: ClientSessionSpawner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1319176697
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1319176696}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67305db2dfa3c124ab5a9ec711289fe2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Session.ClientSessionSpawner
+  clientSessionPrefab: {fileID: 7756637038296856015, guid: 586dffbf9d7354e419011aaee1fcd7ec, type: 3}
+--- !u!4 &1319176698
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1319176696}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0, y: -0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1691031089
 GameObject:
   m_ObjectHideFlags: 0
@@ -491,6 +583,7 @@ MonoBehaviour:
   playerSessionManager: {fileID: 249351655}
   roomNetworkBridgePrefab: {fileID: 8312097539202268425, guid: a29a295a2d215c74bb693d2f4c4e6e17, type: 3}
   roomRequestHandler: {fileID: 778569097}
+  clientSessionSpawner: {fileID: 1319176697}
 --- !u!4 &1691031091
 Transform:
   m_ObjectHideFlags: 0
@@ -653,3 +746,5 @@ SceneRoots:
   - {fileID: 1994253827}
   - {fileID: 249351656}
   - {fileID: 778569099}
+  - {fileID: 1319176698}
+  - {fileID: 1029546203}

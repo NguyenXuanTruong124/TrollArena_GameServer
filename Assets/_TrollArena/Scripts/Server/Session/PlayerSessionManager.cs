@@ -4,15 +4,10 @@ using TrollArena.Server.Session;
 using TrollArena.Shared.Network;
 using Unity.Netcode;
 using UnityEngine;
-using TrollArena.Shared.Player;
 
 public class PlayerSessionManager : MonoBehaviour
 {
-    [SerializeField]
-    private NetworkObject playerPrefab;
-
-    [SerializeField]
-    private ConnectionApprovalHandler connectionApprovalHandler;
+    [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
 
     private readonly Dictionary<ulong, PlayerSession> sessions = new();
 
@@ -53,32 +48,11 @@ public class PlayerSessionManager : MonoBehaviour
                 );
             return;
         }
-        SpawnPlayer(clientId, payload.playerId);
-    }
-
-    private void SpawnPlayer(ulong clientId, string playerId)
-    {
-        NetworkObject playerInstance = Instantiate(playerPrefab);
-        
-        playerInstance.SpawnAsPlayerObject(clientId, true);
-        NetworkPlayerState playerState = playerInstance.GetComponent<NetworkPlayerState>();
-        if (playerState == null)
-        {
-            Debug.Log("[SESSION] NetworkPlayerState not found on player prefab");
-            Destroy(playerInstance.gameObject);
-            return;
-        }
-        playerState.PlayerId.Value = playerId;
-        playerState.IsAlive.Value = true;   
-        
-        PlayerSession session = new PlayerSession(clientId, playerId);
-        session.PlayerObject = playerInstance;
+        PlayerSession session = new PlayerSession(clientId, payload.playerId);
         sessions.Add(clientId, session);
         Debug.Log(
-                $"[SESSION] Player session created. " +
-                $"ClientId={clientId}, " +
-                $"PlayerId={playerId}"
-            );
+            "[SESSION] Player session created."
+        );
     }
 
     private void OnClientDisconnected(ulong clientId)
@@ -91,10 +65,6 @@ public class PlayerSessionManager : MonoBehaviour
         {
             connectionApprovalHandler.RemoveApprovedPayload(clientId);
             return;
-        }
-        if(session.PlayerObject != null && session.PlayerObject.IsSpawned)
-        {
-            session.PlayerObject.Despawn(true);
         }
         sessions.Remove(clientId);
         connectionApprovalHandler.RemoveApprovedPayload(clientId);
