@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using TrollArena.Shared.Room;
-using Unity.VisualScripting;
 using UnityEngine;
 
 namespace TrollArena.Server.Room
@@ -10,16 +9,25 @@ namespace TrollArena.Server.Room
         public string RoomId { get; }
         public ulong HostClientId { get; private set; }
         public int MaxPlayers { get; }
+        private RoomState roomState;
+        public RoomState RoomState => roomState;
+        private GameMode gameMode;
+        public GameMode GameMode => gameMode;
+        private double matchStartTime;
+        public double MatchStartTime => matchStartTime;
+        
 
         public IReadOnlyDictionary<ulong, RoomPlayer> Players => players;
 
         public readonly Dictionary<ulong, RoomPlayer> players = new();
 
-        public GameRoom(string roomId, ulong hostClientId, int maxPlayers)
+        public GameRoom(string roomId, ulong hostClientId, int maxPlayers, GameMode gameMode)
         {
             RoomId = roomId;
             HostClientId = hostClientId;
             MaxPlayers = maxPlayers;
+            roomState = RoomState.LOBBY;
+            this.gameMode = gameMode;
         }
 
         public bool IsFull => players.Count >= MaxPlayers;
@@ -86,7 +94,86 @@ namespace TrollArena.Server.Room
                 RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
-            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray());
+            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime);
+        }
+
+        public void SetRoomState(RoomState state)
+        {
+            roomState = state;
+        }
+
+        public void SetGameMode(GameMode gameMode)
+        {
+            this.gameMode = gameMode;
+        }
+
+        public bool TryStart(
+            ulong clientId,
+            double currentServerTime,
+            double countDownDuration)
+        {
+            if (roomState != RoomState.LOBBY)
+            {
+                Debug.Log(
+                    $"Room not at lobby state");
+                return false;
+            }
+            if (!players.ContainsKey(clientId))
+            {
+                Debug.Log(
+                    $"Player not in lobby");
+                return false;
+            }
+            if (!IsHost(clientId)) 
+            {
+                Debug.Log(
+                    $"Client is not host");
+                return false; 
+            }
+            if (!AreAllPlayersReady())
+            {
+                Debug.Log(
+                    $"All players are not ready");
+                return false;
+            }
+            if (gameMode == GameMode.FFA && players.Count < 2)
+            {
+                Debug.Log(
+                    $"Players are not enough to start FFA mode");
+                return false;
+            }
+            if (gameMode == GameMode.TEAM_2V2 && players.Count != 4)
+            {
+                Debug.Log(
+                    $"Players are not enough to start 2V2 mode");
+                return false;
+            }
+            roomState = RoomState.STARTING;
+            matchStartTime = countDownDuration + currentServerTime;
+            return true;
+        }
+
+        public bool TryChangeMode(
+            ulong clientId,
+            GameMode gameMode) 
+        {
+            if (roomState != RoomState.LOBBY) return false;
+            if (!players.ContainsKey(clientId)) return false;
+            if (!IsHost(clientId)) return false;
+            if (this.gameMode == gameMode) return false;
+            this.gameMode = gameMode;
+            foreach (RoomPlayer player in players.Values) 
+            {
+                player.SetReady(false);   
+            }
+            return true;
+        }
+
+        public bool TryEnterMatch()
+        {
+            if (roomState != RoomState.STARTING) return false;
+            roomState = RoomState.IN_MATCH;
+            return true;
         }
     }
 }

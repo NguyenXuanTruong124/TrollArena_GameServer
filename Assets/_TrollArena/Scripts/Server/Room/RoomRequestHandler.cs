@@ -24,6 +24,9 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.JoinRoomRequested += HandleJoinRoom;
             NetworkRoomClient.LeaveRoomRequested += HandleLeaveRoom;
             NetworkRoomClient.SetPlayerReadyRequested += HandleSetPlayerReady;
+            NetworkRoomClient.StartGameRequested += HandleStartGame;
+            NetworkRoomClient.ChangeGameModeRequested += HandleGameModeChange;
+            roomManager.RoomStateChanged += HandleRoomStateChange;
             Debug.Log("[ROOM] Room request handler initialized.");
         }
 
@@ -33,9 +36,12 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.JoinRoomRequested -= HandleJoinRoom;
             NetworkRoomClient.LeaveRoomRequested -= HandleLeaveRoom;
             NetworkRoomClient.SetPlayerReadyRequested -= HandleSetPlayerReady;
+            NetworkRoomClient.StartGameRequested -= HandleStartGame;    
+            NetworkRoomClient.ChangeGameModeRequested -= HandleGameModeChange;
+            roomManager.RoomStateChanged -= HandleRoomStateChange;
         }
 
-        private void HandleCreateRoom(ulong clientId, NetworkRoomClient networkRoomClient)
+        private void HandleCreateRoom(ulong clientId, NetworkRoomClient networkRoomClient, GameMode gameMode)
         {
             if (!playerSessionManager.TryGetSession(
                     clientId,
@@ -52,6 +58,7 @@ namespace TrollArena.Server.Room
             if (!roomManager.TryCreateRoom(
                     clientId,
                     session.PlayerId,
+                    gameMode,
                     out GameRoom room,
                     out string error))
             {
@@ -62,7 +69,6 @@ namespace TrollArena.Server.Room
 
                 return;
             }
-
             Debug.Log(
                 $"[ROOM] Create successful. " +
                 $"RoomId={room.RoomId}, " +
@@ -193,6 +199,68 @@ namespace TrollArena.Server.Room
                 listPlayerIds.Add(roomPlayerSnapshot.ClientId);
             }
             roomNetworkBridge.RoomStateUpdatedRpc(roomStateSnapshot, roomNetworkBridge.RpcTarget.Group(listPlayerIds, RpcTargetUse.Temp));
+        }
+
+        private void HandleStartGame(
+            ulong clientId,
+            NetworkRoomClient networkRoomClient)
+        {
+            if (!playerSessionManager.TryGetSession(clientId, out PlayerSession session))
+            {
+                Debug.LogWarning(
+                    $"[START GAME] Start game rejected. " +
+                    $"Session not found. ClientId={clientId}"
+                );
+                return;
+            }
+            bool starting = roomManager.TryStartGame(clientId, out GameRoom room);
+            if (!starting) 
+            {
+                Debug.LogWarning(
+                $"[START GAME] Start game failed. " +
+                $"Failed at TryStartGame " +
+                $"ClientId={clientId}"
+            );
+                return;
+            }
+            Debug.Log(
+                $"[START GAME] Start game successful. " +
+                $"ClientId={clientId}"
+            );
+            BroadcastRoomState(room);
+        }
+
+        private void HandleGameModeChange(
+            ulong clientId,
+            NetworkRoomClient networkRoomClient,
+            GameMode gameMode)
+        {
+            if(!playerSessionManager.TryGetSession(clientId, out PlayerSession session))
+            {
+                Debug.LogWarning(
+                    $"[GAME MODE] Change game mode rejected. " +
+                    $"Session not found. ClientId={clientId}"
+                );
+                return;
+            }
+            bool gameModeChanged = roomManager.TryChangeGameMode(clientId, gameMode, out GameRoom room);
+            if (!gameModeChanged) 
+            {
+                Debug.LogWarning(
+                $"[GAME MODE] Change game mode failed. " +
+                $"Failed at TryChangeGameMode " +
+                $"ClientId={clientId}"
+                );
+                return;
+            }
+            BroadcastRoomState(room);
+        }
+
+        private void HandleRoomStateChange(
+            GameRoom room)
+        {
+            if (room == null) return;
+            BroadcastRoomState(room);
         }
     }
 }

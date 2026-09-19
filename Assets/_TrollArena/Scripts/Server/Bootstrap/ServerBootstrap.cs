@@ -1,5 +1,6 @@
 using TrollArena.Server.Connection;
 using TrollArena.Server.Room;
+using TrollArena.Server.Session;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
@@ -15,6 +16,7 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private RoomNetworkBridge roomNetworkBridgePrefab;
 
         [SerializeField] private RoomRequestHandler roomRequestHandler;
+        [SerializeField] private ClientSessionSpawner clientSessionSpawner;
         private void Start()
         {
 #if UNITY_SERVER
@@ -46,7 +48,7 @@ namespace TrollArena.Server.Bootstrap
 
             connectionApprovalHandler.Initialize(networkManager);
             playerSessionManager.Initialize(networkManager);
-
+            clientSessionSpawner.Initialize(networkManager);
             bool started = NetworkManager.Singleton.StartServer();
 
             if (!started)
