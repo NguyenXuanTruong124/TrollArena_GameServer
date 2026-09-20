@@ -5,6 +5,7 @@ namespace TrollArena.Shared.Room
     {
         LOBBY,
         STARTING,
-        IN_MATCH
+        IN_MATCH,
+        ENDED
     }
 }

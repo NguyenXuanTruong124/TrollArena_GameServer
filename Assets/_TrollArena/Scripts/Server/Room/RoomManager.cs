@@ -14,6 +14,7 @@ namespace TrollArena.Server.Room
 
         private readonly Dictionary<ulong, string> clientRooms = new();
         [SerializeField] private double countdownDuration = 5;
+        [SerializeField] private double matchDuration = 10;
         public double CountdownDuration => countdownDuration;
 
         public event Action<GameRoom> RoomStateChanged;
@@ -30,7 +31,7 @@ namespace TrollArena.Server.Room
         {
             room = null;
             error = null;
-            if(clientRooms.ContainsKey(clientId))
+            if (clientRooms.ContainsKey(clientId))
             {
                 error = "Client is already in a room.";
                 return false;
@@ -38,7 +39,7 @@ namespace TrollArena.Server.Room
             string roomId = GenerateRoomId();
             room = new GameRoom(roomId, clientId, DefaultMaxPlayers, gameMode);
             RoomPlayer host = new RoomPlayer(clientId, playerId);
-            if(!room.TryAddPlayer(host))
+            if (!room.TryAddPlayer(host))
             {
                 error = "Create room failed.";
                 room = null;
@@ -64,28 +65,29 @@ namespace TrollArena.Server.Room
         {
             room = null;
             error = null;
-            if(clientRooms.ContainsKey(clientId))
+            if (clientRooms.ContainsKey(clientId))
             {
                 error = "Client is already in a room.";
                 return false;
             }
-            if (string.IsNullOrWhiteSpace(roomId)) {
+            if (string.IsNullOrWhiteSpace(roomId))
+            {
                 error = "Room ID is empty.";
                 return false;
             }
             roomId = roomId.Trim().ToUpperInvariant();
-            if(!rooms.TryGetValue(roomId, out room))
+            if (!rooms.TryGetValue(roomId, out room))
             {
                 error = "Room not found.";
                 return false;
             }
-            if(room.IsFull)
+            if (room.IsFull)
             {
                 error = "Room is full.";
                 return false;
             }
             RoomPlayer player = new RoomPlayer(clientId, playerId);
-            if(!room.TryAddPlayer(player))
+            if (!room.TryAddPlayer(player))
             {
                 error = "Join room failed.";
                 return false;
@@ -100,16 +102,16 @@ namespace TrollArena.Server.Room
         }
 
         public bool TryLeaveRoom(
-            ulong clientId, 
+            ulong clientId,
             out string roomId,
             out GameRoom room)
         {
-            if(!clientRooms.TryGetValue(clientId, out roomId))
+            if (!clientRooms.TryGetValue(clientId, out roomId))
             {
                 room = null;
                 return false;
             }
-            if(!rooms.TryGetValue(roomId, out room))
+            if (!rooms.TryGetValue(roomId, out room))
             {
                 clientRooms.Remove(clientId);
                 return false;
@@ -122,7 +124,7 @@ namespace TrollArena.Server.Room
                 $"RoomId={roomId}, " +
                 $"ClientId={clientId}"
             );
-            if(room.Players.Count == 0)
+            if (room.Players.Count == 0)
             {
                 rooms.Remove(roomId);
                 Debug.Log(
@@ -132,7 +134,7 @@ namespace TrollArena.Server.Room
                 room = null;
                 return true;
             }
-            if (wasHost && room.TryAssignNewHost()) 
+            if (wasHost && room.TryAssignNewHost())
             {
                 Debug.Log(
                     $"[ROOM] Host migrated. " +
@@ -149,10 +151,11 @@ namespace TrollArena.Server.Room
             out GameRoom room)
         {
             room = null;
-            if(!clientRooms.TryGetValue(clientId, out string roomId)){
+            if (!clientRooms.TryGetValue(clientId, out string roomId))
+            {
                 return false;
             }
-            if(!rooms.TryGetValue(roomId, out room))
+            if (!rooms.TryGetValue(roomId, out room))
             {
                 return false;
             }
@@ -173,7 +176,7 @@ namespace TrollArena.Server.Room
             ulong clientId,
             out GameRoom room)
         {
-            if (!clientRooms.TryGetValue(clientId, out string roomId)) 
+            if (!clientRooms.TryGetValue(clientId, out string roomId))
             {
                 Debug.Log(
                     $"Client does not exist"
@@ -181,7 +184,7 @@ namespace TrollArena.Server.Room
                 room = null;
                 return false;
             }
-            if (!rooms.TryGetValue(roomId, out room)) 
+            if (!rooms.TryGetValue(roomId, out room))
             {
                 Debug.Log(
                     $"Room does not exist"
@@ -197,12 +200,12 @@ namespace TrollArena.Server.Room
             GameMode gameMode,
             out GameRoom room)
         {
-            if(!clientRooms.TryGetValue(clientId, out string roomId))
+            if (!clientRooms.TryGetValue(clientId, out string roomId))
             {
                 room = null;
                 return false;
             }
-            if(!rooms.TryGetValue(roomId, out room))
+            if (!rooms.TryGetValue(roomId, out room))
             {
                 return false;
             }
@@ -212,14 +215,22 @@ namespace TrollArena.Server.Room
         private void Update()
         {
             double serverTime = NetworkManager.Singleton.ServerTime.Time;
-            foreach (GameRoom room in rooms.Values) 
+            foreach (GameRoom room in rooms.Values)
             {
-                if(room.RoomState == RoomState.STARTING && serverTime >= room.MatchStartTime)
+                if (room.RoomState == RoomState.STARTING && serverTime >= room.MatchStartTime)
                 {
-                    bool tryEnterMatch = room.TryEnterMatch();
-                    if (tryEnterMatch) 
+                    bool tryEnterMatch = room.TryEnterMatch(matchDuration);
+                    if (tryEnterMatch)
                     {
-                        RoomStateChanged?.Invoke(room); 
+                        RoomStateChanged?.Invoke(room);
+                    }
+                }
+                if (room.RoomState == RoomState.IN_MATCH && serverTime >= room.MatchEndTime)
+                {
+                    bool tryEndMatch = room.TryEndMatch();
+                    if (tryEndMatch)
+                    {
+                        RoomStateChanged?.Invoke(room);
                     }
                 }
             }
