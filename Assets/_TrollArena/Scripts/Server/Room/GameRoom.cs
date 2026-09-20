@@ -15,6 +15,8 @@ namespace TrollArena.Server.Room
         public GameMode GameMode => gameMode;
         private double matchStartTime;
         public double MatchStartTime => matchStartTime;
+        private double matchEndTime;
+        public double MatchEndTime => matchEndTime;
         
 
         public IReadOnlyDictionary<ulong, RoomPlayer> Players => players;
@@ -94,7 +96,7 @@ namespace TrollArena.Server.Room
                 RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
-            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime);
+            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime);
         }
 
         public void SetRoomState(RoomState state)
@@ -169,10 +171,18 @@ namespace TrollArena.Server.Room
             return true;
         }
 
-        public bool TryEnterMatch()
+        public bool TryEnterMatch(double matchDuration)
         {
             if (roomState != RoomState.STARTING) return false;
             roomState = RoomState.IN_MATCH;
+            matchEndTime = matchStartTime + matchDuration;
+            return true;
+        }
+
+        public bool TryEndMatch()
+        {
+            if(roomState != RoomState.IN_MATCH) return false;
+            roomState = RoomState.ENDED;
             return true;
         }
     }

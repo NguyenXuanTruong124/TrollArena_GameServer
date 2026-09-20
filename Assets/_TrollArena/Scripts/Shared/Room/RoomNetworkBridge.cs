@@ -26,7 +26,8 @@ namespace TrollArena.Shared.Room
                 $"ClientId={roomPlayerSnapshot.ClientId} " +
                 $"PlayerId={roomPlayerSnapshot.PlayerId} " +
                 $"IsReady={roomPlayerSnapshot.IsReady} " +
-                $"MatchStartTime={stateSnapshot.MatchStartTime}"
+                $"MatchStartTime={stateSnapshot.MatchStartTime} " +
+                $"MatchEndTime={stateSnapshot.MatchEndTime}"
             );
             }
             OnRoomStateChanged?.Invoke(stateSnapshot);
