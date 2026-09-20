@@ -72,7 +72,8 @@ namespace TrollArena.Server.Room
             Debug.Log(
                 $"[ROOM] Create successful. " +
                 $"RoomId={room.RoomId}, " +
-                $"ClientId={clientId}"
+                $"ClientId={clientId}" + 
+                $"GameMode={gameMode}"
             );
             networkRoomClient.CreateRoomResultRpc(room.RoomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             BroadcastRoomState(room);
