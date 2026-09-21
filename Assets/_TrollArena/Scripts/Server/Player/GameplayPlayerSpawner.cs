@@ -26,22 +26,26 @@ public class PlayerSpawnSystem : MonoBehaviour
         if(room == null) return;
         if(room.RoomState != RoomState.IN_MATCH) return;
         int spawnIndex = 0;
-        foreach(RoomPlayer roomPlayer in room.Players.Values)
+        
+        foreach (RoomPlayer roomPlayer in room.Players.Values)
         {
+            if (spawnIndex >= spawnPoints.Length)
+            {
+                Debug.Log($"Not enough spawn point");
+                return;
+            }
+            Transform spawnPoint = spawnPoints[spawnIndex];
+            spawnIndex++;
             if (!playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session)) 
             {
                 Debug.Log(
                     $"[SESSION] Can not find session");
                 continue;
             }
-            if (spawnIndex + 1 > spawnPoints.Length)
-            {
-                Debug.Log($"Not enough spawn point");
-                return;
-            }
-            if(session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
-            NetworkObject playerInstance = Instantiate(playerPrefab, spawnPoints[spawnIndex]);
-            spawnIndex++;
+            if (session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
+            NetworkObject playerInstance = Instantiate(playerPrefab);
+            playerInstance.transform.position = spawnPoint.position;
+            playerInstance.transform.rotation = spawnPoint.rotation;
             NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
             if (networkPlayerState == null) {
                 Destroy(playerInstance.gameObject);
@@ -52,6 +56,5 @@ public class PlayerSpawnSystem : MonoBehaviour
             networkPlayerState.IsAlive.Value = true;
             session.PlayerObject = playerInstance;
         }
-
     }
 }
