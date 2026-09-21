@@ -1,24 +1,34 @@
-using UnityEngine;
+using TrollArena.Shared.Player;
 
 namespace TrollArena.Server.Room
 {
     public class RoomPlayer
     {
-        public ulong ClientId { get; }
-        public string PlayerId { get; }
-
-        public bool IsReady { get; private set; }
+        private ulong clientId;
+        public ulong ClientId => clientId;
+        private string playerId;
+        public string PlayerId => playerId;
+        private bool isReady;
+        public bool IsReady => isReady;
+        private PlayerTeam playerTeam;
+        public PlayerTeam PlayerTeam => playerTeam;
 
         public RoomPlayer(ulong clientId, string playerId)
         {
-            ClientId = clientId;
-            PlayerId = playerId;
-            IsReady = false;
+            this.clientId = clientId;
+            this.playerId = playerId;
+            this.isReady = false;
+            this.playerTeam = PlayerTeam.NONE;
         }
 
         public void SetReady(bool isReady)
         {
-            IsReady = isReady;
+            this.isReady = isReady;
+        }
+
+        public void SetPlayerTeam(PlayerTeam playerTeam) 
+        {
+            this.playerTeam = playerTeam;
         }
     }
 }
