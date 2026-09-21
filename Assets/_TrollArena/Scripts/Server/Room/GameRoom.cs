@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using UnityEngine;
 
@@ -45,7 +46,20 @@ namespace TrollArena.Server.Room
             {
                 return false;
             }
-            return players.TryAdd(player.ClientId, player);
+            PlayerTeam team;
+            if (gameMode == GameMode.FFA)
+            { 
+                team = PlayerTeam.NONE; 
+            } else
+            {
+                team = GetAvailableTeam();
+            }
+            if (players.TryAdd(player.ClientId, player)) 
+            {
+                player.SetPlayerTeam(team);
+                return true;
+            }
+            return false;
         }
 
         public bool RemovePlayer(ulong clientId)
@@ -93,7 +107,7 @@ namespace TrollArena.Server.Room
             List<RoomPlayerSnapshot> roomPlayerSnapshots = new List<RoomPlayerSnapshot>();
             foreach(RoomPlayer player in players.Values)
             {
-                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady);
+                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
             return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime);
@@ -164,9 +178,12 @@ namespace TrollArena.Server.Room
             if (!IsHost(clientId)) return false;
             if (this.gameMode == gameMode) return false;
             this.gameMode = gameMode;
+            PlayerTeam team = PlayerTeam.NONE;
             foreach (RoomPlayer player in players.Values) 
             {
-                player.SetReady(false);   
+                if (gameMode == GameMode.TEAM_2V2) team = GetAvailableTeam();
+                player.SetReady(false); 
+                player.SetPlayerTeam(team);
             }
             return true;
         }
@@ -184,6 +201,44 @@ namespace TrollArena.Server.Room
             if(roomState != RoomState.IN_MATCH) return false;
             roomState = RoomState.ENDED;
             return true;
+        }
+
+        public PlayerTeam GetAvailableTeam()
+        {
+            int teamACount = 0;
+            int teamBCount = 0;
+            foreach(RoomPlayer player in players.Values)
+            {
+                if(player.PlayerTeam == PlayerTeam.TEAM_A) teamACount++;
+                if(player.PlayerTeam == PlayerTeam.TEAM_B) teamBCount++;
+            }
+            if(teamACount <= teamBCount) return PlayerTeam.TEAM_A;
+            return PlayerTeam.TEAM_B;
+        }
+
+        public void ReassignTeam()
+        {
+            foreach(RoomPlayer player in players.Values)
+            {
+                player.SetPlayerTeam(PlayerTeam.NONE);
+            }
+            foreach(RoomPlayer player in players.Values)
+            {
+                if (gameMode == GameMode.TEAM_2V2) 
+                { 
+                    PlayerTeam team = GetAvailableTeam();
+                    player.SetPlayerTeam(team);
+                }
+                
+            }
+        }
+
+        public void ResetReady()
+        {
+            foreach(RoomPlayer player in players.Values)
+            {
+                player.SetReady(false);
+            }
         }
     }
 }
