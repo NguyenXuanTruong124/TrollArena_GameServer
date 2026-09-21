@@ -4,11 +4,12 @@ using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
 
-public class GameplayPlayerSpawner : MonoBehaviour
+public class PlayerSpawnSystem : MonoBehaviour
 {
     [SerializeField] private NetworkObject playerPrefab;
     [SerializeField] private PlayerSessionManager playerSessionManager;
     [SerializeField] private RoomManager roomManager;
+    [SerializeField] private Transform[] spawnPoints;
 
     private void OnEnable()
     {
@@ -24,6 +25,7 @@ public class GameplayPlayerSpawner : MonoBehaviour
     {
         if(room == null) return;
         if(room.RoomState != RoomState.IN_MATCH) return;
+        int spawnIndex = 0;
         foreach(RoomPlayer roomPlayer in room.Players.Values)
         {
             if (!playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session)) 
@@ -32,8 +34,14 @@ public class GameplayPlayerSpawner : MonoBehaviour
                     $"[SESSION] Can not find session");
                 continue;
             }
+            if (spawnIndex + 1 > spawnPoints.Length)
+            {
+                Debug.Log($"Not enough spawn point");
+                return;
+            }
             if(session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
-            NetworkObject playerInstance = Instantiate(playerPrefab);
+            NetworkObject playerInstance = Instantiate(playerPrefab, spawnPoints[spawnIndex]);
+            spawnIndex++;
             NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
             if (networkPlayerState == null) {
                 Destroy(playerInstance.gameObject);
