@@ -9,7 +9,9 @@ public class PlayerSpawnSystem : MonoBehaviour
     [SerializeField] private NetworkObject playerPrefab;
     [SerializeField] private PlayerSessionManager playerSessionManager;
     [SerializeField] private RoomManager roomManager;
-    [SerializeField] private Transform[] spawnPoints;
+    [SerializeField] private Transform[] ffaSpawnPoints;
+    [SerializeField] private Transform[] teamASpawnPoints;
+    [SerializeField] private Transform[] teamBSpawnPoints;
 
     private void OnEnable()
     {
@@ -25,17 +27,32 @@ public class PlayerSpawnSystem : MonoBehaviour
     {
         if(room == null) return;
         if(room.RoomState != RoomState.IN_MATCH) return;
-        int spawnIndex = 0;
-        
+        int ffaIndex = 0;
+        int teamAIndex = 0;
+        int teamBIndex = 0;
         foreach (RoomPlayer roomPlayer in room.Players.Values)
         {
-            if (spawnIndex >= spawnPoints.Length)
+            Transform spawnPoint = null;
+            if (room.GameMode == GameMode.FFA)
             {
-                Debug.Log($"Not enough spawn point");
-                return;
+                if (ffaIndex >= ffaSpawnPoints.Length) return;
+                spawnPoint = ffaSpawnPoints[ffaIndex];
+                ffaIndex++;
+            } else if(room.GameMode == GameMode.TEAM_2V2)
+            {
+                if(roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
+                {
+                    if(teamAIndex >= teamASpawnPoints.Length) return;
+                    spawnPoint = teamASpawnPoints[teamAIndex];
+                    teamAIndex++;
+                } else if(roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
+                {
+                    if(teamBIndex >= teamBSpawnPoints.Length) return;
+                    spawnPoint = teamBSpawnPoints[teamBIndex];
+                    teamBIndex++;
+                }
             }
-            Transform spawnPoint = spawnPoints[spawnIndex];
-            spawnIndex++;
+            if (spawnPoint == null) continue;
             if (!playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session)) 
             {
                 Debug.Log(
