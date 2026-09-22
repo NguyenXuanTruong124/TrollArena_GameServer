@@ -17,6 +17,8 @@ namespace TrollArena.Server.Bootstrap
 
         [SerializeField] private RoomRequestHandler roomRequestHandler;
         [SerializeField] private ClientSessionSpawner clientSessionSpawner;
+        [SerializeField] private NetworkObject giftNetworkBridgePrefab;
+        private NetworkObject giftNetworkBridgeInstance;
         private void Start()
         {
 #if UNITY_SERVER
@@ -66,6 +68,8 @@ namespace TrollArena.Server.Bootstrap
             RoomNetworkBridge roomNetworkBridge = Instantiate(roomNetworkBridgePrefab);
             NetworkObject networkObject = roomNetworkBridge.GetComponent<NetworkObject>();
             networkObject.Spawn();
+            giftNetworkBridgeInstance = Instantiate(giftNetworkBridgePrefab);
+            giftNetworkBridgeInstance.Spawn();
             Debug.Log(
                 $"[ROOM-NETWORK] RoomNetworkBridge spawned. NetworkObjectId={networkObject.NetworkObjectId}"
             );

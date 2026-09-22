@@ -60,9 +60,7 @@ public class PlayerSpawnSystem : MonoBehaviour
                 continue;
             }
             if (session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
-            NetworkObject playerInstance = Instantiate(playerPrefab);
-            playerInstance.transform.position = spawnPoint.position;
-            playerInstance.transform.rotation = spawnPoint.rotation;
+            NetworkObject playerInstance = Instantiate(playerPrefab, spawnPoint.position, spawnPoint.rotation);
             NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
             if (networkPlayerState == null) {
                 Destroy(playerInstance.gameObject);
