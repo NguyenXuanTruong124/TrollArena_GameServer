@@ -12,7 +12,7 @@ namespace TrollArena.Server.Gift
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private NetworkObject giftPrefab;
         [SerializeField] private Transform[] spawnPoints;
-        private List<NetworkObject> activeGifts;
+        private Dictionary<int, NetworkScoringGift> activeGifts;
         [SerializeField] private int initialGiftCount = 4;
         private int nextGiftInstanceId = 1;
         private List<ScoringGiftType> typeList = new();
@@ -24,7 +24,7 @@ namespace TrollArena.Server.Gift
             {
                 roomManager.RoomStateChanged += HandleSpawnGift;
             }
-            activeGifts = new List<NetworkObject>();
+            activeGifts = new();
             typeList.Add(ScoringGiftType.EDUCATION_BOOK);
             typeList.Add(ScoringGiftType.FOOD);
             typeList.Add(ScoringGiftType.WINTER_CLOTHES_BOX);
@@ -51,11 +51,11 @@ namespace TrollArena.Server.Gift
             if (room.RoomState == RoomState.ENDED)
             {
                 nextGiftInstanceId = 1;
-                foreach(NetworkObject giftSpawned in activeGifts) 
+                foreach(NetworkScoringGift giftSpawned in activeGifts.Values) 
                 {
                     if (giftSpawned != null && giftSpawned.IsSpawned)
                     {
-                        giftSpawned.Despawn();
+                        giftSpawned.NetworkObject.Despawn();
                     }
                 }
                 activeGifts.Clear();
@@ -84,7 +84,7 @@ namespace TrollArena.Server.Gift
                 networkScoringGift.GiftInstanceId.Value = nextGiftInstanceId;
                 networkScoringGift.GiftType.Value = GiftTypeSelection();
                 giftObject.Spawn();
-                if (giftObject.IsSpawned) activeGifts.Add(giftObject);
+                if (giftObject.IsSpawned) activeGifts.Add(nextGiftInstanceId, networkScoringGift);
                 nextGiftInstanceId++;
             }
             initialGift = true;
@@ -101,6 +101,27 @@ namespace TrollArena.Server.Gift
                 nextGiftType = 0;
             }
             return selected;
+        }
+
+        public bool TryGetActiveGift(
+            int giftInstanceId,
+            out NetworkScoringGift networkScoringGift)
+        {
+            networkScoringGift = null;
+            if (giftInstanceId <= 0) return false;
+            if(activeGifts == null) return false;
+            if(!activeGifts.TryGetValue(giftInstanceId, out networkScoringGift)) return false;
+            if(networkScoringGift == null || !networkScoringGift.IsSpawned) return false;
+            return true;
+        }
+
+        public bool RemoveActiveGift(
+            int giftInstanceId)
+        {
+            if (giftInstanceId <= 0) return false;
+            if (activeGifts == null) return false;
+            if(!activeGifts.Remove(giftInstanceId)) return false;
+            return true;
         }
     }
 }
