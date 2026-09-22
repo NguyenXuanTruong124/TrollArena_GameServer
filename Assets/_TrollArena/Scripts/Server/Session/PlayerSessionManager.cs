@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TrollArena.Server.Connection;
 using TrollArena.Server.Session;
@@ -13,6 +14,7 @@ public class PlayerSessionManager : MonoBehaviour
 
     private NetworkManager networkManager;
 
+    public event Action<ulong> PlayerSessionRemoved;
     public void Initialize(NetworkManager manager)
     {
         networkManager = manager;
@@ -73,6 +75,7 @@ public class PlayerSessionManager : MonoBehaviour
                 $"ClientId={clientId}, " +
                 $"PlayerId={session.PlayerId}"
             );
+        PlayerSessionRemoved?.Invoke(clientId);
     }
 
     private void OnDestroy()

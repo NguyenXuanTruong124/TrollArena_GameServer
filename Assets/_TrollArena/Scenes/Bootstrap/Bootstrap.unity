@@ -1704,7 +1704,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bdaad223fe1b80c4b9a0299e6b2a6460, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.GiftNetworkHandler
-  giftPickupSystem: {fileID: 0}
+  giftPickupSystem: {fileID: 1545944903}
 --- !u!1 &1373408499
 GameObject:
   m_ObjectHideFlags: 0
@@ -1810,6 +1810,7 @@ GameObject:
   - component: {fileID: 1545944900}
   - component: {fileID: 1545944903}
   - component: {fileID: 1545944902}
+  - component: {fileID: 1545944904}
   m_Layer: 0
   m_Name: GiftSystem
   m_TagString: Untagged
@@ -1879,6 +1880,21 @@ MonoBehaviour:
   playerSessionManager: {fileID: 249351655}
   giftSpawnSystem: {fileID: 1323579875}
   pickupDistance: 1
+  playerCarrySystem: {fileID: 1545944904}
+--- !u!114 &1545944904
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1545944899}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b1712fe1889a364bb0fe5c545cad6a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.PlayerCarrySystem
+  roomManager: {fileID: 778569098}
+  playerSessionManager: {fileID: 249351655}
 --- !u!1 &1559003277
 GameObject:
   m_ObjectHideFlags: 0
