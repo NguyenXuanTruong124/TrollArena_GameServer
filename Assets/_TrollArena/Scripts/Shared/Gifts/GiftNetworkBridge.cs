@@ -7,6 +7,8 @@ namespace TrollArena.Shared.Gift
     public class GiftNetworkBridge : NetworkBehaviour
     {
         public static event Action<int, ulong, GiftNetworkBridge> PickupGiftRequested;
+        public static event Action<PlayerCarrySnapshot> CarrySnapshotReceived;
+        public static event Action<ulong, GiftNetworkBridge> DepositRequested;
 
         [Rpc(SendTo.Server)]
         public void PickupGiftRequestRpc(
@@ -23,7 +25,7 @@ namespace TrollArena.Shared.Gift
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
-        public void PickupGiftResultRpc(
+        public void SyncCarrySnapshotRpc(
             PlayerCarrySnapshot playerCarrySnapshot,
             RpcParams rpcParams)
         {
@@ -43,6 +45,16 @@ namespace TrollArena.Shared.Gift
                     $"Type={gift.GiftType}"
                 );
             }
+            CarrySnapshotReceived?.Invoke(playerCarrySnapshot);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void DepositGiftRequestRpc(
+            RpcParams rpcParams = default)
+        {
+            Debug.Log("Send deposit request to server");
+            ulong senderClientId = rpcParams.Receive.SenderClientId;
+            DepositRequested?.Invoke(senderClientId, this);
         }
     }
 }
