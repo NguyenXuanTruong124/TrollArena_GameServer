@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TrollArena.Server.Room;
+using TrollArena.Shared.Gift;
 using TrollArena.Shared.Room;
 using UnityEngine;
 
@@ -88,6 +89,30 @@ namespace TrollArena.Server.Gift
                 $"Clear all carry states " +
                 $"Carry Count = {carryStates.Count}"
                 );
+        }
+
+        public bool TryCreateSnapshot(
+            ulong clientId,
+            out PlayerCarrySnapshot playerCarrySnapshot)
+        {
+            if (!carryStates.TryGetValue(clientId, out PlayerCarryState playerCarryState))
+            {
+                playerCarrySnapshot = default;
+                return false;
+            }
+            Debug.Log(
+        $"[SERVER SNAPSHOT] Client={clientId} | " +
+        $"CarryCount={playerCarryState.Count}"
+    );
+            List<CarriedGiftSnapshot> carriedGiftSnapshots = new();
+            foreach(CarriedGift carriedGift in playerCarryState.Gifts)
+            {
+                if(carriedGift == null) continue;
+                CarriedGiftSnapshot carriedGiftSnapshot = new CarriedGiftSnapshot(carriedGift.GiftId, carriedGift.GiftType);
+                carriedGiftSnapshots.Add(carriedGiftSnapshot);
+            }
+            playerCarrySnapshot = new PlayerCarrySnapshot(clientId, carriedGiftSnapshots.ToArray());
+            return true;
         }
     }
 }

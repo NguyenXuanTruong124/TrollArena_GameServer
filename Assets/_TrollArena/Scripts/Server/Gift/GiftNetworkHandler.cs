@@ -1,5 +1,6 @@
 using System;
 using TrollArena.Shared.Gift;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TrollArena.Server.Gift
@@ -19,7 +20,8 @@ namespace TrollArena.Server.Gift
 
         private void HandlePickupGift(
             int giftInstanceId,
-            ulong clientId)
+            ulong clientId,
+            GiftNetworkBridge bridge)
         {
             if (giftInstanceId <= 0)
             {
@@ -31,7 +33,11 @@ namespace TrollArena.Server.Gift
                 Debug.Log("gift is null");
                 return;
             }
-            giftPickupSystem.TryPickUp(giftInstanceId, clientId);
+            if(!giftPickupSystem.TryPickUp(giftInstanceId, clientId, out PlayerCarrySnapshot playerCarrySnapshot))
+            {
+                return;
+            }
+            bridge.PickupGiftResultRpc(playerCarrySnapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
     }
 }
