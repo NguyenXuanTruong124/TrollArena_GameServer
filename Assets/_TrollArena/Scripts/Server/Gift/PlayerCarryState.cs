@@ -9,6 +9,7 @@ namespace TrollArena.Server.Gift
         public ulong ClientId => clientId;
         private readonly Dictionary<int, CarriedGift> gifts = new();
         public int Count => gifts.Count;
+        public IEnumerable<CarriedGift> Gifts => gifts.Values;
         public PlayerCarryState(ulong clientId)
         {
             this.clientId = clientId;

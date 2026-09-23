@@ -1,3 +1,4 @@
+using System;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Gift;
 using Unity.Netcode;
@@ -14,13 +15,19 @@ namespace TrollArena.Server.Gift
 
         public bool TryPickUp(
             int giftInstanceId,
-            ulong clientId)
+            ulong clientId,
+            out PlayerCarrySnapshot playerCarrySnapshot)
         {
+            playerCarrySnapshot = new();
             if (playerSessionManager == null)
             {
                 return false;
             }
             if (giftSpawnSystem == null)
+            {
+                return false;
+            }
+            if (playerCarrySystem == null)
             {
                 return false;
             }
@@ -40,12 +47,13 @@ namespace TrollArena.Server.Gift
             {
                 return false;
             }
+            if (networkScoringGift == null) return false;
             float distance = Vector3.Distance(session.PlayerObject.transform.position, networkScoringGift.transform.position);
             if (distance > pickupDistance) return false;
             int giftId = networkScoringGift.GiftInstanceId.Value;
             ScoringGiftType giftType = networkScoringGift.GiftType.Value;
             CarriedGift carriedGift = new CarriedGift(giftId, giftType);
-            if (playerCarrySystem == null) return false;
+            
             if (!playerCarrySystem.TryAddGift(clientId, carriedGift))
             {
                 return false;
@@ -67,6 +75,7 @@ namespace TrollArena.Server.Gift
             {
                 networkScoringGift.NetworkObject.Despawn();
             }
+            if (!playerCarrySystem.TryCreateSnapshot(clientId, out playerCarrySnapshot)) return false;
             return true;
         }
     }
