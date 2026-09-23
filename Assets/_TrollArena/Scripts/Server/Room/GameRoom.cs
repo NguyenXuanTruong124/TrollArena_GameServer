@@ -42,6 +42,10 @@ namespace TrollArena.Server.Room
 
         public bool TryAddPlayer(RoomPlayer player)
         {
+            if (player.ClientId == HostClientId)
+            {
+                player.SetReady(true);
+            }
             if (player == null || IsFull)
             {
                 return false;
@@ -77,6 +81,7 @@ namespace TrollArena.Server.Room
             foreach (RoomPlayer player in players.Values)
             {
                 HostClientId = player.ClientId;
+                player.SetReady(true);
                 return true;
             }
             return false;
@@ -182,7 +187,8 @@ namespace TrollArena.Server.Room
             foreach (RoomPlayer player in players.Values) 
             {
                 if (gameMode == GameMode.TEAM_2V2) team = GetAvailableTeam();
-                player.SetReady(false); 
+                bool isHost = IsHost(player.ClientId);
+                player.SetReady(isHost); 
                 player.SetPlayerTeam(team);
             }
             return true;
