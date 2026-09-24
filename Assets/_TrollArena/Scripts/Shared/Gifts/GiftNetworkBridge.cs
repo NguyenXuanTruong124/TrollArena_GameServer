@@ -1,4 +1,5 @@
 using System;
+using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -9,6 +10,8 @@ namespace TrollArena.Shared.Gift
         public static event Action<int, ulong, GiftNetworkBridge> PickupGiftRequested;
         public static event Action<PlayerCarrySnapshot> CarrySnapshotReceived;
         public static event Action<ulong, GiftNetworkBridge> DepositRequested;
+        public static event Action<PlayerScoreSnapshot> ScoreUpdated;
+        public static event Action<TeamScoreSnapshot> TeamScoreUpdated;
 
         [Rpc(SendTo.Server)]
         public void PickupGiftRequestRpc(
@@ -55,6 +58,22 @@ namespace TrollArena.Shared.Gift
             Debug.Log("Send deposit request to server");
             ulong senderClientId = rpcParams.Receive.SenderClientId;
             DepositRequested?.Invoke(senderClientId, this);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void SyncPlayerScoreRpc(
+            PlayerScoreSnapshot playerScoreSnapshot,
+            RpcParams rpcParams = default)
+        {
+            ScoreUpdated?.Invoke(playerScoreSnapshot);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void SyncTeamScoreRpc(
+            TeamScoreSnapshot teamScoreSnapshot,
+            RpcParams rpcParams = default)
+        {
+            TeamScoreUpdated?.Invoke(teamScoreSnapshot);
         }
     }
 }

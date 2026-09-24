@@ -214,6 +214,11 @@ namespace TrollArena.Server.Room
 
         private void Update()
         {
+            if (NetworkManager.Singleton == null)
+                return;
+
+            if (!NetworkManager.Singleton.IsServer)
+                return;
             double serverTime = NetworkManager.Singleton.ServerTime.Time;
             foreach (GameRoom room in rooms.Values)
             {
@@ -234,6 +239,21 @@ namespace TrollArena.Server.Room
                     }
                 }
             }
+        }
+
+        public bool TryGetRoomByClientId(
+            ulong clientId,
+            out GameRoom room)
+        {
+            room = null;
+            if(!clientRooms.TryGetValue(clientId, out string roomId))
+            {
+                return false;
+            }
+            if (roomId == null) return false;
+            if(!rooms.TryGetValue(roomId, out room)) return false;
+            if(room == null) return false;
+            return true;
         }
     }
 }
