@@ -3,7 +3,6 @@ using TrollArena.Server.Room;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
-using Unity.VisualScripting;
 using UnityEngine;
 
 namespace TrollArena.Server.Gift
@@ -21,10 +20,6 @@ namespace TrollArena.Server.Gift
             {
                 sessionManager.PlayerSessionRemoved += HandlePlayerSessionRemoved;
             }
-            if (roomManager != null)
-            {
-                roomManager.RoomStateChanged += HandleRoomStateChanged;
-            }
         }
 
         private void OnDisable()
@@ -32,10 +27,6 @@ namespace TrollArena.Server.Gift
             if (sessionManager != null)
             {
                 sessionManager.PlayerSessionRemoved -= HandlePlayerSessionRemoved;
-            }
-            if(roomManager != null)
-            {
-                roomManager.RoomStateChanged -= HandleRoomStateChanged;
             }
         }
         public bool TryCalculateDepositScore(
@@ -122,7 +113,10 @@ namespace TrollArena.Server.Gift
             {
                 if(player == null) continue;
                 if (player.PlayerTeam != team) continue;
-                if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
+                if (!TryGetPlayerScore(player.ClientId, out int playerScore))
+                {
+                    playerScore = 0;
+                }
                 teamScore += playerScore;
             }
             return true;
