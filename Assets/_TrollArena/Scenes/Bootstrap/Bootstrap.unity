@@ -1885,6 +1885,7 @@ GameObject:
   - component: {fileID: 1545944902}
   - component: {fileID: 1545944904}
   - component: {fileID: 1545944905}
+  - component: {fileID: 1545944906}
   m_Layer: 0
   m_Name: GiftSystem
   m_TagString: Untagged
@@ -1941,6 +1942,8 @@ MonoBehaviour:
   giftPickupSystem: {fileID: 1545944903}
   playerCarrySystem: {fileID: 1545944904}
   giftDepositSystem: {fileID: 1545944905}
+  giftScoreSystem: {fileID: 1545944906}
+  roomManager: {fileID: 778569098}
 --- !u!114 &1545944903
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1986,6 +1989,20 @@ MonoBehaviour:
   sessionManager: {fileID: 249351655}
   santaBaseSystem: {fileID: 1753185902}
   playerCarrySystem: {fileID: 1545944904}
+--- !u!114 &1545944906
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1545944899}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6641fd622d6e8b4492a7e88b1f4fe12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.GiftScoreSystem
+  catalog: {fileID: 1545944900}
+  roomManager: {fileID: 778569098}
 --- !u!1 &1559003277
 GameObject:
   m_ObjectHideFlags: 0

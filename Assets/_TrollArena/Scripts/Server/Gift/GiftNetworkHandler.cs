@@ -1,5 +1,10 @@
+using NUnit.Framework;
 using System;
+using System.Collections.Generic;
+using TrollArena.Server.Room;
 using TrollArena.Shared.Gift;
+using TrollArena.Shared.Player;
+using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -10,6 +15,8 @@ namespace TrollArena.Server.Gift
         [SerializeField] private GiftPickupSystem giftPickupSystem;
         [SerializeField] private PlayerCarrySystem playerCarrySystem;
         [SerializeField] private GiftDepositSystem giftDepositSystem;
+        [SerializeField] private GiftScoreSystem giftScoreSystem;
+        [SerializeField] private RoomManager roomManager;
         private void OnEnable()
         {
             GiftNetworkBridge.PickupGiftRequested += HandlePickupGift;
@@ -45,8 +52,8 @@ namespace TrollArena.Server.Gift
         }
 
         private void HandleDepositGift(
-    ulong clientId,
-    GiftNetworkBridge giftNetworkBridge)
+            ulong clientId,
+            GiftNetworkBridge giftNetworkBridge)
         {
             Debug.Log($"[DEPOSIT] Request received | ClientId={clientId}");
 
@@ -79,29 +86,19 @@ namespace TrollArena.Server.Gift
                 );
                 return;
             }
-
             if (depositResult == null)
             {
-                Debug.LogError(
-                    $"[DEPOSIT] FAILED | DepositResult is null | ClientId={clientId}"
-                );
+                Debug.Log("DepositResult is null");
                 return;
             }
-
-            Debug.Log(
-                $"[DEPOSIT] Deposit successful | " +
-                $"ClientId={depositResult.ClientId} | " +
-                $"BaseId={depositResult.BaseId} | " +
-                $"GiftCount={depositResult.Count}"
-            );
-
-            foreach (DepositedGift gift in depositResult.DepositedGifts)
+            if (!giftScoreSystem.TryCalculateDepositScore(depositResult, out int score))
             {
-                Debug.Log(
-                    $"[DEPOSIT GIFT] " +
-                    $"GiftId={gift.GiftId} | " +
-                    $"Type={gift.GiftType}"
-                );
+                Debug.Log("Can not calculate score");
+                return;
+            }
+            if(!giftScoreSystem.TryAddPlayerScore(clientId, score, out int totalScore))
+            {
+                return;
             }
 
             if (!playerCarrySystem.TryCreateSnapshot(
@@ -113,13 +110,24 @@ namespace TrollArena.Server.Gift
                 );
                 return;
             }
-
-            Debug.Log(
-                $"[DEPOSIT] Carry snapshot created | " +
-                $"ClientId={playerCarrySnapshot.ClientId} | " +
-                $"RemainingGiftCount={playerCarrySnapshot.Count}"
-            );
-
+            if (!roomManager.TryGetRoomByClientId(clientId, out GameRoom room)) return;
+            if (room == null) return;
+            List<ulong> clientList = new();
+            foreach(RoomPlayer roomPlayer in room.Players.Values)
+            {
+                if(roomPlayer == null) continue;
+                clientList.Add(roomPlayer.ClientId);
+            }
+            
+            PlayerScoreSnapshot playerScoreSnapshot = new(clientId, totalScore);
+            if (room.GameMode == GameMode.TEAM_2V2)
+            {
+                if (!room.Players.TryGetValue(clientId, out RoomPlayer player)) return;
+                if (player == null) return;
+                if (!giftScoreSystem.TryGetTeamScore(room, player.PlayerTeam, out int teamScore)) return;
+                TeamScoreSnapshot teamScoreSnapshot = new(player.PlayerTeam, teamScore);
+                giftNetworkBridge.SyncTeamScoreRpc(teamScoreSnapshot, giftNetworkBridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+            }
             giftNetworkBridge.SyncCarrySnapshotRpc(
                 playerCarrySnapshot,
                 giftNetworkBridge.RpcTarget.Single(
@@ -127,12 +135,7 @@ namespace TrollArena.Server.Gift
                     RpcTargetUse.Temp
                 )
             );
-
-            Debug.Log(
-                $"[DEPOSIT] Snapshot sent to client | " +
-                $"ClientId={clientId} | " +
-                $"RemainingGiftCount={playerCarrySnapshot.Count}"
-            );
+            giftNetworkBridge.SyncPlayerScoreRpc(playerScoreSnapshot, giftNetworkBridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
         }
     }
 }
