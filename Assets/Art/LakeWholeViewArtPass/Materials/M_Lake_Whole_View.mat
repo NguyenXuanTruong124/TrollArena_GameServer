@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Lake_Whole_View
+  m_Shader: {fileID: 4800000, guid: ff8f25ba828eaf647906558e4e9014f5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ArtMask:
+        m_Texture: {fileID: 2800000, guid: 30d2a5de3f4c52a4890630daefa6686a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CrackStrength: 0.85
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _NormalSpeed: 0.02
+    - _NormalStrength: 0.1
+    - _ReflectionStrength: 0.08
+    - _SmoothClear: 0.45
+    - _SmoothFrost: 0.2
+    m_Colors:
+    - _ClearColor: {r: 0.006, g: 0.15, b: 0.19, a: 1}
+    - _DeepColor: {r: 0.003, g: 0.035, b: 0.055, a: 1}
+    - _FrostColor: {r: 0.42, g: 0.6, b: 0.64, a: 1}
+    - _ShallowColor: {r: 0.08, g: 0.32, b: 0.36, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

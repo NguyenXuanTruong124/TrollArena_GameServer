@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_Lake_Basin_Terrain
+  m_Shader: {fileID: 4800000, guid: 5f15c6ce290d3a641910103b923fb565, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 0
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _Faceted: 1
+    - _FineScale: 0.3
+    - _FineVariation: 0.025
+    - _HeightRange: 40
+    - _HeightVariation: 0.03
+    - _LargeScale: 0.05
+    - _NormalScale: 0.25
+    - _RockContrast: 0.5
+    - _RockDetailScale: 0.7
+    - _RockMaskStrength: 1
+    - _RockNormalStrength: 0.12
+    - _RockSpecular: 0.03
+    - _RockStrength: 0.35
+    - _SlopeEnd: 0.9
+    - _SlopeStart: 0.35
+    - _SmoothMax: 0.18
+    - _SmoothMin: 0.06
+    - _SnowAmount: 1
+    - _SnowBreakup: 0.08
+    - _SnowColorVariation: 0.02
+    - _SnowDriftScale: 0.02
+    - _SnowGroundInfluence: 0.01
+    - _SnowNoiseScale: 0.03
+    - _SnowNormalStrength: 0.006
+    - _SnowSlopeFull: 0.85
+    - _SnowSlopeStart: 0.55
+    - _SnowSmoothMax: 0.14
+    - _SnowSmoothMin: 0.05
+    - _SnowSpecular: 0.02
+    - _SnowTemperature: 0.02
+    - _Variation: 0.25
+    m_Colors:
+    - _BaseColor: {r: 0.22, g: 0.26, b: 0.32, a: 1}
+    - _SnowColor: {r: 0.93, g: 0.95, b: 0.98, a: 1}
+    - _TopColor: {r: 0.3, g: 0.34, b: 0.4, a: 1}
+    - _VariationColor: {r: 0.26, g: 0.28, b: 0.34, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
