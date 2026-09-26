@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_VillageSnow_SurfaceFinish
+  m_Shader: {fileID: 4800000, guid: 8affbb2ce3c6b0940a01c807eb2128d5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 0
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _Faceted: 0
+    - _FineScale: 0.38
+    - _FineVariation: 0.055
+    - _HeightRange: 40
+    - _HeightVariation: 0.035
+    - _LargeScale: 0.065
+    - _NormalScale: 0.25
+    - _RockContrast: 0.45
+    - _RockDetailScale: 0.85
+    - _RockNormalStrength: 0.12
+    - _RockSpecular: 0.025
+    - _RockStrength: 0
+    - _SlopeEnd: 0.9
+    - _SlopeStart: 0.35
+    - _SmoothMax: 0.085
+    - _SmoothMin: 0.025
+    - _SnowAmount: 1
+    - _SnowBreakup: 0.035
+    - _SnowColorVariation: 0.072
+    - _SnowDriftScale: 0.02
+    - _SnowGroundInfluence: 0.012
+    - _SnowNoiseScale: 0.06
+    - _SnowNormalStrength: 0.007
+    - _SnowSlopeFull: 0.86
+    - _SnowSlopeStart: 0.72
+    - _SnowSmoothMax: 0.045
+    - _SnowSmoothMin: 0.015
+    - _SnowSpecular: 0.02
+    - _SnowTemperature: 0.025
+    - _Variation: 0.45
+    m_Colors:
+    - _BaseColor: {r: 0.31999996, g: 0.36999997, b: 0.41999996, a: 1}
+    - _SnowColor: {r: 0.9, g: 0.91, b: 0.93, a: 1}
+    - _TopColor: {r: 0.45, g: 0.49, b: 0.52, a: 1}
+    - _VariationColor: {r: 0.38999996, g: 0.39999998, b: 0.42999998, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
