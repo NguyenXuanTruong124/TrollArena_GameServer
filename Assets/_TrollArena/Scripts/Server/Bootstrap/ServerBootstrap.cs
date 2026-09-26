@@ -1,6 +1,8 @@
 using TrollArena.Server.Connection;
+using TrollArena.Server.Result;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
+using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
@@ -17,6 +19,11 @@ namespace TrollArena.Server.Bootstrap
 
         [SerializeField] private RoomRequestHandler roomRequestHandler;
         [SerializeField] private ClientSessionSpawner clientSessionSpawner;
+        [SerializeField] private NetworkObject giftNetworkBridgePrefab;
+        [SerializeField] private NetworkObject matchResultBridgePrefab;
+        [SerializeField] private MatchResultNetworkHandler matchResultNetworkHandler;
+        private NetworkObject giftNetworkBridgeInstance;
+        private NetworkObject matchResultNetworkBridgeInstance;
         private void Start()
         {
 #if UNITY_SERVER
@@ -52,23 +59,20 @@ namespace TrollArena.Server.Bootstrap
             bool started = NetworkManager.Singleton.StartServer();
 
             if (!started)
-            {
-                Debug.LogError(
-                    "[SERVER] Failed to start dedicated server."
-                );
+            {;
 
                 return;
             }
-
-            Debug.Log(
-                "[SERVER] Dedicated server started successfully."
-            );
             RoomNetworkBridge roomNetworkBridge = Instantiate(roomNetworkBridgePrefab);
             NetworkObject networkObject = roomNetworkBridge.GetComponent<NetworkObject>();
             networkObject.Spawn();
-            Debug.Log(
-                $"[ROOM-NETWORK] RoomNetworkBridge spawned. NetworkObjectId={networkObject.NetworkObjectId}"
-            );
+            giftNetworkBridgeInstance = Instantiate(giftNetworkBridgePrefab);
+            giftNetworkBridgeInstance.Spawn();
+            matchResultNetworkBridgeInstance = Instantiate(matchResultBridgePrefab);
+            matchResultNetworkBridgeInstance.Spawn();
+            MatchResultNetworkBridge runtimeBridge = matchResultNetworkBridgeInstance.GetComponent<MatchResultNetworkBridge>();
+
+            matchResultNetworkHandler.SetNetworkBridge(runtimeBridge);
             roomRequestHandler.SetRoomNetworkBridge(roomNetworkBridge);
         }
     }

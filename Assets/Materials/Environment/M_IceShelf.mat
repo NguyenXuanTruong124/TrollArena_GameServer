@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: M_IceShelf
+  m_Shader: {fileID: 4800000, guid: a6ea7a948843f7b459bc4f617c0bfb97, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CloudStrength: 0.55
+    - _CrackScale: 0.085
+    - _CrackStrength: 0.05
+    - _CrackWidth: 0.004
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _DepthDistance: 16
+    - _NoiseScale: 0.065
+    - _ShoreWidth: 3.6
+    - _SmoothMax: 0.38
+    - _SmoothMin: 0.22
+    m_Colors:
+    - _BaseColor: {r: 0.24, g: 0.48, b: 0.55, a: 1}
+    - _CloudColor: {r: 0.45, g: 0.65, b: 0.7, a: 1}
+    - _FrostColor: {r: 0.7, g: 0.8, b: 0.82, a: 1}
+    - _Shore0: {r: 13.7, g: 38, b: 0, a: 0}
+    - _Shore1: {r: -1.3, g: 42, b: 0, a: 0}
+    - _Shore10: {r: 33.7, g: 49, b: 0, a: 0}
+    - _Shore11: {r: 23.7, g: 41, b: 0, a: 0}
+    - _Shore2: {r: -11.3, g: 52, b: 0, a: 0}
+    - _Shore3: {r: -14.3, g: 64, b: 0, a: 0}
+    - _Shore4: {r: -10.3, g: 79, b: 0, a: 0}
+    - _Shore5: {r: 3.7, g: 88, b: 0, a: 0}
+    - _Shore6: {r: 16.7, g: 90, b: 0, a: 0}
+    - _Shore7: {r: 32.7, g: 85, b: 0, a: 0}
+    - _Shore8: {r: 41.7, g: 74, b: 0, a: 0}
+    - _Shore9: {r: 37.7, g: 62, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
