@@ -68,7 +68,7 @@ public class PlayerSpawnSystem : MonoBehaviour
             }
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
             NetworkPlayerMovement networkMovement =
-    playerInstance.GetComponent<NetworkPlayerMovement>();
+            playerInstance.GetComponent<NetworkPlayerMovement>();
 
             if (networkMovement == null)
             {
@@ -83,10 +83,6 @@ public class PlayerSpawnSystem : MonoBehaviour
             networkPlayerState.PlayerId.Value = session.PlayerId;
             networkPlayerState.IsAlive.Value = true;
             session.PlayerObject = playerInstance;
-            networkMovement.InitializeSpawnRpc(
-    spawnPoint.position,
-    spawnPoint.rotation
-);
         }
     }
         private void HandleRoomStateChanged(GameRoom room)
