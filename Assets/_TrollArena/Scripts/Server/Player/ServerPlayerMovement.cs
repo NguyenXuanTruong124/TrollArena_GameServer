@@ -9,7 +9,6 @@ public class ServerPlayerMovement : NetworkBehaviour
     [SerializeField] private float rotationSpeed = 12f;
     [SerializeField] private float gravity = -9.81f;
     [SerializeField] private float groundedVelocity = -2f;
-    [SerializeField] private bool serverAuthoritativeMovement = false;
 
     private NetworkPlayerMovement networkMovement;
     private CharacterController characterController;
@@ -24,8 +23,6 @@ public class ServerPlayerMovement : NetworkBehaviour
 
     private void FixedUpdate()
     {
-        if (!serverAuthoritativeMovement) return;
-
         if (!IsServer || !IsSpawned) return;
         if (networkMovement == null) return;
         if (characterController == null) return;
