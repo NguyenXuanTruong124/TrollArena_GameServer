@@ -1,56 +1,114 @@
-using TrollArena.Server.Player;
+﻿using TrollArena.Server.Player;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
 public class ServerPlayerMovement : NetworkBehaviour
 {
-    [SerializeField] private float moveSpeed = 5f;
-    [SerializeField] private float rotationSpeed = 12f;
-    [SerializeField] private float gravity = -9.81f;
-    [SerializeField] private float groundedVelocity = -2f;
+    [SerializeField] private PlayerMovementSimulation simulation;
 
     private NetworkPlayerMovement networkMovement;
-    private CharacterController characterController;
+    private uint lastProcessedInputSequence;
+    private const float RemoteSnapshotRate = 20f;
+    private const float RemoteSnapshotInterval = 1f / RemoteSnapshotRate;
 
-    private float verticalVelocity;
-
+    private float remoteSnapshotAccumulator;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
-        characterController = GetComponent<CharacterController>();
+        lastProcessedInputSequence = 0;
+        remoteSnapshotAccumulator = 0f;
     }
 
     private void FixedUpdate()
     {
-        if (!IsServer || !IsSpawned) return;
-        if (networkMovement == null) return;
-        if (characterController == null) return;
-        Vector2 input = networkMovement.ServerMovementInput;
-        if (!MovementInputValidator.TryValidate(input, out Vector2 validatedInput)) return;
+        if (!IsServer || !IsSpawned)
+            return;
 
-        Vector3 direction = new Vector3(validatedInput.x, 0f, validatedInput.y);
-        if (direction.sqrMagnitude > 0.001f)
-        {
-            Quaternion targetRotation = Quaternion.LookRotation(direction, Vector3.up);
+        if (networkMovement == null)
+            return;
 
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.fixedDeltaTime);
-        }
-        if (characterController.isGrounded &&
-            verticalVelocity < 0f)
-        {
-            verticalVelocity = groundedVelocity;
-        }
-        else
-        {
-            verticalVelocity += gravity * Time.fixedDeltaTime;
-        }
-        Vector3 velocity =
-            direction * moveSpeed;
+        if (simulation == null)
+            return;
 
-        velocity.y = verticalVelocity;
-        characterController.Move(
-            velocity * Time.fixedDeltaTime
+        // 1. Xử lý input của player.
+        ProcessPendingInputs();
+
+        // 2. Remote snapshot có tick riêng 20 Hz.
+        remoteSnapshotAccumulator +=
+            Time.fixedDeltaTime;
+
+        while (remoteSnapshotAccumulator >=
+               RemoteSnapshotInterval)
+        {
+            remoteSnapshotAccumulator -=
+                RemoteSnapshotInterval;
+
+            SendRemoteSnapshot();
+        }
+    }
+    private void ProcessPendingInputs()
+    {
+        bool processedAnyInput = false;
+
+        while (networkMovement.TryDequeueServerInput(
+                   out MovementInputCommand command))
+        {
+            if (!MovementInputValidator.TryValidate(
+                    command.Input,
+                    out Vector2 validatedInput))
+            {
+                continue;
+            }
+
+            simulation.Simulate(
+                validatedInput,
+                MovementConstants.TickDeltaTime
+            );
+
+            // Chỉ ACK sau khi server thực sự simulate command.
+            lastProcessedInputSequence =
+                command.Sequence;
+
+            processedAnyInput = true;
+        }
+
+        // Owner reconciliation chỉ cần state mới
+        // khi server vừa process input.
+        if (processedAnyInput)
+        {
+            SendOwnerAuthoritativeState();
+        }
+    }
+
+    private void SendOwnerAuthoritativeState()
+    {
+        ServerMovementState state = new(
+            transform.position,
+            transform.rotation,
+            lastProcessedInputSequence,
+            simulation.VerticalVelocity
+        );
+
+        networkMovement.ServerMovementStateResultRpc(
+            state,
+            networkMovement.RpcTarget.Single(
+                OwnerClientId,
+                RpcTargetUse.Temp
+            )
+        );
+    }
+
+    private void SendRemoteSnapshot()
+    {
+        RemoteMovementSnapshot snapshot = new(
+            transform.position,
+            transform.rotation,
+            NetworkManager.ServerTime.Time
+        );
+
+        networkMovement.RemoteMovementStateRpc(
+            snapshot
         );
     }
 }
