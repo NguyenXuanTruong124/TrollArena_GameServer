@@ -1,4 +1,5 @@
 using TrollArena.Server.Connection;
+using TrollArena.Server.Item;
 using TrollArena.Server.Result;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
@@ -22,6 +23,7 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private NetworkObject giftNetworkBridgePrefab;
         [SerializeField] private NetworkObject matchResultBridgePrefab;
         [SerializeField] private MatchResultNetworkHandler matchResultNetworkHandler;
+        [SerializeField] private ServerItemSpawnSystem serverItemSpawnSystem;
         private NetworkObject giftNetworkBridgeInstance;
         private NetworkObject matchResultNetworkBridgeInstance;
         private void Start()
@@ -59,10 +61,11 @@ namespace TrollArena.Server.Bootstrap
             bool started = NetworkManager.Singleton.StartServer();
 
             if (!started)
-            {;
+            {
 
                 return;
             }
+            serverItemSpawnSystem.Initialize();
             RoomNetworkBridge roomNetworkBridge = Instantiate(roomNetworkBridgePrefab);
             NetworkObject networkObject = roomNetworkBridge.GetComponent<NetworkObject>();
             networkObject.Spawn();
