@@ -15,8 +15,7 @@ GameObject:
   - component: {fileID: 3041270657395212622}
   - component: {fileID: 6823736741151821800}
   - component: {fileID: -6480465976221063326}
-  - component: {fileID: 6109339819482244760}
-  - component: {fileID: 2365039287985958651}
+  - component: {fileID: 2223230402459624427}
   m_Layer: 0
   m_Name: Bomb
   m_TagString: Untagged
@@ -217,7 +216,7 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
---- !u!114 &6109339819482244760
+--- !u!114 &2223230402459624427
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -230,18 +229,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Combat.NetworkBomb
   ShowTopMostFoldoutHeaderGroup: 1
---- !u!114 &2365039287985958651
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5788786574877202909}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9ec983cae91b35b4fad3334f1ae3ea39, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Combat.ServerBomb
-  ShowTopMostFoldoutHeaderGroup: 1
   fuseTime: 2
   explosionRadius: 5
+  explosionDamage: 30
