@@ -31208,6 +31208,7 @@ GameObject:
   - component: {fileID: 1545944904}
   - component: {fileID: 1545944905}
   - component: {fileID: 1545944906}
+  - component: {fileID: 1545944907}
   m_Layer: 0
   m_Name: GiftSystem
   m_TagString: Untagged
@@ -31325,6 +31326,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.GiftScoreSystem
   catalog: {fileID: 1545944900}
   roomManager: {fileID: 778569098}
+--- !u!114 &1545944907
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1545944899}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed9f637d1036d854d9746da378043756, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ServerGameplayCoordinator
+  roomManager: {fileID: 778569098}
+  itemSpawnSystem: {fileID: 2118084245}
 --- !u!1 &1546734697
 GameObject:
   m_ObjectHideFlags: 0
@@ -34621,7 +34636,6 @@ MonoBehaviour:
   giftNetworkBridgePrefab: {fileID: 4517994398454571097, guid: 25e20cc233fcd694bbfc35e9cb786582, type: 3}
   matchResultBridgePrefab: {fileID: 1501254986320306211, guid: 0645816ea4507f94f858fbc590b353d7, type: 3}
   matchResultNetworkHandler: {fileID: 1328205854}
-  serverItemSpawnSystem: {fileID: 2118084245}
 --- !u!4 &1691031091
 Transform:
   m_ObjectHideFlags: 0

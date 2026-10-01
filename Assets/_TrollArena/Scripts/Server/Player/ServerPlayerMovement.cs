@@ -11,13 +11,16 @@ public class ServerPlayerMovement : NetworkBehaviour
     private uint lastProcessedInputSequence;
     private const float RemoteSnapshotRate = 20f;
     private const float RemoteSnapshotInterval = 1f / RemoteSnapshotRate;
+    private NetworkPlayerState playerState;
 
     private float remoteSnapshotAccumulator;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
+        playerState = GetComponent<NetworkPlayerState>();
         lastProcessedInputSequence = 0;
         remoteSnapshotAccumulator = 0f;
+
     }
 
     private void FixedUpdate()
@@ -31,10 +34,8 @@ public class ServerPlayerMovement : NetworkBehaviour
         if (simulation == null)
             return;
 
-        // 1. Xử lý input của player.
         ProcessPendingInputs();
 
-        // 2. Remote snapshot có tick riêng 20 Hz.
         remoteSnapshotAccumulator +=
             Time.fixedDeltaTime;
 
@@ -60,21 +61,19 @@ public class ServerPlayerMovement : NetworkBehaviour
             {
                 continue;
             }
-
+            float speedMultiplier = playerState != null ? playerState.MovementSpeedMultiplier.Value : 1f;
             simulation.Simulate(
                 validatedInput,
-                MovementConstants.TickDeltaTime
+                MovementConstants.TickDeltaTime,
+                speedMultiplier
             );
 
-            // Chỉ ACK sau khi server thực sự simulate command.
             lastProcessedInputSequence =
                 command.Sequence;
 
             processedAnyInput = true;
         }
 
-        // Owner reconciliation chỉ cần state mới
-        // khi server vừa process input.
         if (processedAnyInput)
         {
             SendOwnerAuthoritativeState();

@@ -1,4 +1,5 @@
-﻿using Unity.Netcode;
+﻿using TrollArena.Shared.Player;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TrollArena.Shared.Item
@@ -6,17 +7,18 @@ namespace TrollArena.Shared.Item
     [RequireComponent(typeof(NetworkPlayerInventory))]
     public class NetworkPlayerItemUse : NetworkBehaviour
     {
-        [SerializeField]
-        private NetworkObject bombPrefab;
+        [Header("Bomb")]
+        [SerializeField] private NetworkObject bombPrefab;
+        [SerializeField] private float bombSpawnDistance = 1.5f;
+        [SerializeField] private float bombThrowForce = 10f;
+        [SerializeField] private float bombUpwardForce = 3f;
 
-        [SerializeField]
-        private float bombSpawnDistance = 1.5f;
-
-        [SerializeField]
-        private float bombThrowForce = 10f;
-
-        [SerializeField]
-        private float bombUpwardForce = 3f;
+        [Header("Ice Gun")]
+        [SerializeField] private float iceGunRange = 20f;
+        [SerializeField] private int iceGunDamage = 15;
+        [SerializeField] private float iceGunOriginHeight = 1.2f;
+        [SerializeField] private float iceGunSpeedMultiplier = 0.35f;
+        [SerializeField] private float iceGunSlowDuration = 5f;
 
         private NetworkPlayerInventory inventory;
 
@@ -29,52 +31,46 @@ namespace TrollArena.Shared.Item
             SendTo.Server,
             RequireOwnership = true
         )]
-        public void UseEquippedItemRpc(Vector3 aimDirection)
+        public void UseEquippedItemRpc(Vector3 aimPoint)
         {
             if (!IsServer)
                 return;
 
-            switch (inventory.EquippedItem.Value)
+            ItemType equippedItem = inventory.GetEquippedItem();
+
+            switch (equippedItem)
             {
                 case ItemType.Bomb:
-                    ServerUseBomb(aimDirection);
+                    ServerUseBomb(aimPoint);
                     break;
 
                 case ItemType.IceGun:
-                    Debug.Log(
-                        $"[ITEM USE] IceGun not implemented yet. " +
-                        $"Player={OwnerClientId}"
-                    );
+                    ServerUseIceGun(aimPoint);
                     break;
 
                 case ItemType.Trap:
-                    Debug.Log(
-                        $"[ITEM USE] Trap not implemented yet. " +
-                        $"Player={OwnerClientId}"
-                    );
+                    // sau
                     break;
             }
         }
 
-        private void ServerUseBomb(Vector3 aimDirection)
+        private void ServerUseBomb(Vector3 aimPoint)
         {
             if (!IsServer)
                 return;
 
             if (bombPrefab == null)
-            {
-                Debug.LogError(
-                    "[BOMB] Bomb prefab is not assigned."
-                );
-
-                return;
-            }
-
-            if (!inventory.ServerHasItem(ItemType.Bomb))
                 return;
 
-            // Không tin direction client gửi lên hoàn toàn.
-            aimDirection.y = 0f;
+            if (!inventory.ServerHasEquippedItem(ItemType.Bomb))
+                return;
+
+            Vector3 throwOrigin =
+                transform.position +
+                Vector3.up * 1f;
+
+            Vector3 aimDirection =
+                aimPoint - throwOrigin;
 
             if (aimDirection.sqrMagnitude < 0.001f)
                 aimDirection = transform.forward;
@@ -82,8 +78,7 @@ namespace TrollArena.Shared.Item
             aimDirection.Normalize();
 
             Vector3 spawnPosition =
-                transform.position +
-                Vector3.up * 1f +
+                throwOrigin +
                 aimDirection * bombSpawnDistance;
 
             Quaternion spawnRotation =
@@ -100,8 +95,9 @@ namespace TrollArena.Shared.Item
                 );
 
             bomb.Spawn();
+
             Rigidbody bombRigidbody =
-    bomb.GetComponent<Rigidbody>();
+                bomb.GetComponent<Rigidbody>();
 
             if (bombRigidbody != null)
             {
@@ -113,13 +109,70 @@ namespace TrollArena.Shared.Item
                     throwVelocity;
             }
 
-            inventory.ServerTryConsumeItem(
+            inventory.ServerTryConsumeEquippedItem(
                 ItemType.Bomb
             );
+        }
 
-            Debug.Log(
-                $"[BOMB] Player={OwnerClientId} " +
-                $"spawned bomb at {spawnPosition}"
+        private void ServerUseIceGun(Vector3 aimPoint)
+        {
+            if (!IsServer)
+                return;
+
+            if (!inventory.ServerHasEquippedItem(ItemType.IceGun))
+                return;
+
+            Vector3 origin =
+                transform.position +
+                Vector3.up * iceGunOriginHeight;
+
+            Vector3 direction =
+                aimPoint - origin;
+
+            if (direction.sqrMagnitude < 0.001f)
+                return;
+
+            direction.Normalize();
+
+            if (Physics.Raycast(
+                    origin,
+                    direction,
+                    out RaycastHit hit,
+                    iceGunRange,
+                    ~0,
+                    QueryTriggerInteraction.Ignore))
+            {
+                NetworkPlayerHealth targetHealth =
+                    hit.collider
+                        .GetComponentInParent<NetworkPlayerHealth>();
+
+                if (targetHealth != null &&
+                    targetHealth.NetworkObjectId != NetworkObjectId)
+                {
+                    targetHealth.ServerTakeDamage(
+                        iceGunDamage
+                    );
+                    NetworkPlayerState targetState =
+                targetHealth.GetComponent<NetworkPlayerState>();
+
+                    if (targetState != null)
+                    {
+                        targetState.ServerApplySlow(
+                            iceGunSpeedMultiplier,
+                            iceGunSlowDuration
+                        );
+                    }
+
+                    Debug.Log(
+                        $"[ICE GUN] " +
+                        $"Shooter={OwnerClientId}, " +
+                        $"Target={targetHealth.OwnerClientId}"
+                    );
+                }
+            }
+
+            inventory.ServerTryConsumeEquippedItem(
+                ItemType.IceGun
             );
         }
     }
