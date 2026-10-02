@@ -47600,7 +47600,7 @@ MonoBehaviour:
   - {fileID: 656958298250319312, guid: 978a24a94c6b0234ea018ae79a59c9b5, type: 3}
   - {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
   - {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
-  maxItemsOnMap: 3
+  maxItemsOnMap: 20
   respawnCheckInterval: 3
 --- !u!1001 &2121479714
 PrefabInstance:
