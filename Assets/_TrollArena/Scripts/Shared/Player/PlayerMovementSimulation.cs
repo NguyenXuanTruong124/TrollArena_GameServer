@@ -16,7 +16,7 @@ namespace TrollArena.Shared.Player
         {
             characterController = GetComponent<CharacterController>();
         }
-        public void Simulate(Vector2 input, float deltaTime)
+        public void Simulate(Vector2 input, float deltaTime, float speedMultiplier = 1f)
         {
             if (characterController == null) return;
             Vector3 direction = new Vector3(input.x, 0f, input.y);
@@ -35,7 +35,7 @@ namespace TrollArena.Shared.Player
             {
                 verticalVelocity += gravity * deltaTime;
             }
-            Vector3 velocity = direction * moveSpeed;
+            Vector3 velocity = direction * moveSpeed * speedMultiplier;
 
             velocity.y = verticalVelocity;
             characterController.Move(velocity * deltaTime);
