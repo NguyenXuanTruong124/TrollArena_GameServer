@@ -16,21 +16,23 @@ namespace TrollArena.Shared.Player
         [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Unreliable)]
         public void SubmitMovementInputRpc(
             Vector2 input,
+            bool jumpPressed,
             uint sequence)
         {
             if (!IsServer) return;
-            if (!float.IsFinite(input.x) ||
-                !float.IsFinite(input.y))
-            {
-                return;
-            }
+
+            if (!float.IsFinite(input.x) || !float.IsFinite(input.y)) return;
             if (sequence <= lastProcessedInputSequence) return;
+
             Vector2 validatedInput = Vector2.ClampMagnitude(input, 1f);
-            MovementInputCommand command = new(
-                sequence,
-                validatedInput,
-                MovementConstants.TickDeltaTime
-            );
+
+            MovementInputCommand command = new MovementInputCommand(
+                    sequence,
+                    validatedInput,
+                    MovementConstants.TickDeltaTime,
+                    jumpPressed
+                );
+
             serverInputQueue.Enqueue(command);
 
             lastReceivedInputSequence = sequence;

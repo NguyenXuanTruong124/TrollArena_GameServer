@@ -61,19 +61,33 @@ public class ServerPlayerMovement : NetworkBehaviour
             {
                 continue;
             }
+
             float speedMultiplier = 1f;
+            bool canJump = true;
 
             if (playerState != null)
             {
+                bool isStunned =
+                    playerState.IsStunned.Value;
+
                 speedMultiplier =
-                    playerState.IsStunned.Value
+                    isStunned
                         ? 0f
-                        : playerState.MovementSpeedMultiplier.Value;
+                        : playerState
+                            .MovementSpeedMultiplier.Value;
+
+                canJump = !isStunned;
             }
+
+            bool jumpPressed =
+                command.JumpPressed &&
+                canJump;
+
             simulation.Simulate(
                 validatedInput,
                 MovementConstants.TickDeltaTime,
-                speedMultiplier
+                speedMultiplier,
+                jumpPressed
             );
 
             lastProcessedInputSequence =
