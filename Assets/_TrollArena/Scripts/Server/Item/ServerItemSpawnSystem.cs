@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -12,15 +13,44 @@ namespace TrollArena.Server.Item
         [SerializeField]
         private List<NetworkObject> itemPrefabs = new();
 
+        [Header("Spawn Settings")]
         [SerializeField]
-        private int initialSpawnCount = 5;
+        private int maxItemsOnMap = 5;
+
+        [SerializeField]
+        private float respawnCheckInterval = 5f;
+
+        private readonly List<NetworkObject> spawnedItems = new();
+
+        private Coroutine spawnRoutine;
+        private bool isRunning;
         public void Initialize()
         {
-            SpawnInitialItems();
+            if(isRunning) return;
+            isRunning = true;
+            SpawnMissingItems();
+            spawnRoutine = StartCoroutine(SpawnRoutine());
         }
 
-        private void SpawnInitialItems()
+        private IEnumerator SpawnRoutine()
         {
+            while (isRunning)
+            {
+                yield return new WaitForSeconds(
+                    respawnCheckInterval
+                );
+
+                CleanupDestroyedItems();
+
+                SpawnMissingItems();
+            }
+        }
+
+        private void SpawnMissingItems()
+        {
+            if (!isRunning)
+                return;
+
             if (spawnPoints.Count == 0)
             {
                 Debug.LogWarning(
@@ -37,14 +67,22 @@ namespace TrollArena.Server.Item
                 return;
             }
 
-            int spawnCount =
-                Mathf.Min(
-                    initialSpawnCount,
-                    spawnPoints.Count
-                );
+            CleanupDestroyedItems();
+
+            int missingCount =
+                maxItemsOnMap - spawnedItems.Count;
+
+            if (missingCount <= 0)
+                return;
 
             List<ItemSpawnPoint> availablePoints =
-                new(spawnPoints);
+                GetAvailableSpawnPoints();
+
+            int spawnCount =
+                Mathf.Min(
+                    missingCount,
+                    availablePoints.Count
+                );
 
             for (int i = 0; i < spawnCount; i++)
             {
@@ -57,7 +95,9 @@ namespace TrollArena.Server.Item
                 ItemSpawnPoint point =
                     availablePoints[pointIndex];
 
-                availablePoints.RemoveAt(pointIndex);
+                availablePoints.RemoveAt(
+                    pointIndex
+                );
 
                 NetworkObject prefab =
                     itemPrefabs[
@@ -69,6 +109,29 @@ namespace TrollArena.Server.Item
 
                 SpawnItem(prefab, point);
             }
+        }
+
+        private List<ItemSpawnPoint>
+            GetAvailableSpawnPoints()
+        {
+            List<ItemSpawnPoint> available =
+                new(spawnPoints);
+
+            foreach (NetworkObject item in spawnedItems)
+            {
+                if (item == null)
+                    continue;
+
+                available.RemoveAll(
+                    point =>
+                        Vector3.Distance(
+                            point.Position,
+                            item.transform.position
+                        ) < 0.5f
+                );
+            }
+
+            return available;
         }
 
         private void SpawnItem(
@@ -84,10 +147,46 @@ namespace TrollArena.Server.Item
 
             instance.Spawn();
 
+            spawnedItems.Add(instance);
+
             Debug.Log(
                 $"[ITEM SPAWN] Spawned " +
-                $"{prefab.name} at {point.Position}"
+                $"{prefab.name} at {point.Position}. " +
+                $"Current={spawnedItems.Count}/{maxItemsOnMap}"
             );
+        }
+
+        private void CleanupDestroyedItems()
+        {
+            spawnedItems.RemoveAll(
+                item =>
+                    item == null ||
+                    !item.IsSpawned
+            );
+        }
+
+        public void Stop()
+        {
+            isRunning = false;
+
+            if (spawnRoutine != null)
+            {
+                StopCoroutine(spawnRoutine);
+                spawnRoutine = null;
+            }
+
+            foreach (NetworkObject item in spawnedItems)
+            {
+                if (item != null &&
+                    item.IsSpawned)
+                {
+                    item.Despawn(true);
+                }
+            }
+
+            spawnedItems.Clear();
+
+            Debug.Log("[ITEM SPAWN] Stopped.");
         }
     }
 }
