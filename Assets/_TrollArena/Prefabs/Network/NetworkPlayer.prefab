@@ -173,6 +173,21 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  MovementSpeedMultiplier:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 1
+  IsSlowed:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  IsStunned:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &7005754275908445315
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -224,11 +239,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkPlayerInventory
   ShowTopMostFoldoutHeaderGroup: 1
-  EquippedItem:
+  SlotQItem:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  SlotEItem:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  EquippedSlot:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
 --- !u!114 &6112140897675315884
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -260,6 +285,15 @@ MonoBehaviour:
   bombSpawnDistance: 1.5
   bombThrowForce: 10
   bombUpwardForce: 3
+  iceGunRange: 20
+  iceGunDamage: 15
+  iceGunOriginHeight: 1.2
+  iceGunSpeedMultiplier: 0.35
+  iceGunSlowDuration: 5
+  trapPrefab: {fileID: 923126084845822898, guid: 0967e5d7c55eff0479bbb36a2e7194e2, type: 3}
+  trapPlacementDistance: 3
+  trapRaycastHeight: 2
+  trapRaycastDistance: 5
 --- !u!114 &-9142338551081559601
 MonoBehaviour:
   m_ObjectHideFlags: 0

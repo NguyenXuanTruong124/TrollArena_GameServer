@@ -61,7 +61,15 @@ public class ServerPlayerMovement : NetworkBehaviour
             {
                 continue;
             }
-            float speedMultiplier = playerState != null ? playerState.MovementSpeedMultiplier.Value : 1f;
+            float speedMultiplier = 1f;
+
+            if (playerState != null)
+            {
+                speedMultiplier =
+                    playerState.IsStunned.Value
+                        ? 0f
+                        : playerState.MovementSpeedMultiplier.Value;
+            }
             simulation.Simulate(
                 validatedInput,
                 MovementConstants.TickDeltaTime,
