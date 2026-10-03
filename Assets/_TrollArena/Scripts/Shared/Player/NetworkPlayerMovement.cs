@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -5,69 +7,81 @@ namespace TrollArena.Shared.Player
 {
     public class NetworkPlayerMovement : NetworkBehaviour
     {
-        private Vector2 serverMovementInput;
-        private float lastInputReceivedTime;
-        private bool isSpawnInitialized;
-        private const float InputTimeout = 0.25f;
+        private readonly Queue<MovementInputCommand> serverInputQueue = new();
+        private uint lastProcessedInputSequence;
+        private uint lastReceivedInputSequence;
+        public event Action<ServerMovementState> ServerMovementStateReceived;
+        public event Action<RemoteMovementSnapshot> RemoteMovementStateReceived;
 
         [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Unreliable)]
-        public void SubmitMovementInputRpc(Vector2 input)
+        public void SubmitMovementInputRpc(
+            Vector2 input,
+            bool jumpPressed,
+            uint sequence)
         {
             if (!IsServer) return;
 
-            if (!float.IsFinite(input.x) ||
-                !float.IsFinite(input.y))
-            {
-                return;
-            }
+            if (!float.IsFinite(input.x) || !float.IsFinite(input.y)) return;
+            if (sequence <= lastProcessedInputSequence) return;
 
-            serverMovementInput = Vector2.ClampMagnitude(input, 1f);
+            Vector2 validatedInput = Vector2.ClampMagnitude(input, 1f);
 
-            lastInputReceivedTime = Time.time;
+            MovementInputCommand command = new MovementInputCommand(
+                    sequence,
+                    validatedInput,
+                    MovementConstants.TickDeltaTime,
+                    jumpPressed
+                );
+
+            serverInputQueue.Enqueue(command);
+
+            lastReceivedInputSequence = sequence;
         }
 
-        public Vector2 ServerMovementInput
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void ServerMovementStateResultRpc(
+            ServerMovementState serverMovementState,
+            RpcParams rpcParams = default)
         {
-            get
-            {
-                if (!IsServer)
-                    return Vector2.zero;
-
-                if (Time.time - lastInputReceivedTime > InputTimeout)
-                    return Vector2.zero;
-
-                return serverMovementInput;
-            }
+            ServerMovementStateReceived?.Invoke(serverMovementState);
         }
 
-        [Rpc(SendTo.Owner)]
-        public void InitializeSpawnRpc(
-    Vector3 position,
-    Quaternion rotation)
+        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
+        public void RemoteMovementStateRpc(RemoteMovementSnapshot snapshot)
         {
-            if (!IsOwner) return;
+            if (IsOwner) return;
 
-            CharacterController controller =
-                GetComponent<CharacterController>();
+            RemoteMovementStateReceived?.Invoke(snapshot);
+        }
 
-            if (controller != null)
+        public bool TryDequeueServerInput(
+            out MovementInputCommand command)
+        {
+            if (!IsServer)
             {
-                controller.enabled = false;
+                command = null;
+                return false;
             }
 
-            transform.SetPositionAndRotation(
-                position,
-                rotation
-            );
-
-            if (controller != null)
+            if (serverInputQueue.Count == 0)
             {
-                controller.enabled = true;
+                command = null;
+                return false;
             }
-            isSpawnInitialized = true;
-            Debug.Log(
-                $"[PLAYER SPAWN] Owner initialized at {position}"
-            );
+
+            command = serverInputQueue.Dequeue();
+            return true;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsServer)
+            {
+                serverInputQueue.Clear();
+                lastReceivedInputSequence = 0;
+            }
+
+            base.OnNetworkDespawn();
         }
     }
 }

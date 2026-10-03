@@ -1,4 +1,5 @@
 using TrollArena.Server.Connection;
+using TrollArena.Server.Item;
 using TrollArena.Server.Result;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
@@ -59,7 +60,7 @@ namespace TrollArena.Server.Bootstrap
             bool started = NetworkManager.Singleton.StartServer();
 
             if (!started)
-            {;
+            {
 
                 return;
             }
