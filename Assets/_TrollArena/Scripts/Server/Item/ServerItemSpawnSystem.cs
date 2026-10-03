@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using TrollArena.Server.Room;
+using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -19,11 +21,31 @@ namespace TrollArena.Server.Item
 
         [SerializeField]
         private float respawnCheckInterval = 5f;
+        [SerializeField]
+        private RoomManager roomManager;
 
         private readonly List<NetworkObject> spawnedItems = new();
 
         private Coroutine spawnRoutine;
         private bool isRunning;
+
+        private void OnEnable()
+        {
+            if (roomManager != null)
+            {
+                roomManager.RoomStateChanged += HandleRoomStateChanged;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (roomManager != null)
+            {
+                roomManager.RoomStateChanged -= HandleRoomStateChanged;
+            }
+
+            Stop();
+        }
         public void Initialize()
         {
             if(isRunning) return;
@@ -177,8 +199,7 @@ namespace TrollArena.Server.Item
 
             foreach (NetworkObject item in spawnedItems)
             {
-                if (item != null &&
-                    item.IsSpawned)
+                if (item != null && item.IsSpawned)
                 {
                     item.Despawn(true);
                 }
@@ -186,7 +207,24 @@ namespace TrollArena.Server.Item
 
             spawnedItems.Clear();
 
-            Debug.Log("[ITEM SPAWN] Stopped.");
+            Debug.Log("[ITEM SPAWN] Stopped and cleared.");
+        }
+
+        private void HandleRoomStateChanged(GameRoom room)
+        {
+            if (room == null)
+                return;
+
+            switch (room.RoomState)
+            {
+                case RoomState.IN_MATCH:
+                    Initialize();
+                    break;
+
+                case RoomState.ENDED:
+                    Stop();
+                    break;
+            }
         }
     }
 }
