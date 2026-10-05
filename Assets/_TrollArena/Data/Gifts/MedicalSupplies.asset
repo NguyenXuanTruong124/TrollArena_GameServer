@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Gift.ScoringGiftData
   giftType: 6
   baseScore: 20
-  weight: 0
+  weight: 20

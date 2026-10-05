@@ -15,6 +15,7 @@ namespace TrollArena.Shared.Gift
             {
                 if (giftData == null || giftData.GiftType == ScoringGiftType.NONE) continue;
                 if (giftDatas.ContainsKey(giftData.GiftType)) continue;
+                if(giftData.Weight < 0) continue;
                 giftDatas.Add(giftData.GiftType, giftData);
             }
         }
@@ -24,6 +25,7 @@ namespace TrollArena.Shared.Gift
             data = null;
             if (giftType == ScoringGiftType.NONE) return false;
             if (!giftDatas.TryGetValue(giftType, out data)) return false;
+            if(data.Weight < 0) return false;
             return true;
         }
     }

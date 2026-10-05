@@ -108,8 +108,9 @@ namespace TrollArena.Server.Gift
             foreach(CarriedGift carriedGift in playerCarryState.Gifts)
             {
                 if(carriedGift == null) continue;
-                CarriedGiftSnapshot carriedGiftSnapshot = new CarriedGiftSnapshot(carriedGift.GiftId, carriedGift.GiftType);
+                CarriedGiftSnapshot carriedGiftSnapshot = new CarriedGiftSnapshot(carriedGift.GiftId, carriedGift.GiftType, carriedGift.Weight);
                 carriedGiftSnapshots.Add(carriedGiftSnapshot);
+                
             }
             playerCarrySnapshot = new PlayerCarrySnapshot(clientId, carriedGiftSnapshots.ToArray());
             return true;
