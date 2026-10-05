@@ -52,7 +52,8 @@ namespace TrollArena.Server.Gift
             if (distance > pickupDistance) return false;
             int giftId = networkScoringGift.GiftInstanceId.Value;
             ScoringGiftType giftType = networkScoringGift.GiftType.Value;
-            CarriedGift carriedGift = new CarriedGift(giftId, giftType);
+            int weight = networkScoringGift.Weight.Value;
+            CarriedGift carriedGift = new CarriedGift(giftId, giftType, weight);
             
             if (!playerCarrySystem.TryAddGift(clientId, carriedGift))
             {
