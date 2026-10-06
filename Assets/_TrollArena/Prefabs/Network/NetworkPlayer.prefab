@@ -19,6 +19,7 @@ GameObject:
   - component: {fileID: 7688794645278176190}
   - component: {fileID: -9142338551081559601}
   - component: {fileID: -2681121288708736996}
+  - component: {fileID: 5918486796998676051}
   - component: {fileID: 4263131191403738415}
   m_Layer: 0
   m_Name: NetworkPlayer
@@ -310,6 +311,7 @@ MonoBehaviour:
   rotationSpeed: 12
   gravity: -9.81
   groundedVelocity: -2
+  jumpVelocity: 7
 --- !u!114 &-2681121288708736996
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -325,6 +327,29 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   maxHealth: 100
   Health:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 100
+--- !u!114 &5918486796998676051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 646717123c1c5854dbc52011e545ff09, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerStamina
+  ShowTopMostFoldoutHeaderGroup: 1
+  currentStamina:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 100
+  availableStamina:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0

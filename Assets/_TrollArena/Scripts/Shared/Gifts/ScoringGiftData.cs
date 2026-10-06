@@ -14,7 +14,8 @@ namespace TrollArena.Shared.Gift
         public ScoringGiftType GiftType => giftType;
         [SerializeField] private int baseScore;
         public int BaseScore => baseScore;
-        [SerializeField] private float weight;
-        public float Weight => weight;
+        [SerializeField] private int weight;
+        public int Weight => weight;
+
     }
 }

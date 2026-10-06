@@ -17,6 +17,7 @@ namespace TrollArena.Server.Gift
         [Header("Spawn Settings")]
         [SerializeField] private int maxGiftsOnMap = 4;
         [SerializeField] private float respawnCheckInterval = 5f;
+        [SerializeField] private ScoringGiftData[] ScoringGiftDatas;
 
         private Dictionary<int, NetworkScoringGift> activeGifts;
 
@@ -197,15 +198,20 @@ namespace TrollArena.Server.Gift
                 return;
             }
 
-            int giftInstanceId =
-                nextGiftInstanceId++;
+            int giftInstanceId = nextGiftInstanceId++;
 
             networkScoringGift.GiftInstanceId.Value =
                 giftInstanceId;
-
-            networkScoringGift.GiftType.Value =
-                GiftTypeSelection();
-
+            ScoringGiftType selected = GiftTypeSelection();
+            networkScoringGift.GiftType.Value = selected;
+            foreach (ScoringGiftData scoringGiftData in ScoringGiftDatas)
+            {
+                if(scoringGiftData.GiftType == selected)
+                {
+                    networkScoringGift.Weight.Value = scoringGiftData.Weight;
+                    break;
+                }
+            }
             giftObject.Spawn();
 
             activeGifts.Add(
@@ -217,7 +223,8 @@ namespace TrollArena.Server.Gift
                 $"[GIFT SPAWN] Spawned " +
                 $"Id={giftInstanceId}, " +
                 $"Type={networkScoringGift.GiftType.Value}, " +
-                $"Current={activeGifts.Count}/{maxGiftsOnMap}"
+                $"Current={activeGifts.Count}/{maxGiftsOnMap} " + 
+                $"Weight={networkScoringGift.Weight.Value}"
             );
         }
 
@@ -318,8 +325,7 @@ namespace TrollArena.Server.Gift
                 return ScoringGiftType.NONE;
             }
 
-            ScoringGiftType selected =
-                typeList[nextGiftType];
+            ScoringGiftType selected = typeList[nextGiftType];
 
             nextGiftType++;
 

@@ -12,12 +12,14 @@ public class ServerPlayerMovement : NetworkBehaviour
     private const float RemoteSnapshotRate = 20f;
     private const float RemoteSnapshotInterval = 1f / RemoteSnapshotRate;
     private NetworkPlayerState playerState;
+    private NetworkPlayerStamina playerStamina;
 
     private float remoteSnapshotAccumulator;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
         playerState = GetComponent<NetworkPlayerState>();
+        playerStamina = GetComponent<NetworkPlayerStamina>();
         lastProcessedInputSequence = 0;
         remoteSnapshotAccumulator = 0f;
 
@@ -36,15 +38,11 @@ public class ServerPlayerMovement : NetworkBehaviour
 
         ProcessPendingInputs();
 
-        remoteSnapshotAccumulator +=
-            Time.fixedDeltaTime;
+        remoteSnapshotAccumulator += Time.fixedDeltaTime;
 
-        while (remoteSnapshotAccumulator >=
-               RemoteSnapshotInterval)
+        while (remoteSnapshotAccumulator >= RemoteSnapshotInterval)
         {
-            remoteSnapshotAccumulator -=
-                RemoteSnapshotInterval;
-
+            remoteSnapshotAccumulator -= RemoteSnapshotInterval;
             SendRemoteSnapshot();
         }
     }
@@ -52,46 +50,48 @@ public class ServerPlayerMovement : NetworkBehaviour
     {
         bool processedAnyInput = false;
 
-        while (networkMovement.TryDequeueServerInput(
-                   out MovementInputCommand command))
+        while (networkMovement.TryDequeueServerInput(out MovementInputCommand command))
         {
-            if (!MovementInputValidator.TryValidate(
-                    command.Input,
-                    out Vector2 validatedInput))
+            if (!MovementInputValidator.TryValidate(command.Input, out Vector2 validatedInput))
             {
                 continue;
             }
 
-            float speedMultiplier = 1f;
-            bool canJump = true;
-
+            float stateSpeedMultiplier = 1f;
+            bool isStunned = false;
+            bool hasStamina = false;
             if (playerState != null)
             {
-                bool isStunned =
-                    playerState.IsStunned.Value;
+                isStunned = playerState.IsStunned.Value;
 
-                speedMultiplier =
-                    isStunned
-                        ? 0f
-                        : playerState
-                            .MovementSpeedMultiplier.Value;
-
-                canJump = !isStunned;
+                stateSpeedMultiplier = isStunned ? 0f : playerState.MovementSpeedMultiplier.Value;
+            }
+            if(playerStamina != null)
+            {
+                hasStamina = playerStamina.HasStamina;
             }
 
-            bool jumpPressed =
-                command.JumpPressed &&
-                canJump;
-
+            bool jumpPressed = command.JumpPressed && !isStunned;
+            MovementSpeedRule.ApplyMovementSpeedRule(validatedInput, command.SprintPressed, isStunned, stateSpeedMultiplier, hasStamina, out float finalSpeedMultiplier, out bool isSprinting);
             simulation.Simulate(
                 validatedInput,
                 MovementConstants.TickDeltaTime,
-                speedMultiplier,
+                finalSpeedMultiplier,
                 jumpPressed
             );
+            if (playerStamina != null)
+            {
+                if (isSprinting)
+                {
+                    playerStamina.ServerConsume(MovementConstants.TickDeltaTime);
+                }
+                else
+                {
+                    playerStamina.ServerRecover(MovementConstants.TickDeltaTime);
+                }
+            }
 
-            lastProcessedInputSequence =
-                command.Sequence;
+            lastProcessedInputSequence = command.Sequence;
 
             processedAnyInput = true;
         }
