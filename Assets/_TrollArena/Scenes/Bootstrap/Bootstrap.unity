@@ -26354,6 +26354,13 @@ MonoBehaviour:
   - {fileID: 1122548458}
   maxGiftsOnMap: 5
   respawnCheckInterval: 3
+  ScoringGiftDatas:
+  - {fileID: 11400000, guid: 5c6cc0bd7d6732b4099bd96a9c40e6b2, type: 2}
+  - {fileID: 11400000, guid: 8e5d8b494cdcdbd4295a852b5e22e2dd, type: 2}
+  - {fileID: 11400000, guid: 1c41a61710e353249a155765955d1183, type: 2}
+  - {fileID: 11400000, guid: 9f1f75c6bfdd54946bbcc71d9ca6ae78, type: 2}
+  - {fileID: 11400000, guid: e3730b3c2a4d12e49968d31c045c3c6a, type: 2}
+  - {fileID: 11400000, guid: 51cd5b3ba9f511845b6f26db0b66aeb5, type: 2}
 --- !u!4 &1323579876
 Transform:
   m_ObjectHideFlags: 0

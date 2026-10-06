@@ -17,6 +17,7 @@ namespace TrollArena.Shared.Player
         public void SubmitMovementInputRpc(
             Vector2 input,
             bool jumpPressed,
+            bool sprintPressed,
             uint sequence)
         {
             if (!IsServer) return;
@@ -30,7 +31,8 @@ namespace TrollArena.Shared.Player
                     sequence,
                     validatedInput,
                     MovementConstants.TickDeltaTime,
-                    jumpPressed
+                    jumpPressed,
+                    sprintPressed
                 );
 
             serverInputQueue.Enqueue(command);
@@ -53,7 +55,6 @@ namespace TrollArena.Shared.Player
 
             RemoteMovementStateReceived?.Invoke(snapshot);
         }
-
         public bool TryDequeueServerInput(
             out MovementInputCommand command)
         {

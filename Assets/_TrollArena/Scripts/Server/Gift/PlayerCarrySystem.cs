@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using TrollArena.Server.Room;
+using TrollArena.Server.Session;
 using TrollArena.Shared.Gift;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using UnityEngine;
 
@@ -49,7 +51,9 @@ namespace TrollArena.Server.Gift
             if (carriedGift == null) return false;
             PlayerCarryState carryState = GetOrCreateCarryState(clientId);
             if (carryState == null) return false;
-            return carryState.AddGift(carriedGift);
+            if (!carryState.AddGift(carriedGift)) return false;
+            UpdatePlayerStamina(clientId, carryState.TotalWeight);
+            return true;
         }
 
         public PlayerCarryState GetOrCreateCarryState(
@@ -77,6 +81,7 @@ namespace TrollArena.Server.Gift
         {
             if(!carryStates.TryGetValue(clientId,out PlayerCarryState playerCarryState)) return false;
             playerCarryState.Clear();
+            UpdatePlayerStamina(clientId, playerCarryState.TotalWeight);
             return true;
         }
 
@@ -114,6 +119,17 @@ namespace TrollArena.Server.Gift
             }
             playerCarrySnapshot = new PlayerCarrySnapshot(clientId, carriedGiftSnapshots.ToArray());
             return true;
+        }
+
+        private void UpdatePlayerStamina(ulong clientId, int totalWeight)
+        {
+            if (!playerSessionManager.TryGetSession(clientId, out PlayerSession playerSession)) return;
+            if (playerSession == null) return;
+            GameObject playerObject = playerSession.PlayerObject?.gameObject;
+            if (playerObject == null) return;
+            NetworkPlayerStamina playerStamina = playerObject.GetComponent<NetworkPlayerStamina>();
+            if (playerStamina == null) return;
+            playerStamina.ServerUpdateCarryWeight(totalWeight);
         }
     }
 }
