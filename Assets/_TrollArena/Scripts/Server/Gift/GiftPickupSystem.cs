@@ -1,6 +1,7 @@
 using System;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Gift;
+using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -19,34 +20,15 @@ namespace TrollArena.Server.Gift
             out PlayerCarrySnapshot playerCarrySnapshot)
         {
             playerCarrySnapshot = new();
-            if (playerSessionManager == null)
-            {
-                return false;
-            }
-            if (giftSpawnSystem == null)
-            {
-                return false;
-            }
-            if (playerCarrySystem == null)
-            {
-                return false;
-            }
-            if (!playerSessionManager.TryGetSession(clientId, out PlayerSession session))
-            {
-                return false;
-            }
-            if (session.PlayerObject == null)
-            {
-                return false;
-            }
-            if (!session.PlayerObject.IsSpawned)
-            {
-                return false;
-            }
-            if (!giftSpawnSystem.TryGetActiveGift(giftInstanceId, out NetworkScoringGift networkScoringGift))
-            {
-                return false;
-            }
+            if (playerSessionManager == null) return false;
+            if (giftSpawnSystem == null) return false;
+            if (playerCarrySystem == null) return false;
+            if (!playerSessionManager.TryGetSession(clientId, out PlayerSession session)) return false;
+            if (session.PlayerObject == null) return false;
+            if (!session.PlayerObject.IsSpawned) return false;
+            NetworkPlayerState playerState = session.PlayerObject.GetComponent<NetworkPlayerState>();
+            if (playerState == null || !playerState.IsAlive.Value) return false;
+            if (!giftSpawnSystem.TryGetActiveGift(giftInstanceId, out NetworkScoringGift networkScoringGift)) return false;
             if (networkScoringGift == null) return false;
             float distance = Vector3.Distance(session.PlayerObject.transform.position, networkScoringGift.transform.position);
             if (distance > pickupDistance) return false;

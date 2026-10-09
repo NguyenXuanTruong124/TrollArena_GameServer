@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -101,6 +101,29 @@ namespace TrollArena.Shared.Player
 
             Debug.Log(
                 $"[PLAYER STATE] Player={OwnerClientId} stun ended."
+            );
+        }
+
+        public void ServerClearTemporaryEffects()
+        {
+            if (!IsServer)
+                return;
+            if (slowCoroutine != null)
+            {
+                StopCoroutine(slowCoroutine);
+                slowCoroutine = null;
+            }
+            if (stunCoroutine != null)
+            {
+                StopCoroutine(stunCoroutine);
+                stunCoroutine = null;
+            }
+            MovementSpeedMultiplier.Value = 1f;
+            IsSlowed.Value = false;
+            IsStunned.Value = false;
+
+            Debug.Log(
+                $"[PLAYER STATE] Temporary effects cleared | ClientId={OwnerClientId}"
             );
         }
     }

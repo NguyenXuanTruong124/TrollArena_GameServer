@@ -131,5 +131,32 @@ namespace TrollArena.Server.Gift
             if (playerStamina == null) return;
             playerStamina.ServerUpdateCarryWeight(totalWeight);
         }
+
+        public int DropAllGifts(ulong clientId, Vector3 deathPosition, ScoringGiftSpawnSystem giftSpawnSystem)
+        {
+            if (giftSpawnSystem == null) return 0;
+            if (!carryStates.TryGetValue(clientId, out var carryState)) return 0;
+            List<CarriedGift> gifts = new(carryState.Gifts);
+            int droppedCount = 0;
+            for (int i = 0; i < gifts.Count; i++)
+            {
+                CarriedGift gift = gifts[i];
+                float angle = i * Mathf.PI * 2f / Mathf.Max(1, gifts.Count);
+                Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.5f;
+                Vector3 dropPosition = deathPosition + offset;
+                if (!giftSpawnSystem.TrySpawnDroppedGift(gift, dropPosition)) continue;
+
+                if (carryState.RemoveGift(gift.GiftId)) droppedCount++;
+            }
+
+            UpdatePlayerStamina(clientId, carryState.TotalWeight);
+
+            Debug.Log(
+                $"[PLAYER DROP] Client={clientId}, " +
+                $"Dropped={droppedCount}, Remaining={carryState.Count}"
+            );
+
+            return droppedCount;
+        }
     }
 }

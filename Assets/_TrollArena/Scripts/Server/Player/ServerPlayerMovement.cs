@@ -24,6 +24,35 @@ public class ServerPlayerMovement : NetworkBehaviour
         remoteSnapshotAccumulator = 0f;
 
     }
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        if (IsServer && networkMovement != null)
+        {
+            networkMovement.RespawnAcknowledged += HandleRespawnAck;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (networkMovement != null)
+        {
+            networkMovement.RespawnAcknowledged -= HandleRespawnAck;
+        }
+
+        base.OnNetworkDespawn();
+    }
+
+    private void HandleRespawnAck()
+    {
+        lastProcessedInputSequence = networkMovement.LastAcceptedInputSequence;
+
+        Debug.Log(
+            $"[RESPAWN] ACK received | ClientId={OwnerClientId} | " +
+            $"Sequence={lastProcessedInputSequence}"
+        );
+    }
 
     private void FixedUpdate()
     {
@@ -48,10 +77,12 @@ public class ServerPlayerMovement : NetworkBehaviour
     }
     private void ProcessPendingInputs()
     {
+        if (networkMovement.IsWaitingForRespawnAck) return;
         bool processedAnyInput = false;
 
         while (networkMovement.TryDequeueServerInput(out MovementInputCommand command))
         {
+            if (playerState != null && !playerState.IsAlive.Value) continue;
             if (!MovementInputValidator.TryValidate(command.Input, out Vector2 validatedInput))
             {
                 continue;
@@ -73,12 +104,8 @@ public class ServerPlayerMovement : NetworkBehaviour
 
             bool jumpPressed = command.JumpPressed && !isStunned;
             MovementSpeedRule.ApplyMovementSpeedRule(validatedInput, command.SprintPressed, isStunned, stateSpeedMultiplier, hasStamina, out float finalSpeedMultiplier, out bool isSprinting);
-            simulation.Simulate(
-                validatedInput,
-                MovementConstants.TickDeltaTime,
-                finalSpeedMultiplier,
-                jumpPressed
-            );
+            
+            simulation.Simulate(validatedInput, MovementConstants.TickDeltaTime, finalSpeedMultiplier, jumpPressed);
             if (playerStamina != null)
             {
                 if (isSprinting)
@@ -92,7 +119,7 @@ public class ServerPlayerMovement : NetworkBehaviour
             }
 
             lastProcessedInputSequence = command.Sequence;
-
+            networkMovement.ServerMarkInputProcessed(command.Sequence);
             processedAnyInput = true;
         }
 
@@ -130,6 +157,23 @@ public class ServerPlayerMovement : NetworkBehaviour
 
         networkMovement.RemoteMovementStateRpc(
             snapshot
+        );
+    }
+
+    public void ServerTeleportForRespawn(Vector3 position, Quaternion rotation)
+    {
+        if (!IsServer || !IsSpawned) return;
+
+        networkMovement.ServerPrepareRespawn();
+
+        simulation.ApplyState(position, rotation, 0f);
+
+        networkMovement.ServerRequestRespawnTeleport(position, rotation);
+
+        remoteSnapshotAccumulator = 0f;
+
+        Debug.Log(
+            $"[RESPAWN] Server teleported player {OwnerClientId}"
         );
     }
 }

@@ -137,5 +137,18 @@ namespace TrollArena.Server.Gift
             );
             giftNetworkBridge.SyncPlayerScoreRpc(playerScoreSnapshot, giftNetworkBridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
         }
+
+        public void SyncPlayerCarryAfterDeath(ulong clientId, GiftNetworkBridge giftNetworkBridge)
+        {
+            if (giftNetworkBridge == null || playerCarrySystem == null) return;
+
+            if (!playerCarrySystem.TryCreateSnapshot(clientId, out PlayerCarrySnapshot snapshot)) return;
+
+            giftNetworkBridge.SyncCarrySnapshotRpc(snapshot, giftNetworkBridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+
+            Debug.Log(
+                $"[DEATH CARRY SYNC] Client={clientId}, Count={snapshot.Count}"
+            );
+        }
     }
 }
