@@ -20,6 +20,8 @@ GameObject:
   - component: {fileID: -9142338551081559601}
   - component: {fileID: -2681121288708736996}
   - component: {fileID: 5918486796998676051}
+  - component: {fileID: 8845290043176147449}
+  - component: {fileID: -4413113944692556880}
   - component: {fileID: 4263131191403738415}
   m_Layer: 0
   m_Name: NetworkPlayer
@@ -284,13 +286,13 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   bombPrefab: {fileID: 6823736741151821800, guid: e1eaf630dfde85e4691560ec9d076828, type: 3}
   bombSpawnDistance: 1.5
+  bombHoldHeight: 1
   bombThrowForce: 10
   bombUpwardForce: 3
-  iceGunRange: 20
-  iceGunDamage: 15
+  iceProjectilePrefab: {fileID: -7911580912803406461, guid: 887dd1be50a0253448d53b053e95228a, type: 3}
   iceGunOriginHeight: 1.2
-  iceGunSpeedMultiplier: 0.35
-  iceGunSlowDuration: 5
+  iceProjectileSpawnDistance: 1
+  iceProjectileSpeed: 12
   trapPrefab: {fileID: 923126084845822898, guid: 0967e5d7c55eff0479bbb36a2e7194e2, type: 3}
   trapPlacementDistance: 3
   trapRaycastHeight: 2
@@ -354,6 +356,37 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 100
+  isExhausted:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+--- !u!114 &8845290043176147449
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e9e4a0350afba047a21224573608c48, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerDeath
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &-4413113944692556880
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22464a26ddcbe304c9004579fd23a53d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Combat.BombCameraShakeReceiver
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &4263131191403738415
 MonoBehaviour:
   m_ObjectHideFlags: 0

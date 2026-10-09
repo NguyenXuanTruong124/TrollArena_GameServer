@@ -12,6 +12,18 @@ namespace TrollArena.Shared.Player
         private uint lastReceivedInputSequence;
         public event Action<ServerMovementState> ServerMovementStateReceived;
         public event Action<RemoteMovementSnapshot> RemoteMovementStateReceived;
+        private NetworkPlayerState playerState;
+        private bool waitingForRespawnAck;
+        private uint minimumAcceptedSequence;
+
+        public event Action<Vector3, Quaternion> RespawnTeleportReceived;
+        public event Action RespawnAcknowledged;
+        public uint LastAcceptedInputSequence => lastProcessedInputSequence;
+        public bool IsWaitingForRespawnAck => waitingForRespawnAck;
+        private void Awake()
+        {
+            playerState = GetComponent<NetworkPlayerState>();
+        }
 
         [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Unreliable)]
         public void SubmitMovementInputRpc(
@@ -21,7 +33,13 @@ namespace TrollArena.Shared.Player
             uint sequence)
         {
             if (!IsServer) return;
+            if (waitingForRespawnAck) return;
 
+            if (playerState == null || !playerState.IsAlive.Value) return;
+
+            if (sequence <= minimumAcceptedSequence) return;
+
+            if (sequence <= lastReceivedInputSequence) return;
             if (!float.IsFinite(input.x) || !float.IsFinite(input.y)) return;
             if (sequence <= lastProcessedInputSequence) return;
 
@@ -81,8 +99,76 @@ namespace TrollArena.Shared.Player
                 serverInputQueue.Clear();
                 lastReceivedInputSequence = 0;
             }
-
+            waitingForRespawnAck = false;
+            minimumAcceptedSequence = 0;
+            lastProcessedInputSequence = 0;
             base.OnNetworkDespawn();
+        }
+
+        public void ServerPrepareRespawn()
+        {
+            if (!IsServer) return;
+
+            waitingForRespawnAck = true;
+            serverInputQueue.Clear();
+        }
+
+        public void ServerRequestRespawnTeleport(
+            Vector3 position,
+            Quaternion rotation)
+        {
+            if (!IsServer) return;
+
+            RespawnTeleportRpc(
+                position,
+                rotation,
+                RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp)
+            );
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Reliable)]
+        private void RespawnTeleportRpc(
+            Vector3 position,
+            Quaternion rotation,
+            RpcParams rpcParams = default)
+        {
+            if (!IsOwner) return;
+
+            RespawnTeleportReceived?.Invoke(position, rotation);
+        }
+
+        public void ClientConfirmRespawn(uint lastInputSequence)
+        {
+            if (!IsOwner || !IsSpawned) return;
+
+            ConfirmRespawnRpc(lastInputSequence);
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true,
+             Delivery = RpcDelivery.Reliable)]
+        private void ConfirmRespawnRpc(uint lastInputSequence)
+        {
+            if (!IsServer || !waitingForRespawnAck)
+                return;
+
+            minimumAcceptedSequence =
+                Math.Max(lastReceivedInputSequence, lastInputSequence);
+
+            lastReceivedInputSequence = minimumAcceptedSequence;
+            lastProcessedInputSequence = minimumAcceptedSequence;
+
+            serverInputQueue.Clear();
+            waitingForRespawnAck = false;
+
+            RespawnAcknowledged?.Invoke();
+        }
+
+        public void ServerMarkInputProcessed(uint sequence)
+        {
+            if (!IsServer) return;
+
+            if (sequence > lastProcessedInputSequence)
+                lastProcessedInputSequence = sequence;
         }
     }
 }

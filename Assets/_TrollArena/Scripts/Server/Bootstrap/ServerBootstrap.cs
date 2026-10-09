@@ -3,6 +3,7 @@ using TrollArena.Server.Item;
 using TrollArena.Server.Result;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
+using TrollArena.Shared.Combat;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -23,6 +24,8 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private NetworkObject giftNetworkBridgePrefab;
         [SerializeField] private NetworkObject matchResultBridgePrefab;
         [SerializeField] private MatchResultNetworkHandler matchResultNetworkHandler;
+        private NetworkObject combatVfxNetworkInstance;
+        [SerializeField] private NetworkObject combatVfxNetworkPrefab;
         private NetworkObject giftNetworkBridgeInstance;
         private NetworkObject matchResultNetworkBridgeInstance;
         private void Start()
@@ -72,9 +75,10 @@ namespace TrollArena.Server.Bootstrap
             matchResultNetworkBridgeInstance = Instantiate(matchResultBridgePrefab);
             matchResultNetworkBridgeInstance.Spawn();
             MatchResultNetworkBridge runtimeBridge = matchResultNetworkBridgeInstance.GetComponent<MatchResultNetworkBridge>();
-
             matchResultNetworkHandler.SetNetworkBridge(runtimeBridge);
             roomRequestHandler.SetRoomNetworkBridge(roomNetworkBridge);
+            combatVfxNetworkInstance = Instantiate(combatVfxNetworkPrefab);
+            combatVfxNetworkInstance.Spawn();
         }
     }
 }

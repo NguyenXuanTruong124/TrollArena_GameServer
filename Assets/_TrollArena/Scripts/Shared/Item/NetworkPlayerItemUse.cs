@@ -1,5 +1,7 @@
-﻿using TrollArena.Server.Item;
-using TrollArena.Shared.Player;
+﻿
+using System;
+using System.Collections;
+using TrollArena.Shared.Combat;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -11,15 +13,15 @@ namespace TrollArena.Shared.Item
         [Header("Bomb")]
         [SerializeField] private NetworkObject bombPrefab;
         [SerializeField] private float bombSpawnDistance = 1.5f;
+        [SerializeField] private float bombHoldHeight = 1f;
         [SerializeField] private float bombThrowForce = 10f;
         [SerializeField] private float bombUpwardForce = 3f;
 
         [Header("Ice Gun")]
-        [SerializeField] private float iceGunRange = 20f;
-        [SerializeField] private int iceGunDamage = 15;
+        [SerializeField] private NetworkObject iceProjectilePrefab;
         [SerializeField] private float iceGunOriginHeight = 1.2f;
-        [SerializeField] private float iceGunSpeedMultiplier = 0.35f;
-        [SerializeField] private float iceGunSlowDuration = 5f;
+        [SerializeField] private float iceProjectileSpawnDistance = 1f;
+        [SerializeField] private float iceProjectileSpeed = 12f;
 
         [Header("Trap")]
         [SerializeField] private NetworkObject trapPrefab;
@@ -28,11 +30,26 @@ namespace TrollArena.Shared.Item
         [SerializeField] private float trapRaycastDistance = 5f;
 
         private NetworkPlayerInventory inventory;
+        private NetworkObject activeBombObject;
+        private NetworkBomb activeBomb;
+        private Coroutine findBombCoroutine;
+
+        public event Action<NetworkBomb> LocalBombCookStarted;
+        public event Action LocalBombCookEnded;
 
 
         private void Awake()
         {
             inventory = GetComponent<NetworkPlayerInventory>();
+        }
+
+
+        private void Update()
+        {
+            if (!IsServer)
+                return;
+
+            UpdateHeldBombPosition();
         }
 
         [Rpc(
@@ -44,14 +61,11 @@ namespace TrollArena.Shared.Item
             if (!IsServer)
                 return;
 
-            ItemType equippedItem = inventory.GetEquippedItem();
+            ItemType equippedItem =
+                inventory.GetEquippedItem();
 
             switch (equippedItem)
             {
-                case ItemType.Bomb:
-                    ServerUseBomb(aimPoint);
-                    break;
-
                 case ItemType.IceGun:
                     ServerUseIceGun(aimPoint);
                     break;
@@ -62,128 +76,393 @@ namespace TrollArena.Shared.Item
             }
         }
 
-        private void ServerUseBomb(Vector3 aimPoint)
+        [Rpc(
+            SendTo.Server,
+            RequireOwnership = true
+        )]
+        public void StartBombCookRpc(Vector3 aimPoint)
         {
             if (!IsServer)
                 return;
 
+            ServerStartBombCook(aimPoint);
+        }
+
+
+        private void ServerStartBombCook(Vector3 aimPoint)
+        {
             if (bombPrefab == null)
+            {
+                Debug.LogError(
+                    "[BOMB] Bomb prefab not assigned."
+                );
+                return;
+            }
+
+            if (!inventory.ServerHasEquippedItem(
+                    ItemType.Bomb))
+            {
+                return;
+            }
+
+            if (activeBombObject != null)
+            {
+                return;
+            }
+
+            Vector3 origin = transform.position + Vector3.up * bombHoldHeight;
+
+            Vector3 direction = aimPoint - origin;
+
+            if (direction.sqrMagnitude < 0.001f)
+            {
+                direction = transform.forward;
+            }
+
+            direction.Normalize();
+
+            Vector3 spawnPosition = origin + direction * bombSpawnDistance;
+
+            Quaternion spawnRotation = Quaternion.LookRotation(direction, Vector3.up);
+
+            NetworkObject bombObject = Instantiate(bombPrefab, spawnPosition, spawnRotation);
+            NetworkBomb bomb = bombObject.GetComponent<NetworkBomb>();
+
+            if (bomb == null)
+            {
+                Destroy(bombObject.gameObject);
+                return;
+            }
+
+            Rigidbody rb = bombObject.GetComponent<Rigidbody>();
+
+            if (rb != null)
+            {
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+                rb.isKinematic = true;
+            }
+
+            bombObject.Spawn();
+            activeBombObject = bombObject;
+            activeBomb = bomb;
+            activeBomb.ServerExploded += HandleActiveBombExploded;
+            bomb.ServerArm();
+            BombCookStartedRpc(bombObject.NetworkObjectId);
+            Debug.Log(
+                $"[BOMB] Started cooking. " +
+                $"Owner={OwnerClientId}"
+            );
+        }
+
+        private void UpdateHeldBombPosition()
+        {
+            if (activeBombObject == null ||
+                activeBomb == null)
+            {
+                return;
+            }
+
+            if (!activeBombObject.IsSpawned)
+            {
+                ClearActiveBomb();
+                return;
+            }
+
+            if (activeBomb.IsExploded)
+            {
+                ClearActiveBomb();
+                return;
+            }
+
+            if (activeBomb.IsThrown)
                 return;
 
-            if (!inventory.ServerHasEquippedItem(ItemType.Bomb))
-                return;
-
-            Vector3 throwOrigin =
+            Vector3 holdPosition =
                 transform.position +
-                Vector3.up * 1f;
+                Vector3.up * bombHoldHeight +
+                transform.forward * bombSpawnDistance;
 
-            Vector3 aimDirection =
-                aimPoint - throwOrigin;
+            activeBombObject.transform.position =
+                holdPosition;
+        }
 
-            if (aimDirection.sqrMagnitude < 0.001f)
-                aimDirection = transform.forward;
+        [Rpc(
+            SendTo.Server,
+            RequireOwnership = true
+        )]
+        public void ThrowBombRpc(Vector3 aimPoint)
+        {
+            if (!IsServer)
+                return;
 
-            aimDirection.Normalize();
+            ServerThrowBomb(aimPoint);
+        }
+
+
+        private void ServerThrowBomb(Vector3 aimPoint)
+        {
+            if (activeBombObject == null ||
+                activeBomb == null)
+            {
+                return;
+            }
+
+            if (!activeBombObject.IsSpawned)
+            {
+                ClearActiveBomb();
+                return;
+            }
+
+            if (activeBomb.IsExploded)
+            {
+                ClearActiveBomb();
+                return;
+            }
+
+            if (!activeBomb.ServerMarkThrown())
+            {
+                return;
+            }
+            BombCookEndedRpc();
+            Vector3 origin = activeBombObject.transform.position;
+
+            Vector3 direction = aimPoint - origin;
+
+            if (direction.sqrMagnitude < 0.001f)
+            {
+                direction = transform.forward;
+            }
+
+            direction.Normalize();
+
+            Rigidbody rb = activeBombObject.GetComponent<Rigidbody>();
+
+            if (rb != null)
+            {
+                rb.isKinematic = false;
+
+                rb.linearVelocity = direction * bombThrowForce + Vector3.up * bombUpwardForce;
+            }
+
+            inventory.ServerTryConsumeEquippedItem(ItemType.Bomb);
+
+            Debug.Log(
+                $"[BOMB] Thrown. " +
+                $"Owner={OwnerClientId}, " +
+                $"Direction={direction}"
+            );
+
+            ClearActiveBomb();
+        }
+
+        [Rpc(
+            SendTo.Server,
+            RequireOwnership = true
+        )]
+        public void CancelBombCookRpc()
+        {
+            if (!IsServer)
+                return;
+
+            ServerCancelBombCook();
+        }
+
+
+        private void ServerCancelBombCook()
+        {
+            if (activeBombObject == null || activeBomb == null) return;
+
+            if (!activeBombObject.IsSpawned)
+            {
+                ClearActiveBomb();
+                return;
+            }
+
+            bool cancelled = activeBomb.ServerCancel();
+
+            if (!cancelled) return;
+            BombCookEndedRpc();
+            Debug.Log(
+                $"[BOMB] Cooking cancelled. " +
+                $"Owner={OwnerClientId}"
+            );
+            ClearActiveBomb();
+        }
+
+        [Rpc(
+    SendTo.Server,
+    RequireOwnership = true
+)]
+        public void ToggleEquipSlotWithBombCancelRpc(int slot)
+        {
+            if (!IsServer) return;
+            if (activeBomb != null &&
+                activeBombObject != null &&
+                activeBombObject.IsSpawned &&
+                !activeBomb.IsThrown &&
+                !activeBomb.IsExploded)
+            {
+                bool cancelled = activeBomb.ServerCancel();
+
+                if (cancelled)
+                {
+                    BombCookEndedRpc();
+                    ClearActiveBomb();
+                }
+            }
+            inventory.ServerTryEquipSlot(slot);
+        }
+        private void ClearActiveBomb()
+        {
+            if (activeBomb != null)
+            {
+                activeBomb.ServerExploded -= HandleActiveBombExploded;
+            }
+
+            activeBombObject = null;
+            activeBomb = null;
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void BombCookStartedRpc(ulong bombNetworkObjectId)
+        {
+            if (findBombCoroutine != null)
+                StopCoroutine(findBombCoroutine);
+
+            findBombCoroutine = StartCoroutine(
+                WaitForBombSpawn(bombNetworkObjectId)
+            );
+        }
+
+        private IEnumerator WaitForBombSpawn(ulong bombNetworkObjectId)
+        {
+            float timeout = 2f;
+            float elapsed = 0f;
+
+            while (elapsed < timeout)
+            {
+                if (NetworkManager != null &&
+                    NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(
+                        bombNetworkObjectId,
+                        out NetworkObject bombObject))
+                {
+                    NetworkBomb bomb =
+                        bombObject.GetComponent<NetworkBomb>();
+
+                    if (bomb != null)
+                    {
+                        LocalBombCookStarted?.Invoke(bomb);
+
+                        findBombCoroutine = null;
+                        yield break;
+                    }
+                }
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            Debug.LogWarning(
+                $"[BOMB UI] Timeout waiting for Bomb {bombNetworkObjectId}"
+            );
+
+            findBombCoroutine = null;
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void BombCookEndedRpc()
+        {
+            if (findBombCoroutine != null)
+            {
+                StopCoroutine(findBombCoroutine);
+                findBombCoroutine = null;
+            }
+
+            LocalBombCookEnded?.Invoke();
+        }
+        private void ServerUseIceGun(Vector3 aimPoint)
+        {
+            if (!IsServer) return;
+
+            if (iceProjectilePrefab == null) return;
+
+            if (!inventory.ServerHasEquippedItem(ItemType.IceGun)) return;
+
+            Vector3 origin = transform.position + Vector3.up * iceGunOriginHeight;
+
+            Vector3 direction = aimPoint - origin;
+
+            if (direction.sqrMagnitude < 0.001f)
+            {
+                direction = transform.forward;
+            }
+
+            direction.Normalize();
 
             Vector3 spawnPosition =
-                throwOrigin +
-                aimDirection * bombSpawnDistance;
+                origin +
+                direction * iceProjectileSpawnDistance;
 
             Quaternion spawnRotation =
                 Quaternion.LookRotation(
-                    aimDirection,
+                    direction,
                     Vector3.up
                 );
 
-            NetworkObject bomb =
+            NetworkObject projectile =
                 Instantiate(
-                    bombPrefab,
+                    iceProjectilePrefab,
                     spawnPosition,
                     spawnRotation
                 );
 
-            bomb.Spawn();
+            NetworkIceProjectile networkProjectile =
+                projectile.GetComponent<NetworkIceProjectile>();
 
-            Rigidbody bombRigidbody =
-                bomb.GetComponent<Rigidbody>();
-
-            if (bombRigidbody != null)
+            if (networkProjectile == null)
             {
-                Vector3 throwVelocity =
-                    aimDirection * bombThrowForce +
-                    Vector3.up * bombUpwardForce;
+                Debug.LogError(
+                    "[ICE GUN] NetworkIceProjectile component not found."
+                );
 
-                bombRigidbody.linearVelocity =
-                    throwVelocity;
+                Destroy(projectile.gameObject);
+                return;
             }
 
-            inventory.ServerTryConsumeEquippedItem(
-                ItemType.Bomb
+            projectile.Spawn();
+
+            networkProjectile.ServerInitialize(
+                OwnerClientId,
+                direction * iceProjectileSpeed
             );
-        }
-
-        private void ServerUseIceGun(Vector3 aimPoint)
-        {
-            if (!IsServer)
-                return;
-
-            if (!inventory.ServerHasEquippedItem(ItemType.IceGun))
-                return;
-
-            Vector3 origin =
-                transform.position +
-                Vector3.up * iceGunOriginHeight;
-
-            Vector3 direction =
-                aimPoint - origin;
-
-            if (direction.sqrMagnitude < 0.001f)
-                return;
-
-            direction.Normalize();
-
-            if (Physics.Raycast(
-                    origin,
-                    direction,
-                    out RaycastHit hit,
-                    iceGunRange,
-                    ~0,
-                    QueryTriggerInteraction.Ignore))
-            {
-                NetworkPlayerHealth targetHealth =
-                    hit.collider
-                        .GetComponentInParent<NetworkPlayerHealth>();
-
-                if (targetHealth != null &&
-                    targetHealth.NetworkObjectId != NetworkObjectId)
-                {
-                    targetHealth.ServerTakeDamage(
-                        iceGunDamage
-                    );
-                    NetworkPlayerState targetState =
-                targetHealth.GetComponent<NetworkPlayerState>();
-
-                    if (targetState != null)
-                    {
-                        targetState.ServerApplySlow(
-                            iceGunSpeedMultiplier,
-                            iceGunSlowDuration
-                        );
-                    }
-
-                    Debug.Log(
-                        $"[ICE GUN] " +
-                        $"Shooter={OwnerClientId}, " +
-                        $"Target={targetHealth.OwnerClientId}"
-                    );
-                }
-            }
-
-
 
             inventory.ServerTryConsumeEquippedItem(
                 ItemType.IceGun
             );
+
+            Debug.Log(
+                $"[ICE GUN] Fired. " +
+                $"Shooter={OwnerClientId}, " +
+                $"Direction={direction}"
+            );
+        }
+
+        private void HandleActiveBombExploded(NetworkBomb bomb)
+        {
+            if (!IsServer)
+                return;
+
+            if (activeBomb != bomb)
+                return;
+
+            if (!bomb.IsThrown)
+            {
+                bool consumed = inventory.ServerTryConsumeEquippedItem(ItemType.Bomb);
+                BombCookEndedRpc();
+            }
+
+            ClearActiveBomb();
         }
 
         private void ServerUseTrap(Vector3 aimPoint)
@@ -193,13 +472,18 @@ namespace TrollArena.Shared.Item
 
             if (trapPrefab == null)
             {
-                Debug.LogError("[TRAP] Trap prefab not assigned.");
+                Debug.LogError(
+                    "[TRAP] Trap prefab not assigned."
+                );
                 return;
             }
 
-            if (!inventory.ServerHasEquippedItem(ItemType.Trap))
+            if (!inventory.ServerHasEquippedItem(
+                    ItemType.Trap))
             {
-                Debug.LogWarning("[TRAP] Trap is not equipped.");
+                Debug.LogWarning(
+                    "[TRAP] Trap is not equipped."
+                );
                 return;
             }
 
@@ -238,7 +522,6 @@ namespace TrollArena.Shared.Item
                 return;
             }
 
-            // Chỉ consume khi tìm được vị trí đặt hợp lệ
             if (!inventory.ServerTryConsumeEquippedItem(
                     ItemType.Trap))
             {
@@ -252,8 +535,8 @@ namespace TrollArena.Shared.Item
                     Quaternion.identity
                 );
 
-            // Set owner trước khi Spawn
-            NetworkTrap networkTrap = trap.GetComponent<NetworkTrap>();
+            NetworkTrap networkTrap =
+                trap.GetComponent<NetworkTrap>();
 
             if (networkTrap == null)
             {

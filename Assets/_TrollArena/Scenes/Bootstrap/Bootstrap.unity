@@ -19981,6 +19981,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1029546203}
   - component: {fileID: 1029546202}
+  - component: {fileID: 1029546204}
+  - component: {fileID: 1029546205}
   m_Layer: 0
   m_Name: GameplayPlayerSpawner
   m_TagString: Untagged
@@ -20014,6 +20016,8 @@ MonoBehaviour:
   teamBSpawnPoints:
   - {fileID: 868174395}
   - {fileID: 223568741}
+  playerDeathDropHandler: {fileID: 1029546204}
+  playerRespawnSystem: {fileID: 1029546205}
 --- !u!4 &1029546203
 Transform:
   m_ObjectHideFlags: 0
@@ -20029,6 +20033,49 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1029546204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029546201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d5364599acdeb34abc8888ab113646e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDeathDropHandler
+  carrySystem: {fileID: 1545944904}
+  giftSpawnSystem: {fileID: 1323579875}
+  sessionManager: {fileID: 249351655}
+  giftNetworkHandler: {fileID: 1545944902}
+--- !u!114 &1029546205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1029546201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56e8293c714b9a444b4f1080a1ab2bf5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerRespawnSystem
+  roomManager: {fileID: 778569098}
+  playerSessionManager: {fileID: 249351655}
+  ffaSpawnPoints:
+  - {fileID: 858531903}
+  - {fileID: 251168881}
+  - {fileID: 106530870}
+  - {fileID: 664646515}
+  teamASpawnPoints:
+  - {fileID: 357299845}
+  - {fileID: 60157394}
+  teamBSpawnPoints:
+  - {fileID: 868174395}
+  - {fileID: 223568741}
+  respawnDelay: 5
+  ackTimeout: 5
 --- !u!1 &1036246455
 GameObject:
   m_ObjectHideFlags: 0
@@ -26344,7 +26391,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.ScoringGiftSpawnSystem
   roomManager: {fileID: 778569098}
-  giftPrefab: {fileID: 2308834625535512152, guid: 2b8da7d20bb0846468f4839db279fa83, type: 3}
+  giftPrefabs:
+  - {fileID: 5019795555434234205, guid: 94429c2943352744fa991c37ace3ff92, type: 3}
+  - {fileID: 3633364810004259305, guid: d8436bd0b7f8be24092e833652d7003e, type: 3}
+  - {fileID: 5946330860746586180, guid: 4a0857ce27e8ede4a948174218a4fff1, type: 3}
+  - {fileID: 890941493200821200, guid: a716b28631419134fb18452fbb68d8f9, type: 3}
+  - {fileID: 3019550861939969197, guid: 3e639ee74e8a1b24cbe39ff78b6ac847, type: 3}
+  - {fileID: 7405768344731887707, guid: 46137c14da86fbc41adfde047abe8466, type: 3}
   spawnPoints:
   - {fileID: 1186400397}
   - {fileID: 1457806292}
@@ -34644,6 +34697,7 @@ MonoBehaviour:
   giftNetworkBridgePrefab: {fileID: 4517994398454571097, guid: 25e20cc233fcd694bbfc35e9cb786582, type: 3}
   matchResultBridgePrefab: {fileID: 1501254986320306211, guid: 0645816ea4507f94f858fbc590b353d7, type: 3}
   matchResultNetworkHandler: {fileID: 1328205854}
+  combatVfxNetworkPrefab: {fileID: 499671970370152605, guid: 72a70a503a51d394190810a28df48860, type: 3}
 --- !u!4 &1691031091
 Transform:
   m_ObjectHideFlags: 0
