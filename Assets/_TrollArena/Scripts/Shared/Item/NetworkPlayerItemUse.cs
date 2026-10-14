@@ -436,7 +436,9 @@ namespace TrollArena.Shared.Item
                 OwnerClientId,
                 direction * iceProjectileSpeed
             );
-
+            CombatVfxNetwork.Instance?.ServerPlayGunFire(
+    spawnPosition
+);
             inventory.ServerTryConsumeEquippedItem(
                 ItemType.IceGun
             );

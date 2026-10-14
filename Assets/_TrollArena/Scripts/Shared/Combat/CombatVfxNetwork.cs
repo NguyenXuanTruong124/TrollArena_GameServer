@@ -50,5 +50,33 @@ namespace TrollArena.Shared.Combat
             Debug.Log($"[VFX RPC] Player hit received at {position}");
             CombatVfxEvents.RaisePlayerHit(position);
         }
+
+        public void ServerPlayGunFire(Vector3 position)
+        {
+            if (!IsServer)
+                return;
+
+            GunFireRpc(position);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void GunFireRpc(Vector3 position)
+        {
+            CombatAudioEvents.RaiseGunFire(position);
+        }
+
+        public void ServerPlayPlayerDeath(Vector3 position)
+        {
+            if (!IsServer)
+                return;
+
+            PlayerDeathRpc(position);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlayerDeathRpc(Vector3 position)
+        {
+            CombatAudioEvents.RaisePlayerDeath(position);
+        }
     }
 }

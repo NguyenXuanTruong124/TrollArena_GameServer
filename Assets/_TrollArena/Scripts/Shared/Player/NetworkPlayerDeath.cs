@@ -1,5 +1,6 @@
 
 using System;
+using TrollArena.Shared.Combat;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -39,9 +40,8 @@ namespace TrollArena.Shared.Player
 
             playerState.IsAlive.Value = false;
             ServerPlayerDied?.Invoke(OwnerClientId);
-            Debug.Log(
-                $"[PLAYER DEATH] ClientId={OwnerClientId} died."
-            );
+            Vector3 deathPosition = transform.position;
+            CombatVfxNetwork.Instance?.ServerPlayPlayerDeath(deathPosition);
         }
     }
 }

@@ -20,7 +20,7 @@ namespace TrollArena.Shared.Player
         public float VerticalVelocity => verticalVelocity;
 
         public bool IsGrounded => characterController != null && characterController.isGrounded;
-
+        public Vector2 LastMovementInput { get; private set; }
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
@@ -33,7 +33,7 @@ namespace TrollArena.Shared.Player
             bool jumpPressed = false)
         {
             if (characterController == null) return;
-
+            LastMovementInput = input;
             Vector3 direction = new Vector3(input.x, 0f, input.y);
 
             if (direction.sqrMagnitude > 0.001f)

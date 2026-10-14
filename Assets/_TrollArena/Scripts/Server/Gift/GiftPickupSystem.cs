@@ -11,7 +11,7 @@ namespace TrollArena.Server.Gift
     {
         [SerializeField] private PlayerSessionManager playerSessionManager;
         [SerializeField] private ScoringGiftSpawnSystem giftSpawnSystem;
-        [SerializeField] private float pickupDistance = 1f;
+        [SerializeField] private float pickupDistance = 5f;
         [SerializeField] private PlayerCarrySystem playerCarrySystem;
 
         public bool TryPickUp(
