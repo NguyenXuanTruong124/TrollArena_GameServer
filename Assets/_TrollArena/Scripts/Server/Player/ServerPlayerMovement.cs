@@ -103,7 +103,7 @@ public class ServerPlayerMovement : NetworkBehaviour
             }
 
             bool jumpPressed = command.JumpPressed && !isStunned;
-            MovementSpeedRule.ApplyMovementSpeedRule(validatedInput, command.SprintPressed, isStunned, stateSpeedMultiplier, hasStamina, out float finalSpeedMultiplier, out bool isSprinting);
+            MovementSpeedRule.ApplyMovementSpeedRule(validatedInput, command.SprintRequested, isStunned, stateSpeedMultiplier, hasStamina, out float finalSpeedMultiplier, out bool isSprinting);
             
             simulation.Simulate(validatedInput, MovementConstants.TickDeltaTime, finalSpeedMultiplier, jumpPressed);
             if (playerStamina != null)

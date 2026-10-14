@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using TrollArena.Server.Room;
+using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -24,6 +26,44 @@ namespace TrollArena.Server.Item
 
         private Coroutine spawnRoutine;
         private bool isRunning;
+        [SerializeField] private RoomManager roomManager;
+
+        private void OnEnable()
+        {
+            if (roomManager == null)
+                return;
+
+            roomManager.RoomStateChanged += HandleRoomStateChanged;
+            roomManager.RoomRemoved += HandleRoomRemoved;
+        }
+
+        private void OnDisable()
+        {
+            if (roomManager != null)
+            {
+                roomManager.RoomStateChanged -= HandleRoomStateChanged;
+                roomManager.RoomRemoved -= HandleRoomRemoved;
+            }
+
+            Stop();
+        }
+
+        private void HandleRoomStateChanged(GameRoom room)
+        {
+            if (room == null)
+                return;
+
+            if (room.RoomState == RoomState.ENDED)
+                Stop();
+        }
+
+        private void HandleRoomRemoved(GameRoom room)
+        {
+            if (room == null)
+                return;
+
+            Stop();
+        }
         public void Initialize()
         {
             if(isRunning) return;
@@ -167,6 +207,11 @@ namespace TrollArena.Server.Item
 
         public void Stop()
         {
+            Debug.Log(
+    $"[ITEM CLEANUP] Stop called | " +
+    $"TrackedItems={spawnedItems.Count} | " +
+    $"IsRunning={isRunning}"
+);
             isRunning = false;
 
             if (spawnRoutine != null)

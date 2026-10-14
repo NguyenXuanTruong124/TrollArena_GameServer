@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
@@ -62,6 +62,11 @@ namespace TrollArena.Server.Gift
                 Debug.LogError("[DEPOSIT] FAILED | GiftDepositSystem is null");
                 return;
             }
+            if (giftScoreSystem == null)
+            {
+                Debug.LogError("[DEPOSIT] GiftScoreSystem is null");
+                return;
+            }
 
             if (playerCarrySystem == null)
             {
@@ -91,15 +96,44 @@ namespace TrollArena.Server.Gift
                 Debug.Log("DepositResult is null");
                 return;
             }
-            if (!giftScoreSystem.TryCalculateDepositScore(depositResult, out int score))
+            if (!giftScoreSystem.TryCalculateDepositScore(
+                depositResult,
+                out int score))
             {
-                Debug.Log("Can not calculate score");
+                Debug.LogWarning("[DEPOSIT] Failed to calculate score");
                 return;
             }
-            if(!giftScoreSystem.TryAddPlayerScore(clientId, score, out int totalScore))
+            if (!giftScoreSystem.CanAddPlayerScore(clientId, score))
             {
+                Debug.LogWarning("[DEPOSIT] Cannot add score");
                 return;
             }
+            if (!giftScoreSystem.TryGetDepositPopupData(
+                depositResult,
+                out DepositScorePopupData[] popupGiftScores,
+                out DepositComboPopupData popupCombo))
+            {
+                Debug.LogWarning("[DEPOSIT] Cannot create popup data");
+                return;
+            }
+            if (!giftDepositSystem.CommitDeposit(clientId))
+            {
+                Debug.LogError("[DEPOSIT] Commit failed");
+                return;
+            }
+            if (!giftScoreSystem.TryAddPlayerScore(
+                clientId,
+                score,
+                out int totalScore))
+            {
+                Debug.LogError("[DEPOSIT] Score update failed after commit");
+                return;
+            }
+
+            Debug.Log(
+                $"[DEPOSIT] SUCCESS | Client={clientId} | " +
+                $"Earned={score} | Total={totalScore}"
+            );
 
             if (!playerCarrySystem.TryCreateSnapshot(
                 clientId,
@@ -136,6 +170,12 @@ namespace TrollArena.Server.Gift
                 )
             );
             giftNetworkBridge.SyncPlayerScoreRpc(playerScoreSnapshot, giftNetworkBridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+            Debug.Log(
+    $"[POPUP SERVER] Sending | Client={clientId} | " +
+    $"Gifts={popupGiftScores.Length} | " +
+    $"Combo={popupCombo.BonusScore}"
+);
+            giftNetworkBridge.SyncDepositScorePopupRpc(popupGiftScores, popupCombo, giftNetworkBridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
 
         public void SyncPlayerCarryAfterDeath(ulong clientId, GiftNetworkBridge giftNetworkBridge)

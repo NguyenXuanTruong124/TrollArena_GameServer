@@ -12,6 +12,7 @@ namespace TrollArena.Shared.Gift
         public static event Action<ulong, GiftNetworkBridge> DepositRequested;
         public static event Action<PlayerScoreSnapshot> ScoreUpdated;
         public static event Action<TeamScoreSnapshot> TeamScoreUpdated;
+        public static event Action<DepositScorePopupData[], DepositComboPopupData> DepositScorePopupReceived;
 
         [Rpc(SendTo.Server)]
         public void PickupGiftRequestRpc(
@@ -74,6 +75,15 @@ namespace TrollArena.Shared.Gift
             RpcParams rpcParams = default)
         {
             TeamScoreUpdated?.Invoke(teamScoreSnapshot);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void SyncDepositScorePopupRpc(
+            DepositScorePopupData[] giftScores,
+            DepositComboPopupData combo,
+            RpcParams rpcParams = default)
+        {
+            DepositScorePopupReceived?.Invoke(giftScores, combo);
         }
     }
 }

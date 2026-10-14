@@ -164,7 +164,6 @@ public class PlayerSpawnSystem : MonoBehaviour
 
     private void HandlePlayerDied(ulong clientId)
     {
-        Debug.Log($"[PLAYER DEATH] Client={clientId}");
         if (playerDeathDropHandler != null)
         {
             playerDeathDropHandler.HandlePlayerDeath(clientId);

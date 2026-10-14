@@ -18,6 +18,7 @@ namespace TrollArena.Server.Room
         public double CountdownDuration => countdownDuration;
 
         public event Action<GameRoom> RoomStateChanged;
+        public event Action<GameRoom> RoomRemoved;
         private void Awake()
         {
             Debug.Log("[ROOM] RoomManager initialized.");
@@ -126,6 +127,7 @@ namespace TrollArena.Server.Room
             );
             if (room.Players.Count == 0)
             {
+                RoomRemoved?.Invoke(room);
                 rooms.Remove(roomId);
                 Debug.Log(
                     $"[ROOM] Room removed. " +

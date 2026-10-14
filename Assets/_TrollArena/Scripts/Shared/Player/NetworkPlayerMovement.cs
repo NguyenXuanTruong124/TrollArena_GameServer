@@ -45,13 +45,7 @@ namespace TrollArena.Shared.Player
 
             Vector2 validatedInput = Vector2.ClampMagnitude(input, 1f);
 
-            MovementInputCommand command = new MovementInputCommand(
-                    sequence,
-                    validatedInput,
-                    MovementConstants.TickDeltaTime,
-                    jumpPressed,
-                    sprintPressed
-                );
+            MovementInputCommand command = new MovementInputCommand(sequence, validatedInput, MovementConstants.TickDeltaTime,jumpPressed, sprintPressed);
 
             serverInputQueue.Enqueue(command);
 
@@ -119,11 +113,7 @@ namespace TrollArena.Shared.Player
         {
             if (!IsServer) return;
 
-            RespawnTeleportRpc(
-                position,
-                rotation,
-                RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp)
-            );
+            RespawnTeleportRpc(position, rotation, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Reliable)]
@@ -151,8 +141,7 @@ namespace TrollArena.Shared.Player
             if (!IsServer || !waitingForRespawnAck)
                 return;
 
-            minimumAcceptedSequence =
-                Math.Max(lastReceivedInputSequence, lastInputSequence);
+            minimumAcceptedSequence = Math.Max(lastReceivedInputSequence, lastInputSequence);
 
             lastReceivedInputSequence = minimumAcceptedSequence;
             lastProcessedInputSequence = minimumAcceptedSequence;
@@ -167,8 +156,7 @@ namespace TrollArena.Shared.Player
         {
             if (!IsServer) return;
 
-            if (sequence > lastProcessedInputSequence)
-                lastProcessedInputSequence = sequence;
+            if (sequence > lastProcessedInputSequence) lastProcessedInputSequence = sequence;
         }
     }
 }
