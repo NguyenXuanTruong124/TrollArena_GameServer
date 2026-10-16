@@ -23,7 +23,7 @@ namespace TrollArena.Shared.Item
         [SerializeField] private NetworkObject iceProjectilePrefab;
         [SerializeField] private float iceGunOriginHeight = 1.2f;
         [SerializeField] private float iceProjectileSpawnDistance = 1f;
-        [SerializeField] private float iceProjectileSpeed = 12f;
+        [SerializeField] private float iceProjectileSpeed = 35f;
 
         [Header("Trap")]
         [SerializeField] private NetworkObject trapPrefab;
@@ -439,25 +439,13 @@ namespace TrollArena.Shared.Item
 
             direction.Normalize();
 
-            Vector3 spawnPosition =
-                origin +
-                direction * iceProjectileSpawnDistance;
+            Vector3 spawnPosition = origin + direction * iceProjectileSpawnDistance;
 
-            Quaternion spawnRotation =
-                Quaternion.LookRotation(
-                    direction,
-                    Vector3.up
-                );
+            Quaternion spawnRotation = Quaternion.LookRotation(direction, Vector3.up);
 
-            NetworkObject projectile =
-                Instantiate(
-                    iceProjectilePrefab,
-                    spawnPosition,
-                    spawnRotation
-                );
+            NetworkObject projectile = Instantiate(iceProjectilePrefab, spawnPosition, spawnRotation);
 
-            NetworkIceProjectile networkProjectile =
-                projectile.GetComponent<NetworkIceProjectile>();
+            NetworkIceProjectile networkProjectile = projectile.GetComponent<NetworkIceProjectile>();
 
             if (networkProjectile == null)
             {
@@ -468,25 +456,15 @@ namespace TrollArena.Shared.Item
                 Destroy(projectile.gameObject);
                 return;
             }
-
+            if (!inventory.ServerTryConsumeIceAmmo())
+            {
+                Destroy(projectile.gameObject);
+                return;
+            }
             projectile.Spawn();
 
-            networkProjectile.ServerInitialize(
-                OwnerClientId,
-                direction * iceProjectileSpeed
-            );
-            CombatVfxNetwork.Instance?.ServerPlayGunFire(
-    spawnPosition
-);
-            inventory.ServerTryConsumeEquippedItem(
-                ItemType.IceGun
-            );
-
-            Debug.Log(
-                $"[ICE GUN] Fired. " +
-                $"Shooter={OwnerClientId}, " +
-                $"Direction={direction}"
-            );
+            networkProjectile.ServerInitialize(OwnerClientId, direction * iceProjectileSpeed);
+            CombatVfxNetwork.Instance?.ServerPlayGunFire(spawnPosition);
         }
 
         private void HandleActiveBombExploded(NetworkBomb bomb)

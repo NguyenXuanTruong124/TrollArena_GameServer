@@ -26,6 +26,8 @@ namespace TrollArena.Client.Test
 
         [Header("Magnet Test")]
         [SerializeField] private NetworkObject magnetGiftPrefab;
+        [Header("Ice Gun Test")]
+        [SerializeField] private NetworkObject iceGunGiftPrefab;
 
         private void Update()
         {
@@ -50,6 +52,11 @@ namespace TrollArena.Client.Test
             if (Keyboard.current.mKey.wasPressedThisFrame)
             {
                 SpawnMagnetTestRpc();
+            }
+            // I: Spawn Ice Gun Pickup
+            if (Keyboard.current.iKey.wasPressedThisFrame)
+            {
+                SpawnIceGunTestRpc();
             }
         }
 
@@ -238,6 +245,44 @@ namespace TrollArena.Client.Test
 
             Debug.Log(
                 $"[MAGNET TEST] Magnet Pickup spawned | " +
+                $"Player={OwnerClientId} | Position={spawnPosition}"
+            );
+        }
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnIceGunTestRpc()
+        {
+            if (!IsServer)
+                return;
+
+            if (iceGunGiftPrefab == null)
+            {
+                Debug.LogError("[ICE GUN TEST] Ice Gun prefab is null");
+                return;
+            }
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+
+            forward.Normalize();
+
+            Vector3 spawnPosition =
+                transform.position +
+                forward * spawnDistance +
+                Vector3.up * 0.5f;
+
+            NetworkObject gift = Instantiate(
+                iceGunGiftPrefab,
+                spawnPosition,
+                Quaternion.identity
+            );
+
+            gift.Spawn();
+
+            Debug.Log(
+                $"[ICE GUN TEST] Ice Gun Pickup spawned | " +
                 $"Player={OwnerClientId} | Position={spawnPosition}"
             );
         }
