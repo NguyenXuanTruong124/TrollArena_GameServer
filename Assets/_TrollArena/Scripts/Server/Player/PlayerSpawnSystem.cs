@@ -1,4 +1,7 @@
-﻿using TrollArena.Server.Room;
+﻿using TrollArena.Server.Gift;
+using TrollArena.Server.Item;
+using TrollArena.Server.Room;
+using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -14,6 +17,10 @@ public class PlayerSpawnSystem : MonoBehaviour
     [SerializeField] private Transform[] teamBSpawnPoints;
     [SerializeField] private PlayerDeathDropHandler playerDeathDropHandler;
     [SerializeField] private PlayerRespawnSystem playerRespawnSystem;
+    [Header("Magnet Dependencies")]
+    [SerializeField] private ScoringGiftSpawnSystem giftSpawnSystem;
+    [SerializeField] private GiftPickupSystem giftPickupSystem;
+    [SerializeField] private GiftNetworkBridge giftNetworkBridge;
 
     private void OnEnable()
     {
@@ -70,8 +77,21 @@ public class PlayerSpawnSystem : MonoBehaviour
                 continue;
             }
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
-            NetworkPlayerMovement networkMovement =
-            playerInstance.GetComponent<NetworkPlayerMovement>();
+            ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
+
+            if (giftSpawnSystem == null || giftPickupSystem == null || giftNetworkBridge == null)
+            {
+                Debug.LogError("[MAGNET] Missing dependencies in PlayerSpawnSystem");
+            }
+            else if (magnetSystem != null)
+            {
+                magnetSystem.ServerInitialize(
+                    giftSpawnSystem,
+                    giftPickupSystem,
+                    giftNetworkBridge
+                );
+            }
+            NetworkPlayerMovement networkMovement = playerInstance.GetComponent<NetworkPlayerMovement>();
 
             if (networkMovement == null)
             {
@@ -180,6 +200,19 @@ public class PlayerSpawnSystem : MonoBehaviour
         {
             Debug.LogError("[RESPAWN] PlayerRespawnSystem is null");
         }
+    }
+
+    public void SetGiftNetworkBridge(GiftNetworkBridge bridge)
+    {
+        if (bridge == null || !bridge.IsSpawned)
+        {
+            Debug.LogError("[PLAYER SPAWN] Invalid GiftNetworkBridge");
+            return;
+        }
+
+        giftNetworkBridge = bridge;
+
+        Debug.Log("[PLAYER SPAWN] GiftNetworkBridge assigned successfully");
     }
 }
 
