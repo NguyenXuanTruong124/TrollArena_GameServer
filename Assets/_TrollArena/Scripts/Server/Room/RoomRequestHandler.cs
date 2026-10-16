@@ -27,6 +27,8 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.StartGameRequested += HandleStartGame;
             NetworkRoomClient.ChangeGameModeRequested += HandleGameModeChange;
             roomManager.RoomStateChanged += HandleRoomStateChange;
+            NetworkRoomClient.ReturnToLobbyRequested += HandleReturnToLobby;
+            playerSessionManager.PlayerSessionRemoved += HandlePlayerDisconnected;
             Debug.Log("[ROOM] Room request handler initialized.");
         }
 
@@ -38,6 +40,8 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.SetPlayerReadyRequested -= HandleSetPlayerReady;
             NetworkRoomClient.StartGameRequested -= HandleStartGame;    
             NetworkRoomClient.ChangeGameModeRequested -= HandleGameModeChange;
+            NetworkRoomClient.ReturnToLobbyRequested -= HandleReturnToLobby;
+            playerSessionManager.PlayerSessionRemoved -= HandlePlayerDisconnected;
             roomManager.RoomStateChanged -= HandleRoomStateChange;
         }
 
@@ -262,6 +266,39 @@ namespace TrollArena.Server.Room
         {
             if (room == null) return;
             BroadcastRoomState(room);
+        }
+        private void HandleReturnToLobby(
+            ulong clientId,
+            NetworkRoomClient networkRoomClient)
+        {
+            if (!playerSessionManager.TryGetSession(clientId, out _)) return;
+
+            if (!roomManager.TryRequestReturnToLobby(clientId, out GameRoom room))
+            {
+                Debug.LogWarning(
+                    $"[ROOM] Return to lobby rejected. ClientId={clientId}"
+                );
+                return;
+            }
+
+            Debug.Log(
+                $"[ROOM] Return to lobby acknowledged. RoomId={room.RoomId}, ClientId={clientId}"
+            );
+        }
+        private void HandlePlayerDisconnected(ulong clientId)
+        {
+            if (!roomManager.TryLeaveRoom(
+                clientId,
+                out string roomId,
+                out GameRoom room))
+            {
+                return;
+            }
+
+            Debug.Log(
+                $"[ROOM] Disconnected player removed. " +
+                $"ClientId={clientId}, RoomId={roomId}"
+            );
         }
     }
 }

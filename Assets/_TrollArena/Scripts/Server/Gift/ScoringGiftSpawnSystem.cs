@@ -498,5 +498,22 @@ namespace TrollArena.Server.Gift
             StopSpawning(true);
             activeMatchRoom = null;
         }
+        public List<NetworkScoringGift> GetActiveGifts()
+        {
+            List<NetworkScoringGift> gifts = new();
+
+            if (activeGifts == null)
+                return gifts;
+
+            foreach (NetworkScoringGift gift in activeGifts.Values)
+            {
+                if (gift != null && gift.IsSpawned)
+                {
+                    gifts.Add(gift);
+                }
+            }
+
+            return gifts;
+        }
     }
 }

@@ -21,8 +21,11 @@ GameObject:
   - component: {fileID: -2681121288708736996}
   - component: {fileID: 5918486796998676051}
   - component: {fileID: 8845290043176147449}
+  - component: {fileID: 8505402489348348876}
+  - component: {fileID: 5798739507109488859}
   - component: {fileID: -4413113944692556880}
   - component: {fileID: 4263131191403738415}
+  - component: {fileID: -2753025260132256081}
   m_Layer: 0
   m_Name: NetworkPlayer
   m_TagString: Player
@@ -58,7 +61,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1338852137
+  GlobalObjectIdHash: 259486498
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -191,6 +194,16 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  MovementPhase:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  IsThunderShocked:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &7005754275908445315
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -297,6 +310,19 @@ MonoBehaviour:
   trapPlacementDistance: 3
   trapRaycastHeight: 2
   trapRaycastDistance: 5
+  bananaTrapPrefab: {fileID: 9117319619168631663, guid: 05f7eeee114888741b91bf39992682d9, type: 3}
+  bananaPlacementDistance: 2
+  gloveRange: 2
+  gloveRadius: 0.8
+  gloveOriginHeight: 1
+  gloveHitMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  thunderDamage: 40
+  thunderStunDuration: 1.5
+  lightningVfxPrefab: {fileID: 0}
+  lightningHeightOffset: 0
+  lightningVfxLifetime: 2
 --- !u!114 &-9142338551081559601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -374,6 +400,40 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerDeath
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &8505402489348348876
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddc111e595e11a84286d34c13dedd399, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerCombatAnimation
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &5798739507109488859
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5354c1824417e1644bb291617d31f0e7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Client.Test.NetworkBananaTest
+  ShowTopMostFoldoutHeaderGroup: 1
+  spawnDistance: 2
+  raycastHeight: 2
+  raycastDistance: 5
+  bananaGiftPrefab: {fileID: 230148062369845772, guid: 353b19dde67b3fe41ab366207b2de71c, type: 3}
+  trapPrefab: {fileID: 923126084845822898, guid: 0967e5d7c55eff0479bbb36a2e7194e2, type: 3}
+  gloveGiftPrefab: {fileID: 8613136656847240603, guid: 0554febdd3805e04d9928b70b2699d8e, type: 3}
+  thunderGiftPrefab: {fileID: 9179659909703953060, guid: 51b6a8c1c8525084493733fba07347ab, type: 3}
+  magnetGiftPrefab: {fileID: 2675126340332004926, guid: 6c62846e4843b3d4aafa942d5e31c06c, type: 3}
 --- !u!114 &-4413113944692556880
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -400,7 +460,31 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ServerPlayerMovement
   ShowTopMostFoldoutHeaderGroup: 1
+  knockbackDistance: 3
+  knockbackDuration: 0.35
   simulation: {fileID: -9142338551081559601}
+--- !u!114 &-2753025260132256081
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bc8c1a9a302d824aac22a04f97764c7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerMagnetSystem
+  ShowTopMostFoldoutHeaderGroup: 1
+  duration: 5
+  radius: 6
+  pullSpeed: 8
+  pickupDistance: 1.2
+  giftSpawnSystem: {fileID: 0}
+  giftPickupSystem: {fileID: 0}
+  giftNetworkBridge: {fileID: 0}
+  playerAnimator: {fileID: 0}
+  magnetAnimationParameter: IsUsingMagnet
 --- !u!1 &8222897210221665370
 GameObject:
   m_ObjectHideFlags: 0

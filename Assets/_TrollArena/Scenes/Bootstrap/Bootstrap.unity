@@ -1674,7 +1674,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
   countdownDuration: 5
-  matchDuration: 180
+  matchDuration: 10
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
@@ -4746,6 +4746,9 @@ MonoBehaviour:
   - {fileID: 53379031}
   playerDeathDropHandler: {fileID: 1029546204}
   playerRespawnSystem: {fileID: 1029546205}
+  giftSpawnSystem: {fileID: 1323579875}
+  giftPickupSystem: {fileID: 1545944903}
+  giftNetworkBridge: {fileID: 2274611328994192754, guid: 25e20cc233fcd694bbfc35e9cb786582, type: 3}
 --- !u!4 &1029546203
 Transform:
   m_ObjectHideFlags: 0
@@ -6271,6 +6274,7 @@ MonoBehaviour:
   matchResultBridgePrefab: {fileID: 1501254986320306211, guid: 0645816ea4507f94f858fbc590b353d7, type: 3}
   matchResultNetworkHandler: {fileID: 1328205854}
   combatVfxNetworkPrefab: {fileID: 499671970370152605, guid: 72a70a503a51d394190810a28df48860, type: 3}
+  playerSpawnSystem: {fileID: 1029546202}
 --- !u!4 &1691031091
 Transform:
   m_ObjectHideFlags: 0

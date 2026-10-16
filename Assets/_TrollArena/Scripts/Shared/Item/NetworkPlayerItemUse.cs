@@ -1,7 +1,9 @@
 ﻿
 using System;
 using System.Collections;
+using TrollArena.Server.Item;
 using TrollArena.Shared.Combat;
+using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -29,10 +31,30 @@ namespace TrollArena.Shared.Item
         [SerializeField] private float trapRaycastHeight = 2f;
         [SerializeField] private float trapRaycastDistance = 5f;
 
+        [Header("Banana")]
+        [SerializeField] private NetworkObject bananaTrapPrefab;
+        [SerializeField] private float bananaPlacementDistance = 2f;
+
+        [Header("Boxing Glove")]
+        [SerializeField] private float gloveRange = 2f;
+        [SerializeField] private float gloveRadius = 0.8f;
+        [SerializeField] private float gloveOriginHeight = 1f;
+        [SerializeField] private LayerMask gloveHitMask = ~0;
+
+        [Header("Thunder")]
+        [SerializeField] private int thunderDamage = 40;
+        [SerializeField] private float thunderStunDuration = 1.5f;
+
+        [Header("Thunder VFX")]
+        [SerializeField] private GameObject lightningVfxPrefab;
+        [SerializeField] private float lightningHeightOffset = 0f;
+        [SerializeField] private float lightningVfxLifetime = 2f;
+
         private NetworkPlayerInventory inventory;
         private NetworkObject activeBombObject;
         private NetworkBomb activeBomb;
         private Coroutine findBombCoroutine;
+        private ServerMagnetSystem magnetSystem;
 
         public event Action<NetworkBomb> LocalBombCookStarted;
         public event Action LocalBombCookEnded;
@@ -41,9 +63,14 @@ namespace TrollArena.Shared.Item
         private void Awake()
         {
             inventory = GetComponent<NetworkPlayerInventory>();
+            magnetSystem = GetComponent<ServerMagnetSystem>();
         }
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
 
-
+            if (IsServer && magnetSystem != null) magnetSystem.MagnetFinished += HandleMagnetFinished;
+        }
         private void Update()
         {
             if (!IsServer)
@@ -72,6 +99,18 @@ namespace TrollArena.Shared.Item
 
                 case ItemType.Trap:
                     ServerUseTrap(aimPoint);
+                    break;
+                case ItemType.Banana:
+                    ServerUseBanana(aimPoint);
+                    break;
+                case ItemType.BoxingGlove:
+                    ServerUseBoxingGlove();
+                    break;
+                case ItemType.Thunder:
+                    ServerUseThunder();
+                    break;
+                case ItemType.Magnet:
+                    ServerUseMagnet();
                     break;
             }
         }
@@ -561,6 +600,317 @@ namespace TrollArena.Shared.Item
                 $"Owner={OwnerClientId}, " +
                 $"Position={hit.point}"
             );
+        }
+        private void ServerUseBanana(Vector3 aimPoint)
+        {
+            if (!IsServer || bananaTrapPrefab == null)
+                return;
+
+            if (!inventory.ServerHasEquippedItem(ItemType.Banana))
+                return;
+
+            Vector3 direction = aimPoint - transform.position;
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.001f)
+                direction = transform.forward;
+
+            direction.Normalize();
+
+            Vector3 desiredPosition =
+                transform.position +
+                direction * bananaPlacementDistance;
+
+            Vector3 rayOrigin =
+                desiredPosition +
+                Vector3.up * trapRaycastHeight;
+
+            if (!Physics.Raycast(
+                rayOrigin,
+                Vector3.down,
+                out RaycastHit hit,
+                trapRaycastDistance,
+                ~0,
+                QueryTriggerInteraction.Ignore))
+            {
+                Debug.LogWarning("[BANANA] No ground found.");
+                return;
+            }
+
+            NetworkObject banana = Instantiate(
+                bananaTrapPrefab,
+                hit.point,
+                Quaternion.identity
+            );
+
+            NetworkBananaTrap bananaTrap =
+                banana.GetComponent<NetworkBananaTrap>();
+
+            if (bananaTrap == null)
+            {
+                Debug.LogError(
+                    "[BANANA] NetworkBananaTrap component missing."
+                );
+
+                Destroy(banana.gameObject);
+                return;
+            }
+
+            if (!inventory.ServerTryConsumeEquippedItem(ItemType.Banana))
+            {
+                Destroy(banana.gameObject);
+                return;
+            }
+
+            // NetworkTrap.ServerInitialize() được kế thừa.
+            bananaTrap.ServerInitialize(OwnerClientId);
+
+            banana.Spawn();
+
+            Debug.Log(
+                $"[BANANA] Placed | Owner={OwnerClientId} | " +
+                $"Position={hit.point}"
+            );
+        }
+
+        private void ServerUseBoxingGlove()
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            if (!inventory.ServerHasEquippedItem(ItemType.BoxingGlove))
+                return;
+
+            NetworkPlayerState attackerState =
+                GetComponent<NetworkPlayerState>();
+
+            if (attackerState == null ||
+                !attackerState.IsAlive.Value ||
+                attackerState.IsStunned.Value ||
+                attackerState.IsInForcedMovement)
+                return;
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+
+            if (forward.sqrMagnitude < 0.001f)
+                return;
+
+            forward.Normalize();
+
+            // Glove được tiêu thụ dù đấm trúng hay hụt.
+            if (!inventory.ServerTryConsumeEquippedItem(ItemType.BoxingGlove))
+                return;
+
+            Vector3 origin = transform.position + Vector3.up * gloveOriginHeight;
+
+            Vector3 hitCenter = origin + forward * gloveRange;
+            NetworkPlayerCombatAnimation attackerAnimation = GetComponent<NetworkPlayerCombatAnimation>();
+            attackerAnimation?.ServerPlayPunch();
+            Collider[] hits = Physics.OverlapSphere(
+                hitCenter,
+                gloveRadius,
+                gloveHitMask,
+                QueryTriggerInteraction.Ignore
+            );
+
+            NetworkPlayerState closestTarget = null;
+            float closestDistance = float.MaxValue;
+
+            foreach (Collider hit in hits)
+            {
+                NetworkPlayerState target =
+                    hit.GetComponentInParent<NetworkPlayerState>();
+
+                if (target == null ||
+                    target == attackerState ||
+                    !target.IsSpawned ||
+                    !target.IsAlive.Value)
+                    continue;
+
+                Vector3 direction =
+                    target.transform.position - transform.position;
+
+                direction.y = 0f;
+
+                float distance = direction.magnitude;
+
+                if (distance < 0.001f)
+                    continue;
+
+                // Chỉ đánh Player nằm phía trước.
+                float dot = Vector3.Dot(forward, direction.normalized);
+
+                if (dot <= 0.5f)
+                    continue;
+
+                if (distance < closestDistance)
+                {
+                    closestDistance = distance;
+                    closestTarget = target;
+                }
+            }
+
+            if (closestTarget == null)
+            {
+                Debug.Log($"[GLOVE] Miss | Attacker={OwnerClientId}");
+                return;
+            }
+
+            Vector3 knockbackDirection = closestTarget.transform.position - transform.position;
+
+            knockbackDirection.y = 0f;
+            knockbackDirection.Normalize();
+
+            IKnockbackReceiver receiver = null;
+
+            foreach (MonoBehaviour component in
+                     closestTarget.GetComponents<MonoBehaviour>())
+            {
+                if (component is IKnockbackReceiver candidate)
+                {
+                    receiver = candidate;
+                    break;
+                }
+            }
+
+            if (receiver == null)
+            {
+                Debug.LogWarning("[GLOVE] Knockback receiver not found.");
+                return;
+            }
+
+            bool applied = receiver.ServerApplyKnockback(knockbackDirection);
+
+            if (applied)
+            {
+                NetworkPlayerCombatAnimation targetAnimation = closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
+                targetAnimation?.ServerPlayHit();
+            }
+
+            Debug.Log(
+                $"[GLOVE] Punch | Attacker={OwnerClientId} | " +
+                $"Victim={closestTarget.OwnerClientId} | " +
+                $"KnockbackApplied={applied}"
+            );
+        }
+
+        private void ServerUseThunder()
+        {
+            if (!IsServer || !IsSpawned) return;
+
+            if (!inventory.ServerHasEquippedItem(ItemType.Thunder)) return;
+
+            NetworkPlayerState attackerState = GetComponent<NetworkPlayerState>();
+
+            if (attackerState == null ||
+                !attackerState.IsAlive.Value ||
+                attackerState.IsStunned.Value ||
+                attackerState.IsInForcedMovement)
+                return;
+
+            if (!inventory.ServerTryConsumeEquippedItem(ItemType.Thunder)) return;
+
+            int affectedCount = 0;
+            foreach (var spawnedObject in NetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                if (spawnedObject == null || !spawnedObject.IsSpawned) continue;
+
+                NetworkPlayerState targetState = spawnedObject.GetComponent<NetworkPlayerState>();
+
+                NetworkPlayerHealth targetHealth = spawnedObject.GetComponent<NetworkPlayerHealth>();
+
+                if (targetState == null || targetHealth == null) continue;
+
+                if (spawnedObject == NetworkObject) continue;
+
+                if (!targetState.IsAlive.Value || targetHealth.Health.Value <= 0) continue;
+
+                targetHealth.ServerTakeDamage(thunderDamage);
+                PlayThunderVfxRpc(targetState.transform.position);
+                if (targetHealth.Health.Value > 0 && targetState.IsAlive.Value)
+                {
+                    targetState.ServerApplyThunderShock(thunderStunDuration);
+                }
+
+                affectedCount++;
+
+                Debug.Log(
+                    $"[THUNDER] Hit | Attacker={OwnerClientId} | " +
+                    $"Target={targetState.OwnerClientId} | " +
+                    $"HP={targetHealth.Health.Value}"
+                );
+            }
+
+            Debug.Log(
+                $"[THUNDER] Used | Player={OwnerClientId} | " +
+                $"Targets={affectedCount}"
+            );
+        }
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlayThunderVfxRpc(Vector3 targetPosition)
+        {
+            if (lightningVfxPrefab == null)
+            {
+                Debug.LogWarning("[THUNDER VFX] Prefab not assigned.");
+                return;
+            }
+
+            Vector3 spawnPosition =
+                targetPosition + Vector3.up * lightningHeightOffset;
+
+            GameObject effect = Instantiate(
+                lightningVfxPrefab,
+                spawnPosition,
+                Quaternion.identity
+            );
+
+            ParticleSystem[] particles =
+                effect.GetComponentsInChildren<ParticleSystem>();
+
+            foreach (ParticleSystem particle in particles)
+            {
+                particle.Play();
+            }
+
+            Destroy(effect, lightningVfxLifetime);
+        }
+
+        private bool ServerUseMagnet()
+        {
+            if (!IsServer || !IsSpawned || magnetSystem == null) return false;
+
+            if (!inventory.ServerHasEquippedItem(ItemType.Magnet)) return false;
+
+            NetworkPlayerState playerState = GetComponent<NetworkPlayerState>();
+
+            if (playerState == null || !playerState.IsAlive.Value || playerState.IsStunned.Value || playerState.IsInForcedMovement) return false;
+
+            if (!magnetSystem.ServerActivateMagnet()) return false;
+
+            if (!magnetSystem.ServerActivateMagnet())
+                return false;
+
+            Debug.Log($"[MAGNET] Started | Player={OwnerClientId}");
+
+            return true;
+        }
+
+        private void HandleMagnetFinished()
+        {
+            if (!IsServer || inventory == null) return;
+
+            bool consumed = inventory.ServerTryConsumeEquippedItem(ItemType.Magnet);
+
+            Debug.Log(
+                $"[MAGNET] Expired | Player={OwnerClientId} | Consumed={consumed}"
+            );
+        }
+        public override void OnNetworkDespawn()
+        {
+            if (IsServer && magnetSystem != null) magnetSystem.MagnetFinished -= HandleMagnetFinished;
+
+            base.OnNetworkDespawn();
         }
     }
 }

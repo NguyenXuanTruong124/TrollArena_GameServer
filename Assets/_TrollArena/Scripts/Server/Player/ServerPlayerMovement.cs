@@ -3,8 +3,24 @@ using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
-public class ServerPlayerMovement : NetworkBehaviour
+public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 {
+    private enum SlipPhase
+    {
+        None,
+        Sliding,
+        Falling,
+        GetUp
+    }
+    private SlipPhase slipPhase = SlipPhase.None;
+    private float phaseRemainingTime;
+    private const float SlipDuration = 0.45f;
+    private const float FallDuration = 0.8f;
+    private const float GetUpDuration = 0.5f;
+    [Header("Knockback")]
+    [SerializeField] private float knockbackDistance = 3f;
+    [SerializeField] private float knockbackDuration = 0.35f;
+
     [SerializeField] private PlayerMovementSimulation simulation;
 
     private NetworkPlayerMovement networkMovement;
@@ -64,8 +80,15 @@ public class ServerPlayerMovement : NetworkBehaviour
 
         if (simulation == null)
             return;
-
-        ProcessPendingInputs();
+        if (playerState != null && playerState.IsInForcedMovement)
+        {
+            UpdateForcedMovement();
+            SendOwnerAuthoritativeState();
+        }
+        else if (!networkMovement.IsForcedMovementLocked)
+        {
+            ProcessPendingInputs();
+        }
 
         remoteSnapshotAccumulator += Time.fixedDeltaTime;
 
@@ -73,6 +96,85 @@ public class ServerPlayerMovement : NetworkBehaviour
         {
             remoteSnapshotAccumulator -= RemoteSnapshotInterval;
             SendRemoteSnapshot();
+        }
+    }
+    private void UpdateForcedMovement()
+    {
+        float deltaTime = Time.fixedDeltaTime;
+
+        switch (playerState.MovementPhase.Value)
+        {
+            case ForcedMovementPhase.Slipping:
+                simulation.SimulateSlip(deltaTime);
+                phaseRemainingTime -= deltaTime;
+
+                if (phaseRemainingTime <= 0f)
+                {
+                    simulation.StopSlip();
+
+                    playerState.ServerSetMovementPhase(
+                        ForcedMovementPhase.Falling
+                    );
+
+                    phaseRemainingTime = FallDuration;
+                }
+                break;
+
+            case ForcedMovementPhase.Falling:
+                simulation.Simulate(Vector2.zero, deltaTime, 0f, false);
+
+                phaseRemainingTime -= deltaTime;
+
+                if (phaseRemainingTime <= 0f)
+                {
+                    playerState.ServerSetMovementPhase(ForcedMovementPhase.GettingUp);
+
+                    phaseRemainingTime = GetUpDuration;
+                }
+                break;
+
+            case ForcedMovementPhase.GettingUp: 
+                simulation.Simulate(Vector2.zero, deltaTime, 0f, false);
+
+                phaseRemainingTime -= deltaTime;
+
+                if (phaseRemainingTime <= 0f)
+                {
+                    playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
+
+                    networkMovement.ServerEndForcedMovement(transform.position, transform.rotation, simulation.VerticalVelocity);
+                }
+                break;
+
+            case ForcedMovementPhase.Knockback:
+                {
+                    simulation.SimulateKnockback(deltaTime);
+
+                    phaseRemainingTime -= deltaTime;
+
+                    if (phaseRemainingTime <= 0f)
+                    {
+                        simulation.StopKnockback();
+
+                        playerState.ServerSetMovementPhase(
+                            ForcedMovementPhase.Normal
+                        );
+
+                        networkMovement.ServerEndForcedMovement(
+                            transform.position,
+                            transform.rotation,
+                            simulation.VerticalVelocity
+                        );
+
+                        Debug.Log(
+                            $"[GLOVE] Knockback finished | " +
+                            $"Victim={OwnerClientId} | " +
+                            $"Position={transform.position}"
+                        );
+                    }
+
+                    break;
+                }
         }
     }
     private void ProcessPendingInputs()
@@ -152,7 +254,8 @@ public class ServerPlayerMovement : NetworkBehaviour
         RemoteMovementSnapshot snapshot = new(
             transform.position,
             transform.rotation,
-            NetworkManager.ServerTime.Time
+            NetworkManager.ServerTime.Time,
+            simulation.IsGrounded
         );
 
         networkMovement.RemoteMovementStateRpc(
@@ -176,4 +279,71 @@ public class ServerPlayerMovement : NetworkBehaviour
             $"[RESPAWN] Server teleported player {OwnerClientId}"
         );
     }
+    public void ServerApplyBananaSlip(
+    Vector3 direction,
+    float distance,
+    float duration)
+    {
+        if (!IsServer || !IsSpawned || simulation == null) return;
+
+        if (playerState == null || !playerState.IsAlive.Value) return;
+
+        if (playerState.IsInForcedMovement) return;
+
+        if (networkMovement.IsForcedMovementLocked) return;
+
+        networkMovement.ServerBeginForcedMovement();
+
+        playerState.ServerSetMovementPhase(ForcedMovementPhase.Slipping);
+
+        phaseRemainingTime = SlipDuration;
+
+        simulation.BeginSlip(direction, distance, SlipDuration);
+    }
+
+    public bool ServerApplyKnockback(Vector3 direction)
+    {
+        if (!IsServer || !IsSpawned || simulation == null)
+            return false;
+
+        if (playerState == null || !playerState.IsAlive.Value)
+            return false;
+
+        if (networkMovement == null)
+            return false;
+
+        if (playerState.IsInForcedMovement)
+            return false;
+
+        if (networkMovement.IsForcedMovementLocked)
+            return false;
+
+        // Khóa Client Prediction và movement input.
+        networkMovement.ServerBeginForcedMovement();
+
+        // Đồng bộ trạng thái knockback.
+        playerState.ServerSetMovementPhase(
+            ForcedMovementPhase.Knockback
+        );
+
+        // Thời gian Server xử lý knockback.
+        phaseRemainingTime = knockbackDuration;
+
+        // Bắt đầu mô phỏng chuyển động.
+        simulation.BeginKnockback(
+            direction,
+            knockbackDistance,
+            knockbackDuration
+        );
+
+        Debug.Log(
+            $"[GLOVE] Knockback started | " +
+            $"Victim={OwnerClientId} | " +
+            $"Direction={direction} | " +
+            $"Distance={knockbackDistance}"
+        );
+
+        return true;
+    }
+
 }

@@ -4,6 +4,7 @@ using TrollArena.Server.Result;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Combat;
+using TrollArena.Shared.Gift;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -28,6 +29,8 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private NetworkObject combatVfxNetworkPrefab;
         private NetworkObject giftNetworkBridgeInstance;
         private NetworkObject matchResultNetworkBridgeInstance;
+        [Header("Player Spawn")]
+        [SerializeField] private PlayerSpawnSystem playerSpawnSystem;
         private void Start()
         {
 #if UNITY_SERVER
@@ -72,6 +75,21 @@ namespace TrollArena.Server.Bootstrap
             networkObject.Spawn();
             giftNetworkBridgeInstance = Instantiate(giftNetworkBridgePrefab);
             giftNetworkBridgeInstance.Spawn();
+            GiftNetworkBridge runtimeGiftBridge = giftNetworkBridgeInstance.GetComponent<GiftNetworkBridge>();
+
+            if (runtimeGiftBridge == null)
+            {
+                Debug.LogError("[SERVER] GiftNetworkBridge component missing");
+                return;
+            }
+
+            if (playerSpawnSystem == null)
+            {
+                Debug.LogError("[SERVER] PlayerSpawnSystem not assigned");
+                return;
+            }
+
+            playerSpawnSystem.SetGiftNetworkBridge(runtimeGiftBridge);
             matchResultNetworkBridgeInstance = Instantiate(matchResultBridgePrefab);
             matchResultNetworkBridgeInstance.Spawn();
             MatchResultNetworkBridge runtimeBridge = matchResultNetworkBridgeInstance.GetComponent<MatchResultNetworkBridge>();
