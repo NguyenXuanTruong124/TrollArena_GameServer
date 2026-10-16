@@ -61,7 +61,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 259486498
+  GlobalObjectIdHash: 1338852137
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -204,6 +204,11 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  IsUsingMagnet:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &7005754275908445315
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -270,6 +275,16 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: -1
+  SlotQIceAmmo:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  SlotEIceAmmo:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &6112140897675315884
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -305,7 +320,7 @@ MonoBehaviour:
   iceProjectilePrefab: {fileID: -7911580912803406461, guid: 887dd1be50a0253448d53b053e95228a, type: 3}
   iceGunOriginHeight: 1.2
   iceProjectileSpawnDistance: 1
-  iceProjectileSpeed: 12
+  iceProjectileSpeed: 35
   trapPrefab: {fileID: 923126084845822898, guid: 0967e5d7c55eff0479bbb36a2e7194e2, type: 3}
   trapPlacementDistance: 3
   trapRaycastHeight: 2
@@ -434,6 +449,7 @@ MonoBehaviour:
   gloveGiftPrefab: {fileID: 8613136656847240603, guid: 0554febdd3805e04d9928b70b2699d8e, type: 3}
   thunderGiftPrefab: {fileID: 9179659909703953060, guid: 51b6a8c1c8525084493733fba07347ab, type: 3}
   magnetGiftPrefab: {fileID: 2675126340332004926, guid: 6c62846e4843b3d4aafa942d5e31c06c, type: 3}
+  iceGunGiftPrefab: {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
 --- !u!114 &-4413113944692556880
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -483,7 +499,6 @@ MonoBehaviour:
   giftSpawnSystem: {fileID: 0}
   giftPickupSystem: {fileID: 0}
   giftNetworkBridge: {fileID: 0}
-  playerAnimator: {fileID: 0}
   magnetAnimationParameter: IsUsingMagnet
 --- !u!1 &8222897210221665370
 GameObject:
