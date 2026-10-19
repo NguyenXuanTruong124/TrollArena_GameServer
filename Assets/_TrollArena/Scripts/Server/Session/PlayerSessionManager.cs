@@ -89,4 +89,9 @@ public class PlayerSessionManager : MonoBehaviour
     {
         return sessions.TryGetValue(clientId, out session);
     }
+
+    public IEnumerable<PlayerSession> GetActiveSessions()
+    {
+        return sessions.Values;
+    }
 }

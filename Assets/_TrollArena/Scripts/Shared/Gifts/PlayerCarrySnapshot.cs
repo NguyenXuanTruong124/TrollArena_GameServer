@@ -30,7 +30,6 @@ namespace TrollArena.Shared.Gift
             {
                 serializer.SerializeValue(ref carriedGiftSnapshots[i]);
             }
-
         }
     }
 }

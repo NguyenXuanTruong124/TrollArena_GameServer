@@ -1,6 +1,7 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
+using TrollArena.Server.Spawn;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -11,12 +12,12 @@ namespace TrollArena.Server.Gift
     public class ScoringGiftSpawnSystem : MonoBehaviour
     {
         [SerializeField] private RoomManager roomManager;
-        [SerializeField] private NetworkObject giftPrefab;
-        [SerializeField] private Transform[] spawnPoints;
+        [SerializeField] private List<NetworkObject> giftPrefabs;
 
         [Header("Spawn Settings")]
         [SerializeField] private int maxGiftsOnMap = 4;
         [SerializeField] private float respawnCheckInterval = 5f;
+        [SerializeField] private ScoringGiftData[] ScoringGiftDatas;
 
         private Dictionary<int, NetworkScoringGift> activeGifts;
 
@@ -29,10 +30,22 @@ namespace TrollArena.Server.Gift
         private Coroutine spawnRoutine;
         private bool isRunning;
 
+        [Header("Adaptive Spawn Dependencies")]
+        [SerializeField] private PlayerSessionManager sessionManager;
+        [SerializeField] private GiftScoreSystem scoreSystem;
+        [SerializeField] private PlayerCarrySystem carrySystem;
+        [SerializeField] private ScoringGiftCatalog catalog;
+        [SerializeField] private DynamicGiftPositionSampler positionSampler;
+        [SerializeField] private SpawnPositionRegistry spawnRegistry;
+
+        [SerializeField]
+        private AdaptiveGiftSelector adaptiveSelector;
+        private GameRoom activeMatchRoom;
+
+
         private void OnEnable()
         {
             activeGifts = new Dictionary<int, NetworkScoringGift>();
-
             typeList.Clear();
 
             typeList.Add(ScoringGiftType.EDUCATION_BOOK);
@@ -45,6 +58,7 @@ namespace TrollArena.Server.Gift
             if (roomManager != null)
             {
                 roomManager.RoomStateChanged += HandleRoomStateChanged;
+                roomManager.RoomRemoved += HandleRoomRemoved;
             }
         }
 
@@ -53,9 +67,10 @@ namespace TrollArena.Server.Gift
             if (roomManager != null)
             {
                 roomManager.RoomStateChanged -= HandleRoomStateChanged;
+                roomManager.RoomRemoved -= HandleRoomRemoved;
             }
 
-            StopSpawning(false);
+            StopSpawning(true);
 
             typeList.Clear();
 
@@ -73,36 +88,49 @@ namespace TrollArena.Server.Gift
             switch (room.RoomState)
             {
                 case RoomState.IN_MATCH:
+                    activeMatchRoom = room;
                     StartSpawning();
                     break;
 
                 case RoomState.ENDED:
-                    StopSpawning(true);
+                    if (activeMatchRoom == room)
+                    {
+                        StopSpawning(true);
+                        activeMatchRoom = null;
+                    }
                     break;
             }
         }
 
         private void StartSpawning()
         {
-            if (isRunning)
-                return;
+            if (isRunning) return;
 
-            if (giftPrefab == null)
+            if (giftPrefabs == null || giftPrefabs.Count != typeList.Count)
             {
                 Debug.LogError(
-                    "[GIFT SPAWN] Gift prefab not assigned."
+                    $"[GIFT SPAWN] Expected {typeList.Count} gift prefabs."
                 );
-
                 return;
             }
 
-            if (spawnPoints == null ||
-                spawnPoints.Length == 0)
+            for (int i = 0; i < giftPrefabs.Count; i++)
             {
-                Debug.LogWarning(
-                    "[GIFT SPAWN] No spawn points configured."
-                );
+                if (giftPrefabs[i] == null ||
+                    giftPrefabs[i].GetComponent<NetworkScoringGift>() == null)
+                {
+                    Debug.LogError(
+                        $"[GIFT SPAWN] Invalid prefab at index {i}."
+                    );
+                    return;
+                }
+            }
 
+            if (positionSampler == null || adaptiveSelector == null)
+            {
+                Debug.LogError(
+                    "[GIFT SPAWN] Adaptive spawn dependencies missing."
+                );
                 return;
             }
 
@@ -110,8 +138,7 @@ namespace TrollArena.Server.Gift
 
             SpawnMissingGifts();
 
-            spawnRoutine =
-                StartCoroutine(SpawnRoutine());
+            spawnRoutine = StartCoroutine(SpawnRoutine());
 
             Debug.Log("[GIFT SPAWN] Started.");
         }
@@ -120,144 +147,192 @@ namespace TrollArena.Server.Gift
         {
             while (isRunning)
             {
-                yield return new WaitForSeconds(
-                    respawnCheckInterval
-                );
+                yield return new WaitForSeconds(respawnCheckInterval);
 
                 CleanupInvalidGifts();
 
-                SpawnMissingGifts();
+                SpawnMissingGifts(1);
             }
         }
-
-        private void SpawnMissingGifts()
+        private void SpawnMissingGifts(int maxSpawnPerCall = int.MaxValue)
         {
-            if (!isRunning)
+            if (!isRunning || activeMatchRoom == null)
                 return;
 
             CleanupInvalidGifts();
 
-            int missingCount =
-                maxGiftsOnMap - activeGifts.Count;
+            int playerCount = activeMatchRoom.Players.Count;
+            int maxGifts = GetMaxGiftsForPlayerCount(playerCount);
 
-            if (missingCount <= 0)
+            int missingCount = maxGifts - activeGifts.Count;
+
+            int spawnCount = Mathf.Min(missingCount, maxSpawnPerCall);
+
+            if (spawnCount <= 0)
                 return;
 
-            List<Transform> availablePoints =
-                GetAvailableSpawnPoints();
+            if (sessionManager == null ||
+                scoreSystem == null ||
+                carrySystem == null ||
+                catalog == null ||
+                positionSampler == null ||
+                adaptiveSelector == null)
+                return;
 
-            int spawnCount =
-                Mathf.Min(
-                    missingCount,
-                    availablePoints.Count
-                );
+            List<Vector3> playerPositions = new();
+            List<AdaptiveGiftSelector.PlayerData> players = new();
+
+            foreach (RoomPlayer player in activeMatchRoom.Players.Values)
+            {
+                if (player == null)
+                    continue;
+
+                if (!sessionManager.TryGetSession(
+                    player.ClientId, out var session) ||
+                    session?.PlayerObject == null)
+                    continue;
+
+                Vector3 position = session.PlayerObject.transform.position;
+
+                scoreSystem.TryGetPlayerScore(
+                    player.ClientId, out int score);
+
+                playerPositions.Add(position);
+
+                players.Add(new AdaptiveGiftSelector.PlayerData
+                {
+                    ClientId = player.ClientId,
+                    Position = position,
+                    Score = score
+                });
+            }
+
+            if (players.Count == 0)
+                return;
+
+            List<AdaptiveGiftSelector.GiftData> giftTypes = new();
+
+            foreach (ScoringGiftType type in typeList)
+            {
+                if (!catalog.TryGetGiftData(
+                    type, out ScoringGiftData data) ||
+                    data == null)
+                    continue;
+
+                giftTypes.Add(new AdaptiveGiftSelector.GiftData
+                {
+                    Type = type,
+                    BaseScore = data.BaseScore,
+                    BaseWeight = 1f
+                });
+            }
+
+            if (giftTypes.Count == 0)
+                return;
 
             for (int i = 0; i < spawnCount; i++)
             {
-                int pointIndex =
-                    Random.Range(
-                        0,
-                        availablePoints.Count
+                List<Vector3> existingPositions = new();
+
+                foreach (NetworkScoringGift gift in activeGifts.Values)
+                {
+                    if (gift != null && gift.IsSpawned)
+                        existingPositions.Add(gift.transform.position);
+                }
+
+                List<Vector3> positions = positionSampler.GenerateCandidates(playerPositions, existingPositions);
+                if (spawnRegistry != null)
+                {
+                    positions = spawnRegistry.FilterAvailablePositions(positions);
+                }
+                if (positions.Count == 0)
+                {
+                    Debug.LogWarning(
+                        "[GIFT SPAWN] No valid dynamic positions."
+                    );
+                    break;
+                }
+
+                AdaptiveGiftSelector.Candidate selected =
+                    adaptiveSelector.Select(
+                        positions,
+                        players,
+                        giftTypes,
+                        positionSampler,
+                        (clientId, type) =>
+                            scoreSystem.GetComboCompletionRisk(
+                                clientId, type, carrySystem)
                     );
 
-                Transform point =
-                    availablePoints[pointIndex];
+                if (selected == null)
+                {
+                    Debug.LogWarning(
+                        "[GIFT SPAWN] No reachable gift candidate."
+                    );
+                    break;
+                }
 
-                availablePoints.RemoveAt(
-                    pointIndex
-                );
-
-                SpawnGift(point);
+                if (!SpawnGift(selected.Position, selected.Type))
+                    break;
             }
         }
 
-        private void SpawnGift(Transform spawnPoint)
+        private bool SpawnGift(Vector3 spawnPosition, ScoringGiftType giftType)
         {
-            if (spawnPoint == null)
-                return;
+            NetworkObject prefab = GetGiftPrefab(giftType);
 
-            NetworkObject giftObject =
-                Instantiate(
-                    giftPrefab,
-                    spawnPoint.position,
-                    spawnPoint.rotation
-                );
+            if (prefab == null)
+                return false;
 
-            NetworkScoringGift networkScoringGift =
-                giftObject.GetComponent<NetworkScoringGift>();
+            NetworkObject giftObject = Instantiate(
+                prefab,
+                spawnPosition,
+                Quaternion.identity
+            );
 
-            if (networkScoringGift == null)
+            NetworkScoringGift gift = giftObject.GetComponent<NetworkScoringGift>();
+
+            if (gift == null)
             {
                 Debug.LogError(
-                    "[GIFT SPAWN] NetworkScoringGift missing."
+                    $"[GIFT SPAWN] NetworkScoringGift missing on {prefab.name}"
                 );
 
                 Destroy(giftObject.gameObject);
-
-                return;
+                return false;
             }
 
-            int giftInstanceId =
-                nextGiftInstanceId++;
+            int giftInstanceId = nextGiftInstanceId++;
 
-            networkScoringGift.GiftInstanceId.Value =
-                giftInstanceId;
+            gift.GiftInstanceId.Value = giftInstanceId;
+            gift.GiftType.Value = giftType;
 
-            networkScoringGift.GiftType.Value =
-                GiftTypeSelection();
+            foreach (ScoringGiftData data in ScoringGiftDatas)
+            {
+                if (data.GiftType == giftType)
+                {
+                    gift.Weight.Value = data.Weight;
+                    break;
+                }
+            }
 
             giftObject.Spawn();
-
-            activeGifts.Add(
-                giftInstanceId,
-                networkScoringGift
-            );
+            if (spawnRegistry != null)
+            {
+                spawnRegistry.Register(giftObject);
+            }
+            activeGifts.Add(giftInstanceId, gift);
 
             Debug.Log(
                 $"[GIFT SPAWN] Spawned " +
                 $"Id={giftInstanceId}, " +
-                $"Type={networkScoringGift.GiftType.Value}, " +
-                $"Current={activeGifts.Count}/{maxGiftsOnMap}"
+                $"Type={giftType}, " +
+                $"Prefab={prefab.name}, " +
+                $"Current={activeGifts.Count}/" +
+                $"{GetMaxGiftsForPlayerCount(activeMatchRoom.Players.Count)}, " +
+                $"Weight={gift.Weight.Value}"
             );
-        }
-
-        private List<Transform> GetAvailableSpawnPoints()
-        {
-            List<Transform> availablePoints = new();
-
-            foreach (Transform point in spawnPoints)
-            {
-                if (point == null)
-                    continue;
-
-                bool occupied = false;
-
-                foreach (NetworkScoringGift gift
-                         in activeGifts.Values)
-                {
-                    if (gift == null ||
-                        !gift.IsSpawned)
-                    {
-                        continue;
-                    }
-
-                    if (Vector3.Distance(
-                            point.position,
-                            gift.transform.position)
-                        < 0.5f)
-                    {
-                        occupied = true;
-                        break;
-                    }
-                }
-
-                if (!occupied)
-                {
-                    availablePoints.Add(point);
-                }
-            }
-
-            return availablePoints;
+            return true;
         }
 
         private void CleanupInvalidGifts()
@@ -266,8 +341,7 @@ namespace TrollArena.Server.Gift
 
             foreach (var pair in activeGifts)
             {
-                if (pair.Value == null ||
-                    !pair.Value.IsSpawned)
+                if (pair.Value == null || !pair.Value.IsSpawned)
                 {
                     invalidIds.Add(pair.Key);
                 }
@@ -311,26 +385,6 @@ namespace TrollArena.Server.Gift
             Debug.Log("[GIFT SPAWN] Stopped.");
         }
 
-        private ScoringGiftType GiftTypeSelection()
-        {
-            if (typeList.Count == 0)
-            {
-                return ScoringGiftType.NONE;
-            }
-
-            ScoringGiftType selected =
-                typeList[nextGiftType];
-
-            nextGiftType++;
-
-            if (nextGiftType >= typeList.Count)
-            {
-                nextGiftType = 0;
-            }
-
-            return selected;
-        }
-
         public bool TryGetActiveGift(
             int giftInstanceId,
             out NetworkScoringGift networkScoringGift)
@@ -371,6 +425,115 @@ namespace TrollArena.Server.Gift
             return activeGifts.Remove(
                 giftInstanceId
             );
+        }
+
+        public bool TrySpawnDroppedGift(
+            CarriedGift carriedGift,
+            Vector3 position)
+        {
+            if (!isRunning ||
+                activeGifts == null ||
+                carriedGift == null)
+            {
+                return false;
+            }
+
+            NetworkObject prefab =
+                GetGiftPrefab(carriedGift.GiftType);
+
+            if (prefab == null)
+                return false;
+
+            NetworkObject giftObject = Instantiate(
+                prefab,
+                position,
+                Quaternion.identity
+            );
+
+            NetworkScoringGift gift =
+                giftObject.GetComponent<NetworkScoringGift>();
+
+            if (gift == null)
+            {
+                Debug.LogError(
+                    $"[GIFT DROP] NetworkScoringGift missing on {prefab.name}"
+                );
+
+                Destroy(giftObject.gameObject);
+                return false;
+            }
+
+            int newId = nextGiftInstanceId++;
+
+            gift.GiftInstanceId.Value = newId;
+            gift.GiftType.Value = carriedGift.GiftType;
+            gift.Weight.Value = carriedGift.Weight;
+
+            giftObject.Spawn();
+
+            activeGifts.Add(newId, gift);
+
+            Debug.Log(
+                $"[GIFT DROP] Id={newId}, " +
+                $"Type={gift.GiftType.Value}, " +
+                $"Prefab={prefab.name}"
+            );
+
+            return true;
+        }
+
+        private NetworkObject GetGiftPrefab(ScoringGiftType giftType)
+        {
+            int index = typeList.IndexOf(giftType);
+
+            if (index < 0 ||
+                giftPrefabs == null ||
+                index >= giftPrefabs.Count)
+            {
+                Debug.LogError(
+                    $"[GIFT SPAWN] No prefab for type {giftType}"
+                );
+                return null;
+            }
+
+            return giftPrefabs[index];
+        }
+
+        private void HandleRoomRemoved(GameRoom room)
+        {
+            if (room == null || activeMatchRoom != room)
+                return;
+
+            StopSpawning(true);
+            activeMatchRoom = null;
+        }
+        public List<NetworkScoringGift> GetActiveGifts()
+        {
+            List<NetworkScoringGift> gifts = new();
+
+            if (activeGifts == null)
+                return gifts;
+
+            foreach (NetworkScoringGift gift in activeGifts.Values)
+            {
+                if (gift != null && gift.IsSpawned)
+                {
+                    gifts.Add(gift);
+                }
+            }
+
+            return gifts;
+        }
+
+        private int GetMaxGiftsForPlayerCount(int playerCount)
+        {
+            return playerCount switch
+            {
+                2 => 4,
+                3 => 6,
+                4 => 8,
+                _ => 4
+            };
         }
     }
 }

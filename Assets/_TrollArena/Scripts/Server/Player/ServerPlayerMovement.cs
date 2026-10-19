@@ -3,8 +3,24 @@ using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
-public class ServerPlayerMovement : NetworkBehaviour
+public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 {
+    private enum SlipPhase
+    {
+        None,
+        Sliding,
+        Falling,
+        GetUp
+    }
+    private SlipPhase slipPhase = SlipPhase.None;
+    private float phaseRemainingTime;
+    private const float SlipDuration = 0.45f;
+    private const float FallDuration = 0.8f;
+    private const float GetUpDuration = 0.5f;
+    [Header("Knockback")]
+    [SerializeField] private float knockbackDistance = 3f;
+    [SerializeField] private float knockbackDuration = 0.35f;
+
     [SerializeField] private PlayerMovementSimulation simulation;
 
     private NetworkPlayerMovement networkMovement;
@@ -12,15 +28,46 @@ public class ServerPlayerMovement : NetworkBehaviour
     private const float RemoteSnapshotRate = 20f;
     private const float RemoteSnapshotInterval = 1f / RemoteSnapshotRate;
     private NetworkPlayerState playerState;
+    private NetworkPlayerStamina playerStamina;
 
     private float remoteSnapshotAccumulator;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
         playerState = GetComponent<NetworkPlayerState>();
+        playerStamina = GetComponent<NetworkPlayerStamina>();
         lastProcessedInputSequence = 0;
         remoteSnapshotAccumulator = 0f;
 
+    }
+    public override void OnNetworkSpawn()
+    {
+        base.OnNetworkSpawn();
+
+        if (IsServer && networkMovement != null)
+        {
+            networkMovement.RespawnAcknowledged += HandleRespawnAck;
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (networkMovement != null)
+        {
+            networkMovement.RespawnAcknowledged -= HandleRespawnAck;
+        }
+
+        base.OnNetworkDespawn();
+    }
+
+    private void HandleRespawnAck()
+    {
+        lastProcessedInputSequence = networkMovement.LastAcceptedInputSequence;
+
+        Debug.Log(
+            $"[RESPAWN] ACK received | ClientId={OwnerClientId} | " +
+            $"Sequence={lastProcessedInputSequence}"
+        );
     }
 
     private void FixedUpdate()
@@ -33,66 +80,148 @@ public class ServerPlayerMovement : NetworkBehaviour
 
         if (simulation == null)
             return;
-
-        ProcessPendingInputs();
-
-        remoteSnapshotAccumulator +=
-            Time.fixedDeltaTime;
-
-        while (remoteSnapshotAccumulator >=
-               RemoteSnapshotInterval)
+        if (playerState != null && playerState.IsInForcedMovement)
         {
-            remoteSnapshotAccumulator -=
-                RemoteSnapshotInterval;
+            UpdateForcedMovement();
+            SendOwnerAuthoritativeState();
+        }
+        else if (!networkMovement.IsForcedMovementLocked)
+        {
+            ProcessPendingInputs();
+        }
 
+        remoteSnapshotAccumulator += Time.fixedDeltaTime;
+
+        while (remoteSnapshotAccumulator >= RemoteSnapshotInterval)
+        {
+            remoteSnapshotAccumulator -= RemoteSnapshotInterval;
             SendRemoteSnapshot();
+        }
+    }
+    private void UpdateForcedMovement()
+    {
+        float deltaTime = Time.fixedDeltaTime;
+
+        switch (playerState.MovementPhase.Value)
+        {
+            case ForcedMovementPhase.Slipping:
+                simulation.SimulateSlip(deltaTime);
+                phaseRemainingTime -= deltaTime;
+
+                if (phaseRemainingTime <= 0f)
+                {
+                    simulation.StopSlip();
+
+                    playerState.ServerSetMovementPhase(
+                        ForcedMovementPhase.Falling
+                    );
+
+                    phaseRemainingTime = FallDuration;
+                }
+                break;
+
+            case ForcedMovementPhase.Falling:
+                simulation.Simulate(Vector2.zero, deltaTime, 0f, false);
+
+                phaseRemainingTime -= deltaTime;
+
+                if (phaseRemainingTime <= 0f)
+                {
+                    playerState.ServerSetMovementPhase(ForcedMovementPhase.GettingUp);
+
+                    phaseRemainingTime = GetUpDuration;
+                }
+                break;
+
+            case ForcedMovementPhase.GettingUp: 
+                simulation.Simulate(Vector2.zero, deltaTime, 0f, false);
+
+                phaseRemainingTime -= deltaTime;
+
+                if (phaseRemainingTime <= 0f)
+                {
+                    playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
+
+                    networkMovement.ServerEndForcedMovement(transform.position, transform.rotation, simulation.VerticalVelocity);
+                }
+                break;
+
+            case ForcedMovementPhase.Knockback:
+                {
+                    simulation.SimulateKnockback(deltaTime);
+
+                    phaseRemainingTime -= deltaTime;
+
+                    if (phaseRemainingTime <= 0f)
+                    {
+                        simulation.StopKnockback();
+
+                        playerState.ServerSetMovementPhase(
+                            ForcedMovementPhase.Normal
+                        );
+
+                        networkMovement.ServerEndForcedMovement(
+                            transform.position,
+                            transform.rotation,
+                            simulation.VerticalVelocity
+                        );
+
+                        Debug.Log(
+                            $"[GLOVE] Knockback finished | " +
+                            $"Victim={OwnerClientId} | " +
+                            $"Position={transform.position}"
+                        );
+                    }
+
+                    break;
+                }
         }
     }
     private void ProcessPendingInputs()
     {
+        if (networkMovement.IsWaitingForRespawnAck) return;
         bool processedAnyInput = false;
 
-        while (networkMovement.TryDequeueServerInput(
-                   out MovementInputCommand command))
+        while (networkMovement.TryDequeueServerInput(out MovementInputCommand command))
         {
-            if (!MovementInputValidator.TryValidate(
-                    command.Input,
-                    out Vector2 validatedInput))
+            if (playerState != null && !playerState.IsAlive.Value) continue;
+            if (!MovementInputValidator.TryValidate(command.Input, out Vector2 validatedInput))
             {
                 continue;
             }
 
-            float speedMultiplier = 1f;
-            bool canJump = true;
-
+            float stateSpeedMultiplier = 1f;
+            bool isStunned = false;
+            bool hasStamina = false;
             if (playerState != null)
             {
-                bool isStunned =
-                    playerState.IsStunned.Value;
+                isStunned = playerState.IsStunned.Value;
 
-                speedMultiplier =
-                    isStunned
-                        ? 0f
-                        : playerState
-                            .MovementSpeedMultiplier.Value;
-
-                canJump = !isStunned;
+                stateSpeedMultiplier = isStunned ? 0f : playerState.MovementSpeedMultiplier.Value;
+            }
+            if(playerStamina != null)
+            {
+                hasStamina = playerStamina.HasStamina;
             }
 
-            bool jumpPressed =
-                command.JumpPressed &&
-                canJump;
+            bool jumpPressed = command.JumpPressed && !isStunned;
+            MovementSpeedRule.ApplyMovementSpeedRule(validatedInput, command.SprintRequested, isStunned, stateSpeedMultiplier, hasStamina, out float finalSpeedMultiplier, out bool isSprinting);
+            
+            simulation.Simulate(validatedInput, MovementConstants.TickDeltaTime, finalSpeedMultiplier, jumpPressed);
+            if (playerStamina != null)
+            {
+                if (isSprinting)
+                {
+                    playerStamina.ServerConsume(MovementConstants.TickDeltaTime);
+                }
+                else
+                {
+                    playerStamina.ServerRecover(MovementConstants.TickDeltaTime);
+                }
+            }
 
-            simulation.Simulate(
-                validatedInput,
-                MovementConstants.TickDeltaTime,
-                speedMultiplier,
-                jumpPressed
-            );
-
-            lastProcessedInputSequence =
-                command.Sequence;
-
+            lastProcessedInputSequence = command.Sequence;
+            networkMovement.ServerMarkInputProcessed(command.Sequence);
             processedAnyInput = true;
         }
 
@@ -125,11 +254,96 @@ public class ServerPlayerMovement : NetworkBehaviour
         RemoteMovementSnapshot snapshot = new(
             transform.position,
             transform.rotation,
-            NetworkManager.ServerTime.Time
+            NetworkManager.ServerTime.Time,
+            simulation.IsGrounded
         );
 
         networkMovement.RemoteMovementStateRpc(
             snapshot
         );
     }
+
+    public void ServerTeleportForRespawn(Vector3 position, Quaternion rotation)
+    {
+        if (!IsServer || !IsSpawned) return;
+
+        networkMovement.ServerPrepareRespawn();
+
+        simulation.ApplyState(position, rotation, 0f);
+
+        networkMovement.ServerRequestRespawnTeleport(position, rotation);
+
+        remoteSnapshotAccumulator = 0f;
+
+        Debug.Log(
+            $"[RESPAWN] Server teleported player {OwnerClientId}"
+        );
+    }
+    public void ServerApplyBananaSlip(
+    Vector3 direction,
+    float distance,
+    float duration)
+    {
+        if (!IsServer || !IsSpawned || simulation == null) return;
+
+        if (playerState == null || !playerState.IsAlive.Value) return;
+
+        if (playerState.IsInForcedMovement) return;
+
+        if (networkMovement.IsForcedMovementLocked) return;
+
+        networkMovement.ServerBeginForcedMovement();
+
+        playerState.ServerSetMovementPhase(ForcedMovementPhase.Slipping);
+
+        phaseRemainingTime = SlipDuration;
+
+        simulation.BeginSlip(direction, distance, SlipDuration);
+    }
+
+    public bool ServerApplyKnockback(Vector3 direction)
+    {
+        if (!IsServer || !IsSpawned || simulation == null)
+            return false;
+
+        if (playerState == null || !playerState.IsAlive.Value)
+            return false;
+
+        if (networkMovement == null)
+            return false;
+
+        if (playerState.IsInForcedMovement)
+            return false;
+
+        if (networkMovement.IsForcedMovementLocked)
+            return false;
+
+        // Khóa Client Prediction và movement input.
+        networkMovement.ServerBeginForcedMovement();
+
+        // Đồng bộ trạng thái knockback.
+        playerState.ServerSetMovementPhase(
+            ForcedMovementPhase.Knockback
+        );
+
+        // Thời gian Server xử lý knockback.
+        phaseRemainingTime = knockbackDuration;
+
+        // Bắt đầu mô phỏng chuyển động.
+        simulation.BeginKnockback(
+            direction,
+            knockbackDistance,
+            knockbackDuration
+        );
+
+        Debug.Log(
+            $"[GLOVE] Knockback started | " +
+            $"Victim={OwnerClientId} | " +
+            $"Direction={direction} | " +
+            $"Distance={knockbackDistance}"
+        );
+
+        return true;
+    }
+
 }

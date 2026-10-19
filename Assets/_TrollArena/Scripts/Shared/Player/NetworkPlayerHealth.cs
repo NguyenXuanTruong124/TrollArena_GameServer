@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -6,38 +7,37 @@ namespace TrollArena.Shared.Player
     public class NetworkPlayerHealth : NetworkBehaviour
     {
         [SerializeField] private int maxHealth = 100;
-
+        public int MaxHealth => maxHealth;
         public NetworkVariable<int> Health =
             new(
                 100,
                 NetworkVariableReadPermission.Everyone,
                 NetworkVariableWritePermission.Server
             );
-
+        public event Action<NetworkPlayerHealth> ServerDied;
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
 
-            if (IsServer)
-                Health.Value = maxHealth;
+            if (IsServer) Health.Value = maxHealth;
         }
 
         public void ServerTakeDamage(int damage)
         {
-            if (!IsServer)
-                return;
+            if (!IsServer || damage <= 0 || Health.Value == 0) return;
+            int previousHealth = Health.Value;
+            Health.Value = Mathf.Max(0, previousHealth - damage);
+            if (previousHealth > 0 && Health.Value == 0)
+            {
+                ServerDied?.Invoke(this);
+            }
 
-            if (damage <= 0)
-                return;
+        }
+        public void ServerRestoreFullHealth()
+        {
+            if (!IsServer) return;
 
-            Health.Value =
-                Mathf.Max(0, Health.Value - damage);
-
-            Debug.Log(
-                $"[HEALTH] Player={OwnerClientId}, " +
-                $"Damage={damage}, " +
-                $"Health={Health.Value}"
-            );
+            Health.Value = MaxHealth;
         }
     }
 }

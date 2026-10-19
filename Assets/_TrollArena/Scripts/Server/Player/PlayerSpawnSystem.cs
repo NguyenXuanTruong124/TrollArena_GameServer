@@ -1,4 +1,7 @@
+﻿using TrollArena.Server.Gift;
+using TrollArena.Server.Item;
 using TrollArena.Server.Room;
+using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -12,10 +15,17 @@ public class PlayerSpawnSystem : MonoBehaviour
     [SerializeField] private Transform[] ffaSpawnPoints;
     [SerializeField] private Transform[] teamASpawnPoints;
     [SerializeField] private Transform[] teamBSpawnPoints;
+    [SerializeField] private PlayerDeathDropHandler playerDeathDropHandler;
+    [SerializeField] private PlayerRespawnSystem playerRespawnSystem;
+    [Header("Magnet Dependencies")]
+    [SerializeField] private ScoringGiftSpawnSystem giftSpawnSystem;
+    [SerializeField] private GiftPickupSystem giftPickupSystem;
+    [SerializeField] private GiftNetworkBridge giftNetworkBridge;
 
     private void OnEnable()
     {
         roomManager.RoomStateChanged += HandleRoomStateChanged;
+
     }
 
     private void OnDisable()
@@ -67,8 +77,21 @@ public class PlayerSpawnSystem : MonoBehaviour
                 continue;
             }
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
-            NetworkPlayerMovement networkMovement =
-            playerInstance.GetComponent<NetworkPlayerMovement>();
+            ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
+
+            if (giftSpawnSystem == null || giftPickupSystem == null || giftNetworkBridge == null)
+            {
+                Debug.LogError("[MAGNET] Missing dependencies in PlayerSpawnSystem");
+            }
+            else if (magnetSystem != null)
+            {
+                magnetSystem.ServerInitialize(
+                    giftSpawnSystem,
+                    giftPickupSystem,
+                    giftNetworkBridge
+                );
+            }
+            NetworkPlayerMovement networkMovement = playerInstance.GetComponent<NetworkPlayerMovement>();
 
             if (networkMovement == null)
             {
@@ -83,6 +106,19 @@ public class PlayerSpawnSystem : MonoBehaviour
             networkPlayerState.PlayerId.Value = session.PlayerId;
             networkPlayerState.IsAlive.Value = true;
             session.PlayerObject = playerInstance;
+            NetworkPlayerDeath playerDeath = playerInstance.GetComponent<NetworkPlayerDeath>();
+
+            if (playerDeath != null)
+            {
+                playerDeath.ServerPlayerDied -= HandlePlayerDied;
+                playerDeath.ServerPlayerDied += HandlePlayerDied;
+            }
+            else
+            {
+                Debug.LogError(
+                    $"[SPAWN] NetworkPlayerDeath missing | ClientId={roomPlayer.ClientId}"
+                );
+            }
         }
     }
         private void HandleRoomStateChanged(GameRoom room)
@@ -118,9 +154,15 @@ public class PlayerSpawnSystem : MonoBehaviour
             }
 
             NetworkObject playerObject = session.PlayerObject;
+            if (playerObject == null) continue;
+            NetworkPlayerDeath playerDeath = playerObject.GetComponent<NetworkPlayerDeath>();
 
-            if (playerObject == null)
-                continue;
+            if (playerDeath != null)
+            {
+                playerDeath.ServerPlayerDied -= HandlePlayerDied;
+            }
+
+            if (playerObject == null) continue;
 
             if (playerObject.IsSpawned)
             {
@@ -138,6 +180,39 @@ public class PlayerSpawnSystem : MonoBehaviour
                 $"ClientId={roomPlayer.ClientId}"
             );
         }
+    }
+
+    private void HandlePlayerDied(ulong clientId)
+    {
+        if (playerDeathDropHandler != null)
+        {
+            playerDeathDropHandler.HandlePlayerDeath(clientId);
+        }
+        else
+        {
+            Debug.LogError("[PLAYER DEATH] Drop handler is null");
+        }
+        if (playerRespawnSystem != null)
+        {
+            playerRespawnSystem.HandlePlayerDeath(clientId);
+        }
+        else
+        {
+            Debug.LogError("[RESPAWN] PlayerRespawnSystem is null");
+        }
+    }
+
+    public void SetGiftNetworkBridge(GiftNetworkBridge bridge)
+    {
+        if (bridge == null || !bridge.IsSpawned)
+        {
+            Debug.LogError("[PLAYER SPAWN] Invalid GiftNetworkBridge");
+            return;
+        }
+
+        giftNetworkBridge = bridge;
+
+        Debug.Log("[PLAYER SPAWN] GiftNetworkBridge assigned successfully");
     }
 }
 

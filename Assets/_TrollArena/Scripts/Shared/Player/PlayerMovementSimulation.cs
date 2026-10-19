@@ -13,6 +13,13 @@ namespace TrollArena.Shared.Player
         [SerializeField] private float groundedVelocity = -2f;
         [SerializeField] private float jumpVelocity = 7f;
 
+        [Header("Knockback")]
+        private bool isKnockback;
+        private Vector3 knockbackDirection;
+        private float knockbackSpeed;
+        private float knockbackRemainingTime;
+        public bool IsKnockback => isKnockback;
+
         private CharacterController characterController;
 
         private float verticalVelocity;
@@ -20,7 +27,14 @@ namespace TrollArena.Shared.Player
         public float VerticalVelocity => verticalVelocity;
 
         public bool IsGrounded => characterController != null && characterController.isGrounded;
+        public Vector2 LastMovementInput { get; private set; }
 
+        [Header("Slipping")]
+        private bool isSlipping;
+        private Vector3 slipDirection;
+        private float slipSpeed;
+        private float slipRemainingTime;
+        public bool IsSlipping => isSlipping;
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
@@ -32,8 +46,24 @@ namespace TrollArena.Shared.Player
             float speedMultiplier = 1f,
             bool jumpPressed = false)
         {
-            if (characterController == null) return;
+            if (characterController == null || isSlipping || isKnockback) return;
+            if (isSlipping)
+            {
+                float step = Mathf.Min(deltaTime, slipRemainingTime);
 
+                Vector3 movement = slipDirection * slipSpeed;
+
+                movement.y = groundedVelocity;
+
+                characterController.Move(movement * step);
+
+                slipRemainingTime -= step;
+
+                if (slipRemainingTime <= 0f) StopSlip();
+
+                return;
+            }
+            LastMovementInput = input;
             Vector3 direction = new Vector3(input.x, 0f, input.y);
 
             if (direction.sqrMagnitude > 0.001f)
@@ -81,5 +111,119 @@ namespace TrollArena.Shared.Player
 
             verticalVelocity = authoritativeVerticalVelocity;
         }
+
+        public void BeginSlip(
+            Vector3 direction,
+            float distance,
+            float duration)
+        {
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.001f)
+                direction = transform.forward;
+
+            slipDirection = direction.normalized;
+            slipRemainingTime = Mathf.Max(0.01f, duration);
+            slipSpeed = Mathf.Max(0f, distance) / slipRemainingTime;
+
+            isSlipping = true;
+        }
+
+        public void BeginKnockback(
+            Vector3 direction,
+            float distance,
+            float duration)
+        {
+            direction.y = 0f;
+
+            if (direction.sqrMagnitude < 0.001f) direction = transform.forward;
+
+            knockbackDirection = direction.normalized;
+
+            knockbackRemainingTime = Mathf.Max(0.01f, duration);
+
+            knockbackSpeed = Mathf.Max(0f, distance) / knockbackRemainingTime;
+
+            isKnockback = true;
+
+            LastMovementInput = Vector2.zero;
+        }
+
+        public void SimulateSlip(float deltaTime)
+        {
+            if (!isSlipping || characterController == null)
+                return;
+
+            float step = Mathf.Min(deltaTime, slipRemainingTime);
+
+            if (characterController.isGrounded && verticalVelocity < 0f)
+            {
+                verticalVelocity = groundedVelocity;
+            }
+            else if (!characterController.isGrounded)
+            {
+                verticalVelocity += gravity * step;
+            }
+
+            Vector3 velocity =
+                slipDirection * slipSpeed +
+                Vector3.up * verticalVelocity;
+
+            characterController.Move(velocity * step);
+
+            slipRemainingTime -= step;
+
+            if (slipRemainingTime <= 0f)
+                StopSlip();
+        }
+
+        public void SimulateKnockback(float deltaTime)
+        {
+            if (!isKnockback || characterController == null)
+                return;
+
+            float step = Mathf.Min(
+                deltaTime,
+                knockbackRemainingTime
+            );
+
+            if (characterController.isGrounded && verticalVelocity < 0f)
+            {
+                verticalVelocity = groundedVelocity;
+            }
+            else if (!characterController.isGrounded)
+            {
+                verticalVelocity += gravity * step;
+            }
+
+            Vector3 velocity =
+                knockbackDirection * knockbackSpeed;
+
+            velocity.y = verticalVelocity;
+
+            characterController.Move(velocity * step);
+
+            knockbackRemainingTime -= step;
+
+            if (knockbackRemainingTime <= 0f)
+            {
+                StopKnockback();
+            }
+        }
+
+        public void StopSlip()
+        {
+            isSlipping = false;
+            slipRemainingTime = 0f;
+            slipSpeed = 0f;
+        }
+
+        public void StopKnockback()
+        {
+            isKnockback = false;
+            knockbackRemainingTime = 0f;
+            knockbackSpeed = 0f;
+        }
+
     }
 }

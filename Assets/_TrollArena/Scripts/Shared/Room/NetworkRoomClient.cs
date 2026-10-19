@@ -28,6 +28,7 @@ namespace TrollArena.Shared.Room
         public static event Action<ulong, NetworkRoomClient> StartGameRequested;
 
         public static event Action<ulong, NetworkRoomClient, GameMode> ChangeGameModeRequested;
+        public static event Action<ulong, NetworkRoomClient> ReturnToLobbyRequested;
 
         public override void OnNetworkSpawn()
         {
@@ -158,6 +159,15 @@ namespace TrollArena.Shared.Room
                 $"ClientId={OwnerClientId} "
             );
             ChangeGameModeRequested?.Invoke(OwnerClientId, this, gameMode);
+        }
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void ReturnToLobbyRpc()
+        {
+            Debug.Log(
+                $"[ROOM] Return to lobby requested. ClientId={OwnerClientId}"
+            );
+
+            ReturnToLobbyRequested?.Invoke(OwnerClientId, this);
         }
     }
 }

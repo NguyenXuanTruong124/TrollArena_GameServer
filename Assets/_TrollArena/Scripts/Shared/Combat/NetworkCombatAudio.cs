@@ -1,0 +1,66 @@
+using Unity.Netcode;
+using UnityEngine;
+
+namespace TrollArena.Shared.Combat
+{
+    public enum CombatSoundType
+    {
+        MagnetActivate,
+        ThunderStrike,
+        TrapPlace,
+        BananaPlace,
+        GlovePunch,
+        BananaSlip,
+        PlayerFall
+    }
+
+    public class NetworkCombatAudio : NetworkBehaviour
+    {
+        public void ServerPlaySound(
+            CombatSoundType sound,
+            Vector3 position)
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            PlaySoundRpc(sound, position);
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlaySoundRpc(
+            CombatSoundType sound,
+            Vector3 position)
+        {
+            switch (sound)
+            {
+                case CombatSoundType.MagnetActivate:
+                    CombatAudioEvents.RaiseMagnetActivate(position);
+                    break;
+
+                case CombatSoundType.ThunderStrike:
+                    CombatAudioEvents.RaiseThunderStrike(position);
+                    break;
+
+                case CombatSoundType.TrapPlace:
+                    CombatAudioEvents.RaiseTrapPlace(position);
+                    break;
+
+                case CombatSoundType.BananaPlace:
+                    CombatAudioEvents.RaiseBananaPlace(position);
+                    break;
+
+                case CombatSoundType.GlovePunch:
+                    CombatAudioEvents.RaiseGlovePunch(position);
+                    break;
+
+                case CombatSoundType.BananaSlip:
+                    CombatAudioEvents.RaiseBananaSlip(position);
+                    break;
+
+                case CombatSoundType.PlayerFall:
+                    CombatAudioEvents.RaisePlayerFall(position);
+                    break;
+            }
+        }
+    }
+}

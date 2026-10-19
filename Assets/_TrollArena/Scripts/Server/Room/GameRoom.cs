@@ -86,6 +86,8 @@ namespace TrollArena.Server.Room
 
         public bool TrySetPlayerReady(ulong clientId, bool isReady)
         {
+            if (roomState != RoomState.LOBBY)
+                return false;
             if (!players.TryGetValue(clientId, out RoomPlayer player)) 
             {
                 return false;
@@ -192,6 +194,24 @@ namespace TrollArena.Server.Room
                 player.SetReady(false);
             }
         }
+
+        public bool TryReturnToLobby()
+        {
+            if (roomState != RoomState.ENDED) return false;
+
+            roomState = RoomState.LOBBY;
+
+            matchStartTime = 0;
+            matchEndTime = 0;
+
+            foreach (RoomPlayer player in players.Values)
+            {
+                player.SetReady(IsHost(player.ClientId));
+            }
+
+            return true;
+        }
+
     }
 }
 
