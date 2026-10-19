@@ -35,7 +35,6 @@ namespace TrollArena.Server.Item
         private readonly Dictionary<NetworkObject, NetworkObject> spawnedItemPrefabs = new();
         private Coroutine spawnRoutine;
         private bool isRunning;
-        [SerializeField] private RoomManager roomManager;
         private GameRoom activeMatchRoom;
 
         private void OnEnable()
@@ -63,14 +62,6 @@ namespace TrollArena.Server.Item
             Stop();
         }
 
-        private void HandleRoomStateChanged(GameRoom room)
-        {
-            if (room == null)
-                return;
-
-            if (room.RoomState == RoomState.ENDED)
-                Stop();
-        }
 
         private void HandleRoomRemoved(GameRoom room)
         {
