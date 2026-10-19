@@ -18,6 +18,8 @@ namespace TrollArena.Server.Item
 
         [SerializeField]
         private float respawnCheckInterval = 5f;
+        [SerializeField]
+        private RoomManager roomManager;
 
         [Header("Dynamic Spawn Dependencies")]
         [SerializeField] private PlayerSessionManager sessionManager;
@@ -37,6 +39,13 @@ namespace TrollArena.Server.Item
         private GameRoom activeMatchRoom;
 
         private void OnEnable()
+        {
+            if (roomManager != null)
+            {
+                roomManager.RoomStateChanged += HandleRoomStateChanged;
+            }
+        }
+        public void Initialize()
         {
             if (roomManager == null) return;
             roomManager.RoomStateChanged += HandleRoomStateChanged;
@@ -231,16 +240,31 @@ namespace TrollArena.Server.Item
 
             foreach (NetworkObject item in spawnedItems)
             {
-                if (item != null &&
-                    item.IsSpawned)
+                if (item != null && item.IsSpawned)
                 {
                     item.Despawn(true);
                 }
             }
 
-            spawnedItems.Clear();
             spawnedItemPrefabs.Clear();
             Debug.Log("[ITEM SPAWN] Stopped.");
+        }
+
+        private void HandleRoomStateChanged(GameRoom room)
+        {
+            if (room == null)
+                return;
+
+            switch (room.RoomState)
+            {
+                case RoomState.IN_MATCH:
+                    Initialize();
+                    break;
+
+                case RoomState.ENDED:
+                    Stop();
+                    break;
+            }
         }
         private Dictionary<NetworkObject, int> GetActiveItemCounts()
         {
