@@ -58,6 +58,7 @@ namespace TrollArena.Shared.Item
 
         public event Action<NetworkBomb> LocalBombCookStarted;
         public event Action LocalBombCookEnded;
+        public event Action BombThrowAnimationReceived;
 
 
         private void Awake()
@@ -572,7 +573,11 @@ namespace TrollArena.Shared.Item
             );
 
             trap.Spawn();
-
+            NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
+//            GetComponent<AudioSource>()?.ServerPlaySound(
+//    CombatSoundType.TrapPlace,
+//    hit.point
+//);
             Debug.Log(
                 $"[TRAP] Placed. " +
                 $"Owner={OwnerClientId}, " +
@@ -644,7 +649,12 @@ namespace TrollArena.Shared.Item
             bananaTrap.ServerInitialize(OwnerClientId);
 
             banana.Spawn();
+            NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
 
+            audio?.ServerPlaySound(
+                CombatSoundType.BananaPlace,
+                hit.point
+            );
             Debug.Log(
                 $"[BANANA] Placed | Owner={OwnerClientId} | " +
                 $"Position={hit.point}"
@@ -676,7 +686,6 @@ namespace TrollArena.Shared.Item
 
             forward.Normalize();
 
-            // Glove được tiêu thụ dù đấm trúng hay hụt.
             if (!inventory.ServerTryConsumeEquippedItem(ItemType.BoxingGlove))
                 return;
 
@@ -762,8 +771,17 @@ namespace TrollArena.Shared.Item
 
             if (applied)
             {
-                NetworkPlayerCombatAnimation targetAnimation = closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
+                NetworkPlayerCombatAnimation targetAnimation =
+                    closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
+
                 targetAnimation?.ServerPlayHit();
+
+                NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
+
+                audio?.ServerPlaySound(
+                    CombatSoundType.GlovePunch,
+                    closestTarget.transform.position
+                );
             }
 
             Debug.Log(
@@ -806,9 +824,18 @@ namespace TrollArena.Shared.Item
 
                 targetHealth.ServerTakeDamage(thunderDamage);
                 PlayThunderVfxRpc(targetState.transform.position);
+
+                
                 if (targetHealth.Health.Value > 0 && targetState.IsAlive.Value)
                 {
                     targetState.ServerApplyThunderShock(thunderStunDuration);
+                    NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
+                    if (audio == null) Debug.Log("AUDIO null");
+                    if (audio != null) Debug.Log("AUDIO not null");
+                    audio?.ServerPlaySound(
+                        CombatSoundType.ThunderStrike,
+                        targetState.transform.position
+                    );
                 }
 
                 affectedCount++;
@@ -889,6 +916,28 @@ namespace TrollArena.Shared.Item
             if (IsServer && magnetSystem != null) magnetSystem.MagnetFinished -= HandleMagnetFinished;
 
             base.OnNetworkDespawn();
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void RequestBombThrowAnimationRpc()
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            if (activeBomb == null ||
+                activeBombObject == null ||
+                !activeBombObject.IsSpawned ||
+                activeBomb.IsThrown ||
+                activeBomb.IsExploded)
+                return;
+
+            PlayBombThrowAnimationRpc();
+        }
+
+        [Rpc(SendTo.ClientsAndHost)]
+        private void PlayBombThrowAnimationRpc()
+        {
+            BombThrowAnimationReceived?.Invoke();
         }
     }
 }

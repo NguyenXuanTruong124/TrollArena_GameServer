@@ -34,6 +34,9 @@ namespace TrollArena.Shared.Gift
             RpcParams rpcParams)
         {
             Debug.Log(
+        "[GIFT CLIENT] CarrySnapshotReceived invoked"
+    );
+            Debug.Log(
     $"[SERVER BEFORE RPC] " +
     $"Client={playerCarrySnapshot.ClientId} | " +
     $"Count={playerCarrySnapshot.Count}"

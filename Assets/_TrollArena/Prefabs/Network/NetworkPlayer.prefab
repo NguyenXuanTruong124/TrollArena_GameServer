@@ -21,6 +21,8 @@ GameObject:
   - component: {fileID: -2681121288708736996}
   - component: {fileID: 5918486796998676051}
   - component: {fileID: 8845290043176147449}
+  - component: {fileID: -3014511868529501125}
+  - component: {fileID: 1844701173768531822}
   - component: {fileID: 8505402489348348876}
   - component: {fileID: 5798739507109488859}
   - component: {fileID: -4413113944692556880}
@@ -338,6 +340,7 @@ MonoBehaviour:
   lightningVfxPrefab: {fileID: 0}
   lightningHeightOffset: 0
   lightningVfxLifetime: 2
+  audio: {fileID: 0}
 --- !u!114 &-9142338551081559601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -415,6 +418,36 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerDeath
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &-3014511868529501125
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65f4e4a722825544787284fe011ec976, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Combat.NetworkCombatAudio
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &1844701173768531822
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 519ecb7143fc0b6448ec9741addf6f1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerPickupController
+  ShowTopMostFoldoutHeaderGroup: 1
+  itemPickupDistance: 2.5
+  giftPickupDistance: 5
+  pickupTimeout: 2
+  minimumPickupDelay: 0.15
 --- !u!114 &8505402489348348876
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -450,6 +483,7 @@ MonoBehaviour:
   thunderGiftPrefab: {fileID: 9179659909703953060, guid: 51b6a8c1c8525084493733fba07347ab, type: 3}
   magnetGiftPrefab: {fileID: 2675126340332004926, guid: 6c62846e4843b3d4aafa942d5e31c06c, type: 3}
   iceGunGiftPrefab: {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
+  bombGiftPrefab: {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
 --- !u!114 &-4413113944692556880
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -500,6 +534,7 @@ MonoBehaviour:
   giftPickupSystem: {fileID: 0}
   giftNetworkBridge: {fileID: 0}
   magnetAnimationParameter: IsUsingMagnet
+  audio: {fileID: -3014511868529501125}
 --- !u!1 &8222897210221665370
 GameObject:
   m_ObjectHideFlags: 0

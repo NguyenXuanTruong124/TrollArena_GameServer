@@ -17,16 +17,19 @@ namespace TrollArena.Server.Gift
         [SerializeField] private GiftDepositSystem giftDepositSystem;
         [SerializeField] private GiftScoreSystem giftScoreSystem;
         [SerializeField] private RoomManager roomManager;
+        [SerializeField] private GiftNetworkBridge giftNetworkBridge;
         private void OnEnable()
         {
             GiftNetworkBridge.PickupGiftRequested += HandlePickupGift;
             GiftNetworkBridge.DepositRequested += HandleDepositGift;
+            NetworkPlayerPickupController.ServerGiftPickupCompleted += HandleAnimatedGiftPickup;
         }
 
         private void OnDisable()
         {
             GiftNetworkBridge.PickupGiftRequested -= HandlePickupGift;
             GiftNetworkBridge.DepositRequested -= HandleDepositGift;
+            NetworkPlayerPickupController.ServerGiftPickupCompleted -= HandleAnimatedGiftPickup;
         }
 
         private void HandlePickupGift(
@@ -189,6 +192,68 @@ namespace TrollArena.Server.Gift
             Debug.Log(
                 $"[DEATH CARRY SYNC] Client={clientId}, Count={snapshot.Count}"
             );
+        }
+        private void HandleAnimatedGiftPickup(
+     ulong clientId,
+     int giftInstanceId)
+        {
+            if (giftPickupSystem == null)
+            {
+                Debug.LogError("[GIFT] GiftPickupSystem is NULL");
+                return;
+            }
+
+            GiftNetworkBridge bridge = GetActiveGiftBridge();
+
+            if (bridge == null)
+            {
+                Debug.LogError("[GIFT] No active GiftNetworkBridge on Server");
+                return;
+            }
+
+            if (!giftPickupSystem.TryPickUp(
+                    giftInstanceId,
+                    clientId,
+                    out PlayerCarrySnapshot snapshot))
+            {
+                Debug.LogWarning(
+                    $"[GIFT] TryPickUp FAILED | Client={clientId}, Gift={giftInstanceId}"
+                );
+                return;
+            }
+
+            bridge.SyncCarrySnapshotRpc(
+                snapshot,
+                bridge.RpcTarget.Single(
+                    clientId,
+                    RpcTargetUse.Temp
+                )
+            );
+
+            Debug.Log(
+                $"[GIFT] Pickup SUCCESS | Snapshot sent to Client={clientId}"
+            );
+        }
+        private GiftNetworkBridge GetActiveGiftBridge()
+        {
+            if (giftNetworkBridge != null && giftNetworkBridge.IsSpawned)
+                return giftNetworkBridge;
+
+            GiftNetworkBridge[] bridges =
+                FindObjectsByType<GiftNetworkBridge>(
+                    FindObjectsSortMode.None
+                );
+
+            foreach (GiftNetworkBridge bridge in bridges)
+            {
+                if (bridge != null && bridge.IsServer && bridge.IsSpawned)
+                {
+                    giftNetworkBridge = bridge;
+                    return bridge;
+                }
+            }
+
+            return null;
         }
     }
 }

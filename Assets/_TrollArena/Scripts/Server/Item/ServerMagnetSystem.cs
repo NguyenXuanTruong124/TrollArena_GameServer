@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using TrollArena.Server.Gift;
+using TrollArena.Shared.Combat;
 using TrollArena.Shared.Gift;
+using TrollArena.Shared.Item;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -29,7 +31,7 @@ namespace TrollArena.Server.Item
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
-
+        public bool MagnetActive => IsMagnetActive.Value;
         public event Action MagnetFinished;
         private NetworkPlayerState playerState;
         private static readonly Dictionary<int, ServerMagnetSystem> giftClaims = new();
@@ -116,6 +118,11 @@ namespace TrollArena.Server.Item
             remainingTime = duration;
             playerState.IsUsingMagnet.Value = true;
             IsMagnetActive.Value = true;
+            NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
+            audio?.ServerPlaySound(
+                CombatSoundType.MagnetActivate,
+                transform.position
+            );
             Debug.Log(
                 $"[MAGNET] Activated | " +
                 $"Player={OwnerClientId} | " +
