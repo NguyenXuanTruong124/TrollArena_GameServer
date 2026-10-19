@@ -34,7 +34,7 @@ public class ServerGameplayCoordinator : MonoBehaviour
         lastState = newState;
         if (newState == RoomState.IN_MATCH)
         {
-            itemSpawnSystem.Initialize();
+            itemSpawnSystem.Initialize(room);
         }
         else if (
             previousState == RoomState.IN_MATCH &&

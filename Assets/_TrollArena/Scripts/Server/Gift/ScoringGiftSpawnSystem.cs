@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
+using TrollArena.Server.Spawn;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -34,8 +35,8 @@ namespace TrollArena.Server.Gift
         [SerializeField] private GiftScoreSystem scoreSystem;
         [SerializeField] private PlayerCarrySystem carrySystem;
         [SerializeField] private ScoringGiftCatalog catalog;
-        [SerializeField]
-        private DynamicGiftPositionSampler positionSampler;
+        [SerializeField] private DynamicGiftPositionSampler positionSampler;
+        [SerializeField] private SpawnPositionRegistry spawnRegistry;
 
         [SerializeField]
         private AdaptiveGiftSelector adaptiveSelector;
@@ -66,7 +67,7 @@ namespace TrollArena.Server.Gift
             if (roomManager != null)
             {
                 roomManager.RoomStateChanged -= HandleRoomStateChanged;
-                roomManager.RoomRemoved += HandleRoomRemoved;
+                roomManager.RoomRemoved -= HandleRoomRemoved;
             }
 
             StopSpawning(true);
@@ -150,18 +151,24 @@ namespace TrollArena.Server.Gift
 
                 CleanupInvalidGifts();
 
-                SpawnMissingGifts();
+                SpawnMissingGifts(1);
             }
         }
-        private void SpawnMissingGifts()
+        private void SpawnMissingGifts(int maxSpawnPerCall = int.MaxValue)
         {
             if (!isRunning || activeMatchRoom == null)
                 return;
 
             CleanupInvalidGifts();
 
-            int missingCount = maxGiftsOnMap - activeGifts.Count;
-            if (missingCount <= 0)
+            int playerCount = activeMatchRoom.Players.Count;
+            int maxGifts = GetMaxGiftsForPlayerCount(playerCount);
+
+            int missingCount = maxGifts - activeGifts.Count;
+
+            int spawnCount = Mathf.Min(missingCount, maxSpawnPerCall);
+
+            if (spawnCount <= 0)
                 return;
 
             if (sessionManager == null ||
@@ -223,7 +230,7 @@ namespace TrollArena.Server.Gift
             if (giftTypes.Count == 0)
                 return;
 
-            for (int i = 0; i < missingCount; i++)
+            for (int i = 0; i < spawnCount; i++)
             {
                 List<Vector3> existingPositions = new();
 
@@ -233,12 +240,11 @@ namespace TrollArena.Server.Gift
                         existingPositions.Add(gift.transform.position);
                 }
 
-                List<Vector3> positions =
-                    positionSampler.GenerateCandidates(
-                        playerPositions,
-                        existingPositions
-                    );
-
+                List<Vector3> positions = positionSampler.GenerateCandidates(playerPositions, existingPositions);
+                if (spawnRegistry != null)
+                {
+                    positions = spawnRegistry.FilterAvailablePositions(positions);
+                }
                 if (positions.Count == 0)
                 {
                     Debug.LogWarning(
@@ -284,8 +290,7 @@ namespace TrollArena.Server.Gift
                 Quaternion.identity
             );
 
-            NetworkScoringGift gift =
-                giftObject.GetComponent<NetworkScoringGift>();
+            NetworkScoringGift gift = giftObject.GetComponent<NetworkScoringGift>();
 
             if (gift == null)
             {
@@ -312,7 +317,10 @@ namespace TrollArena.Server.Gift
             }
 
             giftObject.Spawn();
-
+            if (spawnRegistry != null)
+            {
+                spawnRegistry.Register(giftObject);
+            }
             activeGifts.Add(giftInstanceId, gift);
 
             Debug.Log(
@@ -320,7 +328,8 @@ namespace TrollArena.Server.Gift
                 $"Id={giftInstanceId}, " +
                 $"Type={giftType}, " +
                 $"Prefab={prefab.name}, " +
-                $"Current={activeGifts.Count}/{maxGiftsOnMap}, " +
+                $"Current={activeGifts.Count}/" +
+                $"{GetMaxGiftsForPlayerCount(activeMatchRoom.Players.Count)}, " +
                 $"Weight={gift.Weight.Value}"
             );
             return true;
@@ -514,6 +523,17 @@ namespace TrollArena.Server.Gift
             }
 
             return gifts;
+        }
+
+        private int GetMaxGiftsForPlayerCount(int playerCount)
+        {
+            return playerCount switch
+            {
+                2 => 4,
+                3 => 6,
+                4 => 8,
+                _ => 4
+            };
         }
     }
 }

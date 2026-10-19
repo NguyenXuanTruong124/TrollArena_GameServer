@@ -164,37 +164,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ItemSpawnPoint
   spawnTransform: {fileID: 36200405}
---- !u!1 &40193515
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 40193516}
-  m_Layer: 0
-  m_Name: TestPlayer1 (3)
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &40193516
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 40193515}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -34.5, y: -6.16111, z: -17.4}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &41569857
 GameObject:
   m_ObjectHideFlags: 0
@@ -382,37 +351,6 @@ Transform:
   - {fileID: 2011203236}
   - {fileID: 53379031}
   m_Father: {fileID: 1593301982}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &177212701
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 177212702}
-  m_Layer: 0
-  m_Name: TestPlayer1
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &177212702
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 177212701}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4.2, y: -6.16111, z: -112.4}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &190183481
 GameObject:
@@ -1054,107 +992,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 916510438}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &547848697
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 547848699}
-  - component: {fileID: 547848698}
-  - component: {fileID: 547848700}
-  - component: {fileID: 547848701}
-  m_Layer: 0
-  m_Name: GiftSpawnTests
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &547848698
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 547848697}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 44603c5161b5bed4a80508966e2da599, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Test.GiftPositionSpawnTester
-  sampler: {fileID: 1323579878}
-  testPlayers:
-  - {fileID: 177212702}
-  - {fileID: 898502303}
-  - {fileID: 847076501}
-  - {fileID: 40193516}
-  testRuns: 100
-  giftsPerMatch: 4
-  minGiftDistance: 3
-  minPlayerDistance: 5
-  markerRadius: 0.4
---- !u!4 &547848699
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 547848697}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -18.30904, y: -6.16111, z: -77.58791}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &547848700
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 547848697}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 18a2e81dabef5824bbe3f6908b55e9c9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.AdaptiveGiftBalanceTester
-  sampler: {fileID: 1323579878}
-  selector: {fileID: 1323579877}
-  playerA: {fileID: 177212702}
-  playerB: {fileID: 898502303}
-  catalog: {fileID: 1545944900}
-  iterations: 5000
-  highValueThreshold: 0.7
-  comboTargetType: 5
---- !u!114 &547848701
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 547848697}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ca190eeabdce7374f84b0a86cc106757, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.AdaptiveGiftStressTester
-  sampler: {fileID: 1323579878}
-  selector: {fileID: 1323579877}
-  catalog: {fileID: 1545944900}
-  playerAreas:
-  - {fileID: 177212702}
-  - {fileID: 898502303}
-  - {fileID: 847076501}
-  - {fileID: 40193516}
-  scenarios: 30
-  iterationsPerScenario: 1000
-  randomPositionRadius: 8
-  highValueThreshold: 0.7
 --- !u!1 &548919625
 GameObject:
   m_ObjectHideFlags: 0
@@ -1674,7 +1511,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
   countdownDuration: 5
-  matchDuration: 180
+  matchDuration: 900
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
@@ -1720,37 +1557,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2118084243}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &847076500
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 847076501}
-  m_Layer: 0
-  m_Name: TestPlayer1 (2)
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &847076501
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 847076500}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 31.9, y: -6.16111, z: -28.3}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &858531902
@@ -1938,37 +1744,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1129637598}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &898502302
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 898502303}
-  m_Layer: 0
-  m_Name: TestPlayer1 (1)
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &898502303
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 898502302}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.2, y: -6.16111, z: -78.8}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &914947445
 GameObject:
@@ -4682,6 +4457,7 @@ PrefabInstance:
     - {fileID: 4038090501508713870, guid: 5fd8cc5dabdde754f8036c5d6d779532, type: 3}
     - {fileID: 4418111749370278719, guid: 5fd8cc5dabdde754f8036c5d6d779532, type: 3}
     - {fileID: 46547545756727259, guid: 5fd8cc5dabdde754f8036c5d6d779532, type: 3}
+    - {fileID: 8996883708601623652, guid: 5fd8cc5dabdde754f8036c5d6d779532, type: 3}
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 1739990390417643775, guid: 5fd8cc5dabdde754f8036c5d6d779532, type: 3}
       insertIndex: -1
@@ -5437,7 +5213,7 @@ MonoBehaviour:
   - {fileID: 3019550861939969197, guid: 3e639ee74e8a1b24cbe39ff78b6ac847, type: 3}
   - {fileID: 7405768344731887707, guid: 46137c14da86fbc41adfde047abe8466, type: 3}
   maxGiftsOnMap: 8
-  respawnCheckInterval: 3
+  respawnCheckInterval: 7
   ScoringGiftDatas:
   - {fileID: 11400000, guid: 5c6cc0bd7d6732b4099bd96a9c40e6b2, type: 2}
   - {fileID: 11400000, guid: 8e5d8b494cdcdbd4295a852b5e22e2dd, type: 2}
@@ -5450,6 +5226,7 @@ MonoBehaviour:
   carrySystem: {fileID: 1545944904}
   catalog: {fileID: 1545944900}
   positionSampler: {fileID: 1323579878}
+  spawnRegistry: {fileID: 1734584750}
   adaptiveSelector: {fileID: 1323579877}
 --- !u!4 &1323579876
 Transform:
@@ -5879,6 +5656,7 @@ MonoBehaviour:
   giftDepositSystem: {fileID: 1545944905}
   giftScoreSystem: {fileID: 1545944906}
   roomManager: {fileID: 778569098}
+  giftNetworkBridge: {fileID: 2274611328994192754, guid: 25e20cc233fcd694bbfc35e9cb786582, type: 3}
 --- !u!114 &1545944903
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6366,6 +6144,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 916510438}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1734584749
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1734584751}
+  - component: {fileID: 1734584750}
+  m_Layer: 0
+  m_Name: SpawnPositionRegistry
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1734584750
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1734584749}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89bb31fb6a447ac4da463d2c5667c3e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Spawn.SpawnPositionRegistry
+  minSeparation: 5
+--- !u!4 &1734584751
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1734584749}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -22.31759, y: -6.55487, z: -71.45947}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1743767139
 GameObject:
   m_ObjectHideFlags: 0
@@ -6757,6 +6580,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2118084243}
   - component: {fileID: 2118084245}
+  - component: {fileID: 2118084246}
   m_Layer: 0
   m_Name: ItemSpawnSystem
   m_TagString: Untagged
@@ -6791,38 +6615,80 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1bece0c0c45686944b0ac37716c5806a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerItemSpawnSystem
-  spawnPoints:
-  - {fileID: 1204634625}
-  - {fileID: 723641241}
-  - {fileID: 252790398}
-  - {fileID: 36200406}
-  - {fileID: 594148667}
-  - {fileID: 190183483}
-  - {fileID: 1549413826}
-  - {fileID: 1139749071}
-  - {fileID: 493144712}
-  - {fileID: 1807928047}
-  - {fileID: 708005027}
-  - {fileID: 1702323293}
-  - {fileID: 658124112}
-  - {fileID: 241826619}
-  - {fileID: 1219557245}
-  - {fileID: 337298098}
-  - {fileID: 919795272}
-  - {fileID: 370655356}
-  - {fileID: 241907302}
-  - {fileID: 660191093}
-  - {fileID: 1093417281}
-  - {fileID: 2133837594}
-  - {fileID: 1554155360}
-  - {fileID: 1379233120}
-  itemPrefabs:
-  - {fileID: 656958298250319312, guid: 978a24a94c6b0234ea018ae79a59c9b5, type: 3}
-  - {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
-  - {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
-  maxItemsOnMap: 7
-  respawnCheckInterval: 3
+  itemDefinitions:
+  - itemName: Banana
+    rarity: 0
+    prefab: {fileID: 230148062369845772, guid: 353b19dde67b3fe41ab366207b2de71c, type: 3}
+    spawnWeight: 30
+    maxActive: 3
+  - itemName: Snow Trap
+    rarity: 0
+    prefab: {fileID: 656958298250319312, guid: 978a24a94c6b0234ea018ae79a59c9b5, type: 3}
+    spawnWeight: 25
+    maxActive: 3
+  - itemName: Boxing Glove
+    rarity: 1
+    prefab: {fileID: 8613136656847240603, guid: 0554febdd3805e04d9928b70b2699d8e, type: 3}
+    spawnWeight: 18
+    maxActive: 2
+  - itemName: Ice Gun
+    rarity: 2
+    prefab: {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
+    spawnWeight: 12
+    maxActive: 2
+  - itemName: Bomb
+    rarity: 2
+    prefab: {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
+    spawnWeight: 9
+    maxActive: 2
+  - itemName: Magnet
+    rarity: 3
+    prefab: {fileID: 2675126340332004926, guid: 6c62846e4843b3d4aafa942d5e31c06c, type: 3}
+    spawnWeight: 4
+    maxActive: 1
+  - itemName: Thunder
+    rarity: 4
+    prefab: {fileID: 9179659909703953060, guid: 51b6a8c1c8525084493733fba07347ab, type: 3}
+    spawnWeight: 2
+    maxActive: 1
+  maxItemsOnMap: 5
+  respawnCheckInterval: 11
+  sessionManager: {fileID: 249351655}
+  positionSampler: {fileID: 2118084246}
+  spawnRegistry: {fileID: 1734584750}
+  itemSpawnHeightOffset: 0.8
   roomManager: {fileID: 778569098}
+--- !u!114 &2118084246
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2118084242}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf66ab5044c01154abb5b672d2a92f2f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DynamicItemPositionSampler
+  candidateCount: 40
+  maxAttempts: 200
+  minRadius: 6
+  maxRadius: 20
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 8
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 64
+  waterMask:
+    serializedVersion: 2
+    m_Bits: 16
+  rayHeight: 100
+  navMeshTolerance: 1.5
+  obstacleRadius: 0.8
+  minItemSeparation: 4
+  minPlayerDistance: 5
+  maxSlope: 30
 --- !u!1 &2133837592
 GameObject:
   m_ObjectHideFlags: 0
@@ -6891,8 +6757,4 @@ SceneRoots:
   - {fileID: 1651042622}
   - {fileID: 999441363}
   - {fileID: 1365518725}
-  - {fileID: 547848699}
-  - {fileID: 177212702}
-  - {fileID: 898502303}
-  - {fileID: 847076501}
-  - {fileID: 40193516}
+  - {fileID: 1734584751}

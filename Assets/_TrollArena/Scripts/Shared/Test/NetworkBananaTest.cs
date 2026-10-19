@@ -28,6 +28,8 @@ namespace TrollArena.Client.Test
         [SerializeField] private NetworkObject magnetGiftPrefab;
         [Header("Ice Gun Test")]
         [SerializeField] private NetworkObject iceGunGiftPrefab;
+        [Header("Bomb Test")]
+        [SerializeField] private NetworkObject bombGiftPrefab;
 
         private void Update()
         {
@@ -57,6 +59,11 @@ namespace TrollArena.Client.Test
             if (Keyboard.current.iKey.wasPressedThisFrame)
             {
                 SpawnIceGunTestRpc();
+            }
+            // O: Spawn Bomb Pickup
+            if (Keyboard.current.oKey.wasPressedThisFrame)
+            {
+                SpawnBombTestRpc();
             }
         }
 
@@ -283,6 +290,48 @@ namespace TrollArena.Client.Test
 
             Debug.Log(
                 $"[ICE GUN TEST] Ice Gun Pickup spawned | " +
+                $"Player={OwnerClientId} | Position={spawnPosition}"
+            );
+        }
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnBombTestRpc()
+        {
+            if (!IsServer)
+                return;
+            Debug.Log(
+        $"[BOMB TEST] RPC received | " +
+        $"IsServer={IsServer} | " +
+        $"Player={OwnerClientId}"
+    );
+            if (bombGiftPrefab == null)
+            {
+                Debug.LogError("[BOMB TEST] Bomb gift prefab is null");
+                return;
+            }
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+
+            forward.Normalize();
+
+            Vector3 spawnPosition =
+                transform.position +
+                forward * spawnDistance +
+                Vector3.up * 0.5f;
+
+            NetworkObject gift = Instantiate(
+                bombGiftPrefab,
+                spawnPosition,
+                Quaternion.identity
+            );
+
+            gift.Spawn();
+
+            Debug.Log(
+                $"[BOMB TEST] Bomb Pickup spawned | " +
                 $"Player={OwnerClientId} | Position={spawnPosition}"
             );
         }
