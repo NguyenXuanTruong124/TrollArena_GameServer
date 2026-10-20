@@ -33,7 +33,7 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private PlayerSpawnSystem playerSpawnSystem;
         private void Start()
         {
-#if UNITY_SERVER
+#if UNITY_SERVER || UNITY_EDITOR
             StartDedicatedServer();
 #endif
         }
