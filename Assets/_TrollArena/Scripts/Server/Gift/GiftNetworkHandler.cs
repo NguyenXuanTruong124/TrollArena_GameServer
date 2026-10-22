@@ -1,5 +1,6 @@
 ﻿using NUnit.Framework;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Gift;
@@ -18,184 +19,315 @@ namespace TrollArena.Server.Gift
         [SerializeField] private GiftScoreSystem giftScoreSystem;
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private GiftNetworkBridge giftNetworkBridge;
+        private readonly Dictionary<ulong, Coroutine> depositRoutines = new();
         private void OnEnable()
         {
             GiftNetworkBridge.PickupGiftRequested += HandlePickupGift;
             GiftNetworkBridge.DepositRequested += HandleDepositGift;
+            GiftNetworkBridge.DepositCancelRequested += HandleDepositCancelRequest;
             NetworkPlayerPickupController.ServerGiftPickupCompleted += HandleAnimatedGiftPickup;
+            if (roomManager != null) roomManager.RoomStateChanged += HandleRoomStateChanged;
         }
 
         private void OnDisable()
         {
             GiftNetworkBridge.PickupGiftRequested -= HandlePickupGift;
             GiftNetworkBridge.DepositRequested -= HandleDepositGift;
+            GiftNetworkBridge.DepositCancelRequested -= HandleDepositCancelRequest;
             NetworkPlayerPickupController.ServerGiftPickupCompleted -= HandleAnimatedGiftPickup;
-        }
+            if (roomManager != null)
+                roomManager.RoomStateChanged -= HandleRoomStateChanged;
 
+            foreach (var entry in depositRoutines)
+            {
+                if (entry.Value != null)
+                    StopCoroutine(entry.Value);
+
+                if (giftDepositSystem != null)
+                    giftDepositSystem.CancelDeposit(entry.Key);
+            }
+
+            depositRoutines.Clear();
+        }
+        private bool IsServerReady()
+        {
+            return NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
+        }
         private void HandlePickupGift(
             int giftInstanceId,
             ulong clientId,
             GiftNetworkBridge giftNetworkBridge)
         {
-            if (giftInstanceId <= 0)
-            {
-                Debug.Log("Invalid instance id");
-                return;
-            }
-            if (giftPickupSystem == null)
-            {
-                Debug.Log("gift is null");
-                return;
-            }
-            if(!giftPickupSystem.TryPickUp(giftInstanceId, clientId, out PlayerCarrySnapshot playerCarrySnapshot))
-            {
-                return;
-            }
+            if (!IsServerReady()) return;
+            if (giftInstanceId <= 0) return;
+            if (giftPickupSystem == null || giftNetworkBridge == null) return;
+            if (!giftPickupSystem.TryPickUp(giftInstanceId, clientId, out PlayerCarrySnapshot playerCarrySnapshot)) return;
             giftNetworkBridge.SyncCarrySnapshotRpc(playerCarrySnapshot, giftNetworkBridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
 
+
         private void HandleDepositGift(
             ulong clientId,
-            GiftNetworkBridge giftNetworkBridge)
+            GiftNetworkBridge bridge)
         {
-            Debug.Log($"[DEPOSIT] Request received | ClientId={clientId}");
+            if (!IsServerReady()) return;
 
-            if (giftDepositSystem == null)
+            if (giftDepositSystem == null ||
+                giftScoreSystem == null ||
+                playerCarrySystem == null ||
+                roomManager == null ||
+                bridge == null ||
+                !bridge.IsSpawned)
+                return;
+
+            if (!roomManager.TryGetRoomByClientId(
+                    clientId, out GameRoom room))
+                return;
+
+            if (room == null ||
+                room.RoomState != RoomState.IN_MATCH)
+                return;
+
+            if (depositRoutines.ContainsKey(clientId))
+                return;
+
+            if (!giftDepositSystem.TryStartDeposit(clientId))
             {
-                Debug.LogError("[DEPOSIT] FAILED | GiftDepositSystem is null");
                 return;
             }
-            if (giftScoreSystem == null)
+
+            double startTime = NetworkManager.Singleton.ServerTime.Time;
+
+            float duration = giftDepositSystem.DepositDuration;
+
+            bridge.SyncDepositStartedRpc(
+                startTime,
+                duration,
+                bridge.RpcTarget.Single(
+                    clientId,
+                    RpcTargetUse.Temp
+                )
+            );
+            depositRoutines[clientId] = null;
+
+            Coroutine routine = StartCoroutine(
+                ProcessDeposit(clientId, bridge)
+            );
+
+            if (depositRoutines.ContainsKey(clientId))
+                depositRoutines[clientId] = routine;
+
+            Debug.Log(
+                $"[DEPOSIT] Started | Client={clientId} | " +
+                $"Duration={duration}s"
+            );
+        }
+
+        private IEnumerator ProcessDeposit(
+            ulong clientId,
+            GiftNetworkBridge bridge)
+        {
+            DepositResult depositResult = null;
+            while (true)
             {
-                Debug.LogError("[DEPOSIT] GiftScoreSystem is null");
-                return;
+                if (!IsServerReady() || bridge == null || !bridge.IsSpawned)
+                {
+                    CancelDeposit(clientId);
+                    yield break;
+                }
+
+                if (!roomManager.TryGetRoomByClientId(clientId, out GameRoom room) || room == null || room.RoomState != RoomState.IN_MATCH)
+                {
+                    CancelDeposit(clientId);
+                    yield break;
+                }
+
+                if (giftDepositSystem.TryCompleteDeposit(clientId, out depositResult))
+                {
+                    break;
+                }
+                if (!giftDepositSystem.IsDepositing(clientId))
+                {
+                    depositRoutines.Remove(clientId);
+                    yield break;
+                }
+                if (!giftDepositSystem.CanContinueDeposit(clientId))
+                {
+                    CancelDeposit(clientId);
+                    yield break;
+                }
+                yield return null;
             }
 
-            if (playerCarrySystem == null)
-            {
-                Debug.LogError("[DEPOSIT] FAILED | PlayerCarrySystem is null");
-                return;
-            }
+            depositRoutines.Remove(clientId);
 
-            if (giftNetworkBridge == null)
-            {
-                Debug.LogError("[DEPOSIT] FAILED | GiftNetworkBridge is null");
-                return;
-            }
+            CompleteDeposit(clientId, bridge, depositResult);
+        }
 
-            Debug.Log("[DEPOSIT] Dependencies OK");
-
-            if (!giftDepositSystem.TryDeposit(
-                clientId,
-                out DepositResult depositResult))
-            {
-                Debug.LogWarning(
-                    $"[DEPOSIT] FAILED | TryDeposit returned false | ClientId={clientId}"
-                );
-                return;
-            }
+        private void CompleteDeposit(
+            ulong clientId,
+            GiftNetworkBridge bridge,
+            DepositResult depositResult)
+        {
             if (depositResult == null)
             {
-                Debug.Log("DepositResult is null");
+                CancelDeposit(clientId);
                 return;
             }
-            if (!giftScoreSystem.TryCalculateDepositScore(
-                depositResult,
-                out int score))
+
+            if (!roomManager.TryGetRoomByClientId(clientId, out GameRoom room) || room == null || room.RoomState != RoomState.IN_MATCH)
             {
-                Debug.LogWarning("[DEPOSIT] Failed to calculate score");
+                CancelDeposit(clientId);
                 return;
             }
+
+            if (depositResult.DepositedGifts == null || depositResult.DepositedGifts.Length != 1)
+            {
+                CancelDeposit(clientId);
+                return;
+            }
+
+            int giftId = depositResult.DepositedGifts[0].GiftId;
+
+            if (!giftScoreSystem.TryCalculateDepositScore(depositResult, out int score))
+            {
+                CancelDeposit(clientId);
+                return;
+            }
+
             if (!giftScoreSystem.CanAddPlayerScore(clientId, score))
             {
-                Debug.LogWarning("[DEPOSIT] Cannot add score");
+                CancelDeposit(clientId);
                 return;
             }
-            if (!giftScoreSystem.TryGetDepositPopupData(
-                depositResult,
-                out DepositScorePopupData[] popupGiftScores,
-                out DepositComboPopupData popupCombo))
+
+            if (!giftScoreSystem.TryGetDepositPopupData(depositResult, out DepositScorePopupData[] popupGiftScores, out DepositComboPopupData popupCombo))
             {
-                Debug.LogWarning("[DEPOSIT] Cannot create popup data");
+                CancelDeposit(clientId);
                 return;
             }
-            if (!giftDepositSystem.CommitDeposit(clientId))
+
+            if (!giftDepositSystem.CommitDeposit(clientId, giftId))
             {
-                Debug.LogError("[DEPOSIT] Commit failed");
+                CancelDeposit(clientId);
                 return;
             }
-            if (!giftScoreSystem.TryAddPlayerScore(
-                clientId,
-                score,
-                out int totalScore))
+
+            if (!giftScoreSystem.TryAddPlayerScore(clientId, score, out int totalScore))
             {
-                Debug.LogError("[DEPOSIT] Score update failed after commit");
                 return;
             }
 
             Debug.Log(
                 $"[DEPOSIT] SUCCESS | Client={clientId} | " +
-                $"Earned={score} | Total={totalScore}"
+                $"Gift={giftId} | Earned={score} | Total={totalScore}"
             );
 
-            if (!playerCarrySystem.TryCreateSnapshot(
-                clientId,
-                out PlayerCarrySnapshot playerCarrySnapshot))
+            bridge.SyncDepositCompletedRpc(bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+
+            if (playerCarrySystem.TryCreateSnapshot(clientId, out PlayerCarrySnapshot carrySnapshot))
             {
-                Debug.LogError(
-                    $"[DEPOSIT] FAILED | Could not create carry snapshot | ClientId={clientId}"
-                );
-                return;
+                bridge.SyncCarrySnapshotRpc(carrySnapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
-            if (!roomManager.TryGetRoomByClientId(clientId, out GameRoom room)) return;
-            if (room == null) return;
+
             List<ulong> clientList = new();
-            foreach(RoomPlayer roomPlayer in room.Players.Values)
+
+            foreach (RoomPlayer player in room.Players.Values)
             {
-                if(roomPlayer == null) continue;
-                clientList.Add(roomPlayer.ClientId);
+                if (player == null) continue;
+                clientList.Add(player.ClientId);
             }
-            
-            PlayerScoreSnapshot playerScoreSnapshot = new(clientId, totalScore);
+
+            if (clientList.Count == 0) return;
+
+            PlayerScoreSnapshot playerScoreSnapshot = new PlayerScoreSnapshot(clientId, totalScore);
+
             if (room.GameMode == GameMode.TEAM_2V2)
             {
-                if (!room.Players.TryGetValue(clientId, out RoomPlayer player)) return;
-                if (player == null) return;
-                if (!giftScoreSystem.TryGetTeamScore(room, player.PlayerTeam, out int teamScore)) return;
-                TeamScoreSnapshot teamScoreSnapshot = new(player.PlayerTeam, teamScore);
-                giftNetworkBridge.SyncTeamScoreRpc(teamScoreSnapshot, giftNetworkBridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+                if (room.Players.TryGetValue(clientId, out RoomPlayer player) && player != null && giftScoreSystem.TryGetTeamScore(room, player.PlayerTeam, out int teamScore))
+                {
+                    TeamScoreSnapshot teamSnapshot = new TeamScoreSnapshot(player.PlayerTeam, teamScore);
+
+                    bridge.SyncTeamScoreRpc(teamSnapshot, bridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+                }
             }
-            giftNetworkBridge.SyncCarrySnapshotRpc(
-                playerCarrySnapshot,
-                giftNetworkBridge.RpcTarget.Single(
-                    clientId,
-                    RpcTargetUse.Temp
-                )
-            );
-            giftNetworkBridge.SyncPlayerScoreRpc(playerScoreSnapshot, giftNetworkBridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
-            Debug.Log(
-    $"[POPUP SERVER] Sending | Client={clientId} | " +
-    $"Gifts={popupGiftScores.Length} | " +
-    $"Combo={popupCombo.BonusScore}"
-);
-            giftNetworkBridge.SyncDepositScorePopupRpc(popupGiftScores, popupCombo, giftNetworkBridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+
+            bridge.SyncPlayerScoreRpc(playerScoreSnapshot, bridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+
+            bridge.SyncDepositScorePopupRpc(popupGiftScores, popupCombo, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
 
-        public void SyncPlayerCarryAfterDeath(ulong clientId, GiftNetworkBridge giftNetworkBridge)
+
+        public void CancelDeposit(ulong clientId)
         {
-            if (giftNetworkBridge == null || playerCarrySystem == null) return;
+            bool wasDepositing =
+                giftDepositSystem != null &&
+                giftDepositSystem.IsDepositing(clientId);
+
+            if (depositRoutines.TryGetValue(
+                    clientId, out Coroutine routine))
+            {
+                depositRoutines.Remove(clientId);
+
+                if (routine != null)
+                    StopCoroutine(routine);
+            }
+
+            if (giftDepositSystem != null)
+                giftDepositSystem.CancelDeposit(clientId);
+
+            if (!wasDepositing || !IsServerReady())
+                return;
+
+            GiftNetworkBridge bridge =
+                GetActiveGiftBridge();
+
+            if (bridge != null)
+            {
+                bridge.SyncDepositCancelledRpc(
+                    bridge.RpcTarget.Single(
+                        clientId,
+                        RpcTargetUse.Temp
+                    )
+                );
+            }
+
+            Debug.Log(
+                $"[DEPOSIT] Cancelled | Client={clientId}"
+            );
+        }
+
+
+        private void HandleRoomStateChanged(GameRoom room)
+        {
+            if (room == null || room.RoomState == RoomState.IN_MATCH) return;
+
+            List<ulong> toCancel = new();
+
+            foreach (ulong clientId in depositRoutines.Keys)
+            {
+                if (room.Players.ContainsKey(clientId))
+                    toCancel.Add(clientId);
+            }
+
+            foreach (ulong clientId in toCancel) CancelDeposit(clientId);
+        }
+
+        public void SyncPlayerCarryAfterDeath(
+            ulong clientId,
+            GiftNetworkBridge bridge)
+        {
+            if (bridge == null || playerCarrySystem == null) return;
+            CancelDeposit(clientId);
 
             if (!playerCarrySystem.TryCreateSnapshot(clientId, out PlayerCarrySnapshot snapshot)) return;
 
-            giftNetworkBridge.SyncCarrySnapshotRpc(snapshot, giftNetworkBridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            bridge.SyncCarrySnapshotRpc(snapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
 
-            Debug.Log(
-                $"[DEATH CARRY SYNC] Client={clientId}, Count={snapshot.Count}"
-            );
         }
         private void HandleAnimatedGiftPickup(
-     ulong clientId,
-     int giftInstanceId)
+            ulong clientId,
+            int giftInstanceId)
         {
             if (giftPickupSystem == null)
             {
@@ -222,17 +354,7 @@ namespace TrollArena.Server.Gift
                 return;
             }
 
-            bridge.SyncCarrySnapshotRpc(
-                snapshot,
-                bridge.RpcTarget.Single(
-                    clientId,
-                    RpcTargetUse.Temp
-                )
-            );
-
-            Debug.Log(
-                $"[GIFT] Pickup SUCCESS | Snapshot sent to Client={clientId}"
-            );
+            bridge.SyncCarrySnapshotRpc(snapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
         private GiftNetworkBridge GetActiveGiftBridge()
         {
@@ -255,5 +377,42 @@ namespace TrollArena.Server.Gift
 
             return null;
         }
+
+        public void ServerInterruptDeposit(
+            ulong victimClientId,
+            string reason)
+        {
+            if (!IsServerReady()) return;
+
+            if (giftDepositSystem == null ||
+                !giftDepositSystem.IsDepositing(victimClientId))
+                return;
+
+            CancelDeposit(victimClientId);
+
+            Debug.Log(
+                $"[DEPOSIT INTERRUPTED] " +
+                $"Client={victimClientId} | Reason={reason}"
+            );
+        }
+
+        private void HandleDepositCancelRequest(
+            ulong clientId,
+            GiftNetworkBridge bridge)
+        {
+            if (!IsServerReady())
+                return;
+
+            if (giftDepositSystem == null ||
+                !giftDepositSystem.IsDepositing(clientId))
+                return;
+
+            CancelDeposit(clientId);
+
+            Debug.Log(
+                $"[DEPOSIT] Player released F | Client={clientId}"
+            );
+        }
+
     }
 }
