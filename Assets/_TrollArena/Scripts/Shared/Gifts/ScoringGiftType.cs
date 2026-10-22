@@ -9,6 +9,8 @@ namespace TrollArena.Shared.Gift
         WINTER_CLOTHES_BOX,
         TOY,
         FOOD,
-        MEDICAL_SUPPLIES
+        MEDICAL_SUPPLIES,
+        COMMON,
+        SPECIAL
     }
 }

@@ -6,6 +6,7 @@ namespace TrollArena.Server.Gift
 {
     public class PlayerCarryState
     {
+        public const int MaxCarryCount = 6;
         private ulong clientId;
         public ulong ClientId => clientId;
         private readonly Dictionary<int, CarriedGift> gifts = new();
@@ -13,6 +14,7 @@ namespace TrollArena.Server.Gift
         public IEnumerable<CarriedGift> Gifts => gifts.Values;
         private int totalWeight;
         public int TotalWeight => totalWeight;
+        public bool IsFull => Count >= MaxCarryCount;
         public PlayerCarryState(ulong clientId)
         {
             this.clientId = clientId;

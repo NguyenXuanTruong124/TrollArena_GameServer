@@ -13,7 +13,7 @@ namespace TrollArena.Server.Gift
         private readonly Dictionary<ulong, PlayerCarryState> carryStates = new();
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private PlayerSessionManager playerSessionManager;
-
+        private const int MaxCarryGifts = 6;
         private void OnEnable()
         {
             if(roomManager != null)
@@ -44,17 +44,42 @@ namespace TrollArena.Server.Gift
             return carryStates.TryGetValue(clientId, out carryState);
         }
 
+
         public bool TryAddGift(
             ulong clientId,
             CarriedGift carriedGift)
         {
-            if (carriedGift == null) return false;
-            PlayerCarryState carryState = GetOrCreateCarryState(clientId);
-            if (carryState == null) return false;
-            if (!carryState.AddGift(carriedGift)) return false;
-            UpdatePlayerStamina(clientId, carryState.TotalWeight);
+            if (carriedGift == null)
+                return false;
+
+            PlayerCarryState carryState =
+                GetOrCreateCarryState(clientId);
+
+            if (carryState == null)
+                return false;
+
+            if (carryState.Count >= MaxCarryGifts)
+            {
+                return false;
+            }
+
+            if (!carryState.AddGift(carriedGift))
+                return false;
+
+            UpdatePlayerStamina(
+                clientId,
+                carryState.TotalWeight
+            );
+
+            Debug.Log(
+                $"[CARRY] Gift added | " +
+                $"Client={clientId} | " +
+                $"Count={carryState.Count}/{MaxCarryGifts}"
+            );
+
             return true;
         }
+
 
         public PlayerCarryState GetOrCreateCarryState(
             ulong clientId)
@@ -157,6 +182,15 @@ namespace TrollArena.Server.Gift
             );
 
             return droppedCount;
+        }
+        public bool TryRemoveGift(ulong clientId, int giftId)
+        {
+            if (!carryStates.TryGetValue(clientId, out PlayerCarryState carryState)) return false;
+
+            if (!carryState.RemoveGift(giftId)) return false;
+
+            UpdatePlayerStamina(clientId, carryState.TotalWeight);
+            return true;
         }
     }
 }

@@ -38,9 +38,14 @@ namespace TrollArena.Server.Gift
         [SerializeField] private DynamicGiftPositionSampler positionSampler;
         [SerializeField] private SpawnPositionRegistry spawnRegistry;
 
-        [SerializeField]
-        private AdaptiveGiftSelector adaptiveSelector;
+        [SerializeField] private AdaptiveGiftSelector adaptiveSelector;
         private GameRoom activeMatchRoom;
+        [Header("Gift Type Spawn Weights")]
+        [SerializeField, Min(0f)]
+        private float commonSpawnWeight = 90f;
+
+        [SerializeField, Min(0f)]
+        private float specialSpawnWeight = 10f;
 
 
         private void OnEnable()
@@ -48,12 +53,8 @@ namespace TrollArena.Server.Gift
             activeGifts = new Dictionary<int, NetworkScoringGift>();
             typeList.Clear();
 
-            typeList.Add(ScoringGiftType.EDUCATION_BOOK);
-            typeList.Add(ScoringGiftType.FOOD);
-            typeList.Add(ScoringGiftType.WINTER_CLOTHES_BOX);
-            typeList.Add(ScoringGiftType.NOTEBOOK_PACKAGE);
-            typeList.Add(ScoringGiftType.MEDICAL_SUPPLIES);
-            typeList.Add(ScoringGiftType.TOY);
+            typeList.Add(ScoringGiftType.COMMON);
+            typeList.Add(ScoringGiftType.SPECIAL);
 
             if (roomManager != null)
             {
@@ -223,7 +224,9 @@ namespace TrollArena.Server.Gift
                 {
                     Type = type,
                     BaseScore = data.BaseScore,
-                    BaseWeight = 1f
+                    BaseWeight = type == ScoringGiftType.SPECIAL
+        ? specialSpawnWeight
+        : commonSpawnWeight
                 });
             }
 
@@ -307,14 +310,13 @@ namespace TrollArena.Server.Gift
             gift.GiftInstanceId.Value = giftInstanceId;
             gift.GiftType.Value = giftType;
 
-            foreach (ScoringGiftData data in ScoringGiftDatas)
+            if (!catalog.TryGetGiftData(giftType, out ScoringGiftData data))
             {
-                if (data.GiftType == giftType)
-                {
-                    gift.Weight.Value = data.Weight;
-                    break;
-                }
+                Destroy(giftObject.gameObject);
+                return false;
             }
+
+            gift.Weight.Value = data.Weight;
 
             giftObject.Spawn();
             if (spawnRegistry != null)

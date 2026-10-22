@@ -5206,21 +5206,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.ScoringGiftSpawnSystem
   roomManager: {fileID: 778569098}
   giftPrefabs:
-  - {fileID: 5019795555434234205, guid: 94429c2943352744fa991c37ace3ff92, type: 3}
-  - {fileID: 3633364810004259305, guid: d8436bd0b7f8be24092e833652d7003e, type: 3}
-  - {fileID: 5946330860746586180, guid: 4a0857ce27e8ede4a948174218a4fff1, type: 3}
-  - {fileID: 890941493200821200, guid: a716b28631419134fb18452fbb68d8f9, type: 3}
-  - {fileID: 3019550861939969197, guid: 3e639ee74e8a1b24cbe39ff78b6ac847, type: 3}
-  - {fileID: 7405768344731887707, guid: 46137c14da86fbc41adfde047abe8466, type: 3}
+  - {fileID: 268343804982990129, guid: cf284c65f31ac0a44974d0fbb1cc0a3d, type: 3}
+  - {fileID: 8998947520793656567, guid: 7652cc0648de64f43a3a98e3ccafe100, type: 3}
   maxGiftsOnMap: 8
   respawnCheckInterval: 7
   ScoringGiftDatas:
-  - {fileID: 11400000, guid: 5c6cc0bd7d6732b4099bd96a9c40e6b2, type: 2}
-  - {fileID: 11400000, guid: 8e5d8b494cdcdbd4295a852b5e22e2dd, type: 2}
-  - {fileID: 11400000, guid: 1c41a61710e353249a155765955d1183, type: 2}
-  - {fileID: 11400000, guid: 9f1f75c6bfdd54946bbcc71d9ca6ae78, type: 2}
-  - {fileID: 11400000, guid: e3730b3c2a4d12e49968d31c045c3c6a, type: 2}
-  - {fileID: 11400000, guid: 51cd5b3ba9f511845b6f26db0b66aeb5, type: 2}
+  - {fileID: 11400000, guid: aca34e608842a9c4888702fb6c416cf7, type: 2}
+  - {fileID: 11400000, guid: 1a3a9c861390bd9429453ec67308ded3, type: 2}
   sessionManager: {fileID: 249351655}
   scoreSystem: {fileID: 1545944906}
   carrySystem: {fileID: 1545944904}
@@ -5228,6 +5220,8 @@ MonoBehaviour:
   positionSampler: {fileID: 1323579878}
   spawnRegistry: {fileID: 1734584750}
   adaptiveSelector: {fileID: 1323579877}
+  commonSpawnWeight: 90
+  specialSpawnWeight: 10
 --- !u!4 &1323579876
 Transform:
   m_ObjectHideFlags: 0
@@ -5618,12 +5612,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Gift.ScoringGiftCatalog
   giftDataList:
-  - {fileID: 11400000, guid: 5c6cc0bd7d6732b4099bd96a9c40e6b2, type: 2}
-  - {fileID: 11400000, guid: 8e5d8b494cdcdbd4295a852b5e22e2dd, type: 2}
-  - {fileID: 11400000, guid: 1c41a61710e353249a155765955d1183, type: 2}
-  - {fileID: 11400000, guid: 9f1f75c6bfdd54946bbcc71d9ca6ae78, type: 2}
-  - {fileID: 11400000, guid: e3730b3c2a4d12e49968d31c045c3c6a, type: 2}
-  - {fileID: 11400000, guid: 51cd5b3ba9f511845b6f26db0b66aeb5, type: 2}
+  - {fileID: 11400000, guid: aca34e608842a9c4888702fb6c416cf7, type: 2}
+  - {fileID: 11400000, guid: 1a3a9c861390bd9429453ec67308ded3, type: 2}
 --- !u!4 &1545944901
 Transform:
   m_ObjectHideFlags: 0
@@ -5702,6 +5692,7 @@ MonoBehaviour:
   sessionManager: {fileID: 249351655}
   santaBaseSystem: {fileID: 330666339}
   playerCarrySystem: {fileID: 1545944904}
+  depositDuration: 2
 --- !u!114 &1545944906
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5715,17 +5706,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.GiftScoreSystem
   catalog: {fileID: 1545944900}
-  comboRecipes:
-  - comboName: Combo1
-    requiredGifts: 0100000002000000
-    bonusScore: 7
-  - comboName: Combo2
-    requiredGifts: 0300000006000000
-    bonusScore: 10
-  - comboName: Combo3
-    requiredGifts: 0400000005000000
-    bonusScore: 5
   roomManager: {fileID: 778569098}
+  comboWindow: 5
+  specialGiftType: 0
 --- !u!114 &1545944907
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6653,11 +6636,11 @@ MonoBehaviour:
     maxActive: 1
   maxItemsOnMap: 5
   respawnCheckInterval: 11
+  roomManager: {fileID: 778569098}
   sessionManager: {fileID: 249351655}
   positionSampler: {fileID: 2118084246}
   spawnRegistry: {fileID: 1734584750}
   itemSpawnHeightOffset: 0.8
-  roomManager: {fileID: 778569098}
 --- !u!114 &2118084246
 MonoBehaviour:
   m_ObjectHideFlags: 0

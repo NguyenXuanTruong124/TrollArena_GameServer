@@ -1,6 +1,7 @@
 ﻿
 using System;
 using System.Collections;
+using TrollArena.Server.Gift;
 using TrollArena.Server.Item;
 using TrollArena.Shared.Combat;
 using TrollArena.Shared.Player;
@@ -775,7 +776,15 @@ namespace TrollArena.Shared.Item
                     closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
 
                 targetAnimation?.ServerPlayHit();
+                GiftNetworkHandler depositHandler = FindFirstObjectByType<GiftNetworkHandler>();
 
+                if (depositHandler != null)
+                {
+                    depositHandler.ServerInterruptDeposit(
+                        closestTarget.OwnerClientId,
+                        "Glove"
+                    );
+                }
                 NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
 
                 audio?.ServerPlaySound(
@@ -825,7 +834,15 @@ namespace TrollArena.Shared.Item
                 targetHealth.ServerTakeDamage(thunderDamage);
                 PlayThunderVfxRpc(targetState.transform.position);
 
-                
+                GiftNetworkHandler depositHandler = FindFirstObjectByType<GiftNetworkHandler>();
+
+                if (depositHandler != null)
+                {
+                    depositHandler.ServerInterruptDeposit(
+                        targetState.OwnerClientId,
+                        "Thunder"
+                    );
+                }
                 if (targetHealth.Health.Value > 0 && targetState.IsAlive.Value)
                 {
                     targetState.ServerApplyThunderShock(thunderStunDuration);
