@@ -70,6 +70,15 @@ namespace TrollArena.Server.Gift
             ulong clientId,
             GiftNetworkBridge bridge)
         {
+            Debug.Log(
+        $"[DEPOSIT HANDLER] Client={clientId} | " +
+        $"ServerReady={IsServerReady()} | " +
+        $"DepositSystem={giftDepositSystem != null} | " +
+        $"ScoreSystem={giftScoreSystem != null} | " +
+        $"CarrySystem={playerCarrySystem != null} | " +
+        $"RoomManager={roomManager != null} | " +
+        $"BridgeSpawned={bridge != null && bridge.IsSpawned}"
+    );
             if (!IsServerReady()) return;
 
             if (giftDepositSystem == null ||
@@ -82,7 +91,12 @@ namespace TrollArena.Server.Gift
 
             if (!roomManager.TryGetRoomByClientId(
                     clientId, out GameRoom room))
+            {
+                Debug.LogWarning(
+                    $"[DEPOSIT FAILED] Room not found | Client={clientId}"
+                );
                 return;
+            }
 
             if (room == null ||
                 room.RoomState != RoomState.IN_MATCH)
@@ -93,8 +107,13 @@ namespace TrollArena.Server.Gift
 
             if (!giftDepositSystem.TryStartDeposit(clientId))
             {
+                Debug.LogWarning(
+                    $"[DEPOSIT FAILED] TryStartDeposit returned FALSE | Client={clientId}"
+                );
                 return;
             }
+
+            Debug.Log($"[DEPOSIT START SUCCESS] Client={clientId}");
 
             double startTime = NetworkManager.Singleton.ServerTime.Time;
 

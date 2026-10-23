@@ -340,7 +340,6 @@ MonoBehaviour:
   lightningVfxPrefab: {fileID: 0}
   lightningHeightOffset: 0
   lightningVfxLifetime: 2
-  audio: {fileID: 0}
 --- !u!114 &-9142338551081559601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -510,7 +509,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ServerPlayerMovement
   ShowTopMostFoldoutHeaderGroup: 1
-  knockbackDistance: 3
+  knockbackDistance: 15
   knockbackDuration: 0.35
   simulation: {fileID: -9142338551081559601}
 --- !u!114 &-2753025260132256081
@@ -534,7 +533,6 @@ MonoBehaviour:
   giftPickupSystem: {fileID: 0}
   giftNetworkBridge: {fileID: 0}
   magnetAnimationParameter: IsUsingMagnet
-  audio: {fileID: -3014511868529501125}
 --- !u!1 &8222897210221665370
 GameObject:
   m_ObjectHideFlags: 0

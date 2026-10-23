@@ -18,7 +18,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     private const float FallDuration = 0.8f;
     private const float GetUpDuration = 0.5f;
     [Header("Knockback")]
-    [SerializeField] private float knockbackDistance = 3f;
+    [SerializeField] private float knockbackDistance = 15f;
     [SerializeField] private float knockbackDuration = 0.35f;
 
     [SerializeField] private PlayerMovementSimulation simulation;
@@ -47,6 +47,11 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         if (IsServer && networkMovement != null)
         {
             networkMovement.RespawnAcknowledged += HandleRespawnAck;
+            Debug.Log(
+    $"[SERVER MOVEMENT SPAWN] " +
+    $"ClientId={OwnerClientId}, " +
+    $"Position={transform.position}"
+);
         }
     }
 
@@ -318,18 +323,14 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         if (networkMovement.IsForcedMovementLocked)
             return false;
 
-        // Khóa Client Prediction và movement input.
         networkMovement.ServerBeginForcedMovement();
 
-        // Đồng bộ trạng thái knockback.
         playerState.ServerSetMovementPhase(
             ForcedMovementPhase.Knockback
         );
 
-        // Thời gian Server xử lý knockback.
         phaseRemainingTime = knockbackDuration;
 
-        // Bắt đầu mô phỏng chuyển động.
         simulation.BeginKnockback(
             direction,
             knockbackDistance,

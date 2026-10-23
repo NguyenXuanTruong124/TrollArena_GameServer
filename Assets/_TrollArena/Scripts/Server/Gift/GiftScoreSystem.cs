@@ -13,7 +13,7 @@ namespace TrollArena.Server.Gift
     {
         [SerializeField] private ScoringGiftCatalog catalog;
 
-        [SerializeField] private readonly PlayerSessionManager sessionManager;
+        [SerializeField] private PlayerSessionManager sessionManager;
         [SerializeField] private RoomManager roomManager;
 
         [Header("Time Combo")]

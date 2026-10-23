@@ -45,6 +45,11 @@ namespace TrollArena.Shared.Gift
         {
             Debug.Log("Send deposit request to server");
             ulong senderClientId = rpcParams.Receive.SenderClientId;
+            Debug.Log(
+        $"[DEPOSIT RPC] Received | " +
+        $"Client={senderClientId} | " +
+        $"Subscribers={DepositRequested?.GetInvocationList().Length ?? 0}"
+    );
             DepositRequested?.Invoke(senderClientId, this);
         }
 

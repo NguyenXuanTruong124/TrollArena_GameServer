@@ -41,7 +41,16 @@ namespace TrollArena.Server.Gift
             ulong clientId,
             out PlayerCarryState carryState)
         {
-            return carryStates.TryGetValue(clientId, out carryState);
+            bool found = carryStates.TryGetValue(
+        clientId,
+        out carryState
+    );
+            Debug.Log(
+        $"[DEPOSIT CARRY] Client={clientId} | " +
+        $"Found={found} | " +
+        $"Count={(found && carryState != null ? carryState.Count : 0)}"
+    );
+            return found;
         }
 
 

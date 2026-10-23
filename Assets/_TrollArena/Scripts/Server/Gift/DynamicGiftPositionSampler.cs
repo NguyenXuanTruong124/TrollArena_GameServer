@@ -67,6 +67,68 @@ namespace TrollArena.Server.Gift
             return result;
         }
 
+        public List<Vector3> GenerateCandidatesInRegion(
+            BoxCollider region,
+            IReadOnlyList<Vector3> playerPositions,
+            IReadOnlyList<Vector3> existingGifts)
+        {
+            List<Vector3> result = new();
+
+            if (region == null ||
+                playerPositions == null ||
+                playerPositions.Count == 0)
+                return result;
+
+            Bounds bounds = region.bounds;
+
+            int attempts = 0;
+
+            while (result.Count < candidateCount &&
+                   attempts < maxAttempts)
+            {
+                attempts++;
+
+                Vector3 raw = new Vector3(
+                    Random.Range(bounds.min.x, bounds.max.x),
+                    bounds.center.y,
+                    Random.Range(bounds.min.z, bounds.max.z)
+                );
+
+                if (!TryValidatePosition(raw, out Vector3 valid))
+                    continue;
+
+                if (!IsInsideRegion(region, valid))
+                    continue;
+
+                if (TooCloseToPlayers(valid, playerPositions))
+                    continue;
+
+                if (TooCloseToGifts(valid, existingGifts))
+                    continue;
+
+                if (TooCloseToGifts(valid, result))
+                    continue;
+
+                result.Add(valid);
+            }
+
+            return result;
+        }
+
+        private static bool IsInsideRegion(
+            BoxCollider region,
+            Vector3 position)
+        {
+            Vector3 local =
+                region.transform.InverseTransformPoint(position)
+                - region.center;
+
+            Vector3 half = region.size * 0.5f;
+
+            return Mathf.Abs(local.x) <= half.x &&
+                   Mathf.Abs(local.z) <= half.z;
+        }
+
         private Vector3 GenerateAnnulusPoint(Vector3 center)
         {
             float angle = Random.Range(0f, Mathf.PI * 2f);
