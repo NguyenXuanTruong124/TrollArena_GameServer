@@ -111,7 +111,7 @@ namespace TrollArena.Server.Room
             List<RoomPlayerSnapshot> roomPlayerSnapshots = new List<RoomPlayerSnapshot>();
             foreach(RoomPlayer player in players.Values)
             {
-                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam);
+                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam, player.AvatarId);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
             return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime);

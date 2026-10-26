@@ -50,7 +50,7 @@ public class PlayerSessionManager : MonoBehaviour
                 );
             return;
         }
-        PlayerSession session = new PlayerSession(clientId, payload.playerId);
+        PlayerSession session = new PlayerSession(clientId, payload.playerId, payload.avatarId);
         sessions.Add(clientId, session);
         Debug.Log(
             "[SESSION] Player session created."

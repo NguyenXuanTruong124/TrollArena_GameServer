@@ -27,6 +27,7 @@ namespace TrollArena.Server.Room
         public bool TryCreateRoom(
             ulong clientId,
             string playerId,
+            string avatarId,
             GameMode gameMode,
             out GameRoom room,
             out string error)
@@ -40,7 +41,7 @@ namespace TrollArena.Server.Room
             }
             string roomId = GenerateRoomId();
             room = new GameRoom(roomId, clientId, DefaultMaxPlayers, gameMode);
-            RoomPlayer host = new RoomPlayer(clientId, playerId);
+            RoomPlayer host = new RoomPlayer(clientId, playerId, avatarId);
             if (!room.TryAddPlayer(host))
             {
                 error = "Create room failed.";
@@ -58,9 +59,20 @@ namespace TrollArena.Server.Room
             return true;
         }
 
+        public bool TryCreateRoom(
+            ulong clientId,
+            string playerId,
+            GameMode gameMode,
+            out GameRoom room,
+            out string error)
+        {
+            return TryCreateRoom(clientId, playerId, "avatar_01", gameMode, out room, out error);
+        }
+
         public bool TryJoinRoom(
             ulong clientId,
             string playerId,
+            string avatarId,
             string roomId,
             out GameRoom room,
             out string error)
@@ -93,7 +105,7 @@ namespace TrollArena.Server.Room
                 error = "Room is full.";
                 return false;
             }
-            RoomPlayer player = new RoomPlayer(clientId, playerId);
+            RoomPlayer player = new RoomPlayer(clientId, playerId, avatarId);
             if (!room.TryAddPlayer(player))
             {
                 error = "Join room failed.";
@@ -106,6 +118,16 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}"
             );
             return true;
+        }
+
+        public bool TryJoinRoom(
+            ulong clientId,
+            string playerId,
+            string roomId,
+            out GameRoom room,
+            out string error)
+        {
+            return TryJoinRoom(clientId, playerId, "avatar_01", roomId, out room, out error);
         }
 
         public bool TryLeaveRoom(
