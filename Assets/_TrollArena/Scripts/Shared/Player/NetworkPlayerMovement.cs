@@ -31,6 +31,19 @@ namespace TrollArena.Shared.Player
             playerState = GetComponent<NetworkPlayerState>();
         }
 
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+
+            Debug.Log(
+                $"[MOVEMENT SPAWN] " +
+                $"IsServer={IsServer}, " +
+                $"IsOwner={IsOwner}, " +
+                $"ClientId={OwnerClientId}, " +
+                $"Position={transform.position}"
+            );
+        }
+
         [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Unreliable)]
         public void SubmitMovementInputRpc(
             Vector2 input,

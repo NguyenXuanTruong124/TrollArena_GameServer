@@ -20,7 +20,7 @@ namespace TrollArena.Server.Gift
         [SerializeField] private ScoringGiftData[] ScoringGiftDatas;
 
         private Dictionary<int, NetworkScoringGift> activeGifts;
-
+        private readonly Dictionary<int, int> giftSpawnPhases = new();
         private int nextGiftInstanceId = 1;
 
         private readonly List<ScoringGiftType> typeList = new();
@@ -47,6 +47,18 @@ namespace TrollArena.Server.Gift
         [SerializeField, Min(0f)]
         private float specialSpawnWeight = 10f;
 
+
+        [Header("Three Phase Gift Anchors")]
+        [SerializeField] private Transform[] villageGiftAnchors;
+        [SerializeField] private Transform[] lakeGiftAnchors;
+        [SerializeField] private Transform caveSpecialGiftAnchor;
+
+        [Header("Special Gift Events")]
+        [SerializeField] private float specialAnchorMinDistance = 1f;
+
+        private int specialSpawnCount;
+        private int pendingSpecialSpawns;
+        private int currentSpawnPhase;
 
         private void OnEnable()
         {
@@ -105,6 +117,7 @@ namespace TrollArena.Server.Gift
 
         private void StartSpawning()
         {
+            giftSpawnPhases.Clear();
             if (isRunning) return;
 
             if (giftPrefabs == null || giftPrefabs.Count != typeList.Count)
@@ -127,22 +140,48 @@ namespace TrollArena.Server.Gift
                 }
             }
 
-            if (positionSampler == null || adaptiveSelector == null)
+
+            if (catalog == null ||
+                sessionManager == null ||
+                scoreSystem == null ||
+                carrySystem == null)
             {
                 Debug.LogError(
-                    "[GIFT SPAWN] Adaptive spawn dependencies missing."
+                    "[GIFT SPAWN] Missing spawn dependencies."
                 );
                 return;
             }
 
+            if (villageGiftAnchors == null ||
+                villageGiftAnchors.Length == 0 ||
+                lakeGiftAnchors == null ||
+                lakeGiftAnchors.Length == 0 ||
+                caveSpecialGiftAnchor == null)
+            {
+                Debug.LogError(
+                    "[GIFT SPAWN] Missing Gift Anchors."
+                );
+                return;
+            }
+
+
+
+            specialSpawnCount = 0;
+            pendingSpecialSpawns = 0;
+            currentSpawnPhase = 0;
+
             isRunning = true;
 
+            RefreshSpawnPhase();
             SpawnMissingGifts();
+            TrySpawnPendingSpecialGifts();
+
 
             spawnRoutine = StartCoroutine(SpawnRoutine());
 
             Debug.Log("[GIFT SPAWN] Started.");
         }
+
 
         private IEnumerator SpawnRoutine()
         {
@@ -152,85 +191,84 @@ namespace TrollArena.Server.Gift
 
                 CleanupInvalidGifts();
 
+                RefreshSpawnPhase();
+
+                TrySpawnPendingSpecialGifts();
+
                 SpawnMissingGifts(1);
             }
         }
-        private void SpawnMissingGifts(int maxSpawnPerCall = int.MaxValue)
+
+
+        private void SpawnMissingGifts(
+            int maxSpawnPerCall = int.MaxValue)
         {
             if (!isRunning || activeMatchRoom == null)
                 return;
 
+            RefreshSpawnPhase();
             CleanupInvalidGifts();
 
+            // Phase 3 không tạo thêm Common Gift.
+            if (currentSpawnPhase != 1 &&
+                currentSpawnPhase != 2)
+                return;
+
+            if (sessionManager == null || catalog == null)
+                return;
+
+            Transform[] anchors = GetCommonAnchorsForPhase();
+
+            if (anchors == null || anchors.Length == 0)
+                return;
+
+            int commonCount = 0;
+
+            foreach (var pair in activeGifts)
+            {
+                NetworkScoringGift gift = pair.Value;
+
+                if (gift == null ||
+                    !gift.IsSpawned ||
+                    gift.GiftType.Value != ScoringGiftType.COMMON)
+                {
+                    continue;
+                }
+
+                if (giftSpawnPhases.TryGetValue(pair.Key, out int spawnPhase) &&
+                    spawnPhase == currentSpawnPhase)
+                {
+                    commonCount++;
+                }
+            }
+
             int playerCount = activeMatchRoom.Players.Count;
-            int maxGifts = GetMaxGiftsForPlayerCount(playerCount);
+            int maxCommon = GetMaxGiftsForPlayerCount(playerCount);
 
-            int missingCount = maxGifts - activeGifts.Count;
-
-            int spawnCount = Mathf.Min(missingCount, maxSpawnPerCall);
+            int missing = maxCommon - commonCount;
+            int spawnCount = Mathf.Min(missing, maxSpawnPerCall);
 
             if (spawnCount <= 0)
                 return;
 
-            if (sessionManager == null ||
-                scoreSystem == null ||
-                carrySystem == null ||
-                catalog == null ||
-                positionSampler == null ||
-                adaptiveSelector == null)
-                return;
-
-            List<Vector3> playerPositions = new();
-            List<AdaptiveGiftSelector.PlayerData> players = new();
+            // Chờ Player được Spawn trước khi tạo Gift.
+            bool hasSpawnedPlayer = false;
 
             foreach (RoomPlayer player in activeMatchRoom.Players.Values)
             {
                 if (player == null)
                     continue;
 
-                if (!sessionManager.TryGetSession(
-                    player.ClientId, out var session) ||
-                    session?.PlayerObject == null)
-                    continue;
-
-                Vector3 position = session.PlayerObject.transform.position;
-
-                scoreSystem.TryGetPlayerScore(
-                    player.ClientId, out int score);
-
-                playerPositions.Add(position);
-
-                players.Add(new AdaptiveGiftSelector.PlayerData
+                if (sessionManager.TryGetSession(
+                    player.ClientId, out var session) &&
+                    session?.PlayerObject != null)
                 {
-                    ClientId = player.ClientId,
-                    Position = position,
-                    Score = score
-                });
+                    hasSpawnedPlayer = true;
+                    break;
+                }
             }
 
-            if (players.Count == 0)
-                return;
-
-            List<AdaptiveGiftSelector.GiftData> giftTypes = new();
-
-            foreach (ScoringGiftType type in typeList)
-            {
-                if (!catalog.TryGetGiftData(
-                    type, out ScoringGiftData data) ||
-                    data == null)
-                    continue;
-
-                giftTypes.Add(new AdaptiveGiftSelector.GiftData
-                {
-                    Type = type,
-                    BaseScore = data.BaseScore,
-                    BaseWeight = type == ScoringGiftType.SPECIAL
-        ? specialSpawnWeight
-        : commonSpawnWeight
-                });
-            }
-
-            if (giftTypes.Count == 0)
+            if (!hasSpawnedPlayer)
                 return;
 
             for (int i = 0; i < spawnCount; i++)
@@ -243,42 +281,104 @@ namespace TrollArena.Server.Gift
                         existingPositions.Add(gift.transform.position);
                 }
 
-                List<Vector3> positions = positionSampler.GenerateCandidates(playerPositions, existingPositions);
+                List<Vector3> available =
+                    GetAvailableAnchorPositions(
+                        anchors,
+                        existingPositions
+                    );
+
                 if (spawnRegistry != null)
                 {
-                    positions = spawnRegistry.FilterAvailablePositions(positions);
+                    available =
+                        spawnRegistry.FilterAvailablePositions(available);
                 }
-                if (positions.Count == 0)
+
+                if (available.Count == 0)
                 {
-                    Debug.LogWarning(
-                        "[GIFT SPAWN] No valid dynamic positions."
+                    Debug.Log(
+                        "[GIFT SPAWN] No available Common anchors."
                     );
                     break;
                 }
 
-                AdaptiveGiftSelector.Candidate selected =
-                    adaptiveSelector.Select(
-                        positions,
-                        players,
-                        giftTypes,
-                        positionSampler,
-                        (clientId, type) =>
-                            scoreSystem.GetComboCompletionRisk(
-                                clientId, type, carrySystem)
-                    );
+                int randomIndex = Random.Range(0, available.Count);
+                Vector3 spawnPosition = available[randomIndex];
 
-                if (selected == null)
+                if (!SpawnGift(
+                    spawnPosition,
+                    ScoringGiftType.COMMON))
                 {
-                    Debug.LogWarning(
-                        "[GIFT SPAWN] No reachable gift candidate."
-                    );
                     break;
                 }
-
-                if (!SpawnGift(selected.Position, selected.Type))
-                    break;
             }
         }
+
+
+        private void TrySpawnPendingSpecialGifts()
+        {
+            if (!isRunning ||
+                activeMatchRoom == null ||
+                pendingSpecialSpawns <= 0 ||
+                specialSpawnCount >= 2 ||
+                caveSpecialGiftAnchor == null)
+            {
+                return;
+            }
+
+            Vector3 specialPosition =
+                caveSpecialGiftAnchor.position;
+
+            // Không Spawn nếu Anchor đang bị Gift chiếm.
+            foreach (NetworkScoringGift gift in activeGifts.Values)
+            {
+                if (gift == null || !gift.IsSpawned)
+                    continue;
+
+                float distance = Vector3.Distance(
+                    gift.transform.position,
+                    specialPosition
+                );
+
+                if (distance < specialAnchorMinDistance)
+                    return;
+            }
+
+            // Kiểm tra thêm registry nếu có.
+            if (spawnRegistry != null)
+            {
+                List<Vector3> candidates = new()
+        {
+            specialPosition
+        };
+
+                if (spawnRegistry
+                    .FilterAvailablePositions(candidates)
+                    .Count == 0)
+                {
+                    return;
+                }
+            }
+
+            if (!SpawnGift(
+                specialPosition,
+                ScoringGiftType.SPECIAL))
+            {
+                return;
+            }
+
+            specialSpawnCount++;
+            pendingSpecialSpawns--;
+
+            Debug.Log(
+                $"[SPECIAL GIFT] Spawned " +
+                $"{specialSpawnCount}/2 at {specialPosition}"
+            );
+
+            // Bước tiếp theo:
+            // Gửi Network Event tới tất cả Client
+            // để hiển thị thông báo Special Gift.
+        }
+
 
         private bool SpawnGift(Vector3 spawnPosition, ScoringGiftType giftType)
         {
@@ -324,7 +424,10 @@ namespace TrollArena.Server.Gift
                 spawnRegistry.Register(giftObject);
             }
             activeGifts.Add(giftInstanceId, gift);
-
+            if (giftType == ScoringGiftType.COMMON)
+            {
+                giftSpawnPhases[giftInstanceId] = currentSpawnPhase;
+            }
             Debug.Log(
                 $"[GIFT SPAWN] Spawned " +
                 $"Id={giftInstanceId}, " +
@@ -352,6 +455,7 @@ namespace TrollArena.Server.Gift
             foreach (int id in invalidIds)
             {
                 activeGifts.Remove(id);
+                giftSpawnPhases.Remove(id);
             }
         }
 
@@ -384,6 +488,10 @@ namespace TrollArena.Server.Gift
             nextGiftInstanceId = 1;
             nextGiftType = 0;
 
+            currentSpawnPhase = 0;
+            specialSpawnCount = 0;
+            pendingSpecialSpawns = 0;
+            giftSpawnPhases.Clear();
             Debug.Log("[GIFT SPAWN] Stopped.");
         }
 
@@ -424,9 +532,8 @@ namespace TrollArena.Server.Gift
             if (activeGifts == null)
                 return false;
 
-            return activeGifts.Remove(
-                giftInstanceId
-            );
+            giftSpawnPhases.Remove(giftInstanceId);
+            return activeGifts.Remove(giftInstanceId);
         }
 
         public bool TrySpawnDroppedGift(
@@ -537,5 +644,104 @@ namespace TrollArena.Server.Gift
                 _ => 4
             };
         }
+
+        private Transform[] GetCommonAnchorsForPhase()
+        {
+            return currentSpawnPhase switch
+            {
+                1 => villageGiftAnchors,
+                2 => lakeGiftAnchors,
+                _ => null
+            };
+        }
+
+        private List<Vector3> GetAvailableAnchorPositions(
+            Transform[] anchors,
+            IReadOnlyList<Vector3> existingPositions)
+        {
+            List<Vector3> available = new();
+
+            if (anchors == null)
+                return available;
+
+            foreach (Transform anchor in anchors)
+            {
+                if (anchor == null)
+                    continue;
+
+                bool occupied = false;
+
+                foreach (Vector3 existing in existingPositions)
+                {
+                    if (Vector3.Distance(
+                        anchor.position, existing) < specialAnchorMinDistance)
+                    {
+                        occupied = true;
+                        break;
+                    }
+                }
+
+                if (!occupied)
+                    available.Add(anchor.position);
+            }
+
+            return available;
+        }
+
+        private int ResolveSpawnPhase()
+        {
+            if (activeMatchRoom == null ||
+                NetworkManager.Singleton == null)
+                return 0;
+
+            double elapsed = System.Math.Max(
+                0d,
+                NetworkManager.Singleton.ServerTime.Time
+                - activeMatchRoom.MatchStartTime
+            );
+
+            if (elapsed < 240d)
+                return 1;
+
+            if (elapsed < 480d)
+                return 2;
+
+            return 3;
+        }
+
+
+        private void RefreshSpawnPhase()
+        {
+            int newPhase = ResolveSpawnPhase();
+
+            if (newPhase == currentSpawnPhase)
+                return;
+
+            int oldPhase = currentSpawnPhase;
+
+            if (oldPhase < 2 && newPhase >= 2)
+                pendingSpecialSpawns++;
+
+            if (oldPhase < 3 && newPhase >= 3)
+                pendingSpecialSpawns++;
+
+            currentSpawnPhase = newPhase;
+            if (oldPhase != 2 && newPhase == 2)
+            {
+                SpawnMissingGifts();
+            }
+            double elapsed =
+    NetworkManager.Singleton.ServerTime.Time
+    - activeMatchRoom.MatchStartTime;
+
+            Debug.Log(
+                $"[GIFT PHASE] {oldPhase} -> {newPhase} | " +
+                $"Elapsed={elapsed:F1}s | " +
+                $"PendingSpecial={pendingSpecialSpawns} | " +
+                $"ActiveGifts={activeGifts.Count}"
+            );
+        }
+
+
     }
 }

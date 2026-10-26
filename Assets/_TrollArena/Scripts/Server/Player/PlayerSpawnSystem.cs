@@ -12,6 +12,7 @@ public class PlayerSpawnSystem : MonoBehaviour
     [SerializeField] private NetworkObject playerPrefab;
     [SerializeField] private PlayerSessionManager playerSessionManager;
     [SerializeField] private RoomManager roomManager;
+    [SerializeField] private Transform[] matchStartSpawnPoints;
     [SerializeField] private Transform[] ffaSpawnPoints;
     [SerializeField] private Transform[] teamASpawnPoints;
     [SerializeField] private Transform[] teamBSpawnPoints;
@@ -77,6 +78,13 @@ public class PlayerSpawnSystem : MonoBehaviour
                 continue;
             }
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
+            Debug.Log(
+    $"[SPAWN DEBUG] " +
+    $"Name={spawnPoint.name}, " +
+    $"WorldPos={spawnPoint.position}, " +
+    $"LocalPos={spawnPoint.localPosition}, " +
+    $"Parent={spawnPoint.parent?.name}"
+);
             ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
 
             if (giftSpawnSystem == null || giftPickupSystem == null || giftNetworkBridge == null)

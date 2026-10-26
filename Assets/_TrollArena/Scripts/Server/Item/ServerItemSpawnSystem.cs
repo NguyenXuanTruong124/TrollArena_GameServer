@@ -36,7 +36,17 @@ namespace TrollArena.Server.Item
         private Coroutine spawnRoutine;
         private bool isRunning;
         private GameRoom activeMatchRoom;
+        [Header("Shared Gift Spawn Anchors")]
+        [SerializeField] private Transform[] villageItemAnchors;
+        [SerializeField] private Transform[] lakeItemAnchors;
+        [SerializeField] private Transform[] caveItemAnchors;
 
+        [Header("Item Spawn Spacing")]
+        [SerializeField] private float minItemSpawnDistance = 1.5f;
+
+        private int currentSpawnPhase;
+
+        private readonly Dictionary<NetworkObject, int> itemSpawnPhases = new();
         private void OnEnable()
         {
             if (roomManager != null)
@@ -65,24 +75,40 @@ namespace TrollArena.Server.Item
 
         private void HandleRoomRemoved(GameRoom room)
         {
-            if (room == null)
-                return;
-
-            Stop();
+            if (room != null && activeMatchRoom == room)
+                Stop();
         }
         public void Initialize(GameRoom room)
         {
             if (isRunning || room == null)
                 return;
 
+            if (NetworkManager.Singleton == null ||
+                !NetworkManager.Singleton.IsServer)
+                return;
+
             activeMatchRoom = room;
+
+            currentSpawnPhase = 0;
+            itemSpawnPhases.Clear();
+
             isRunning = true;
 
+            RefreshSpawnPhase();
             SpawnMissingItems();
 
             spawnRoutine = StartCoroutine(SpawnRoutine());
         }
-
+        private Transform[] GetItemAnchorsForPhase(int phase)
+        {
+            return phase switch
+            {
+                1 => villageItemAnchors,
+                2 => lakeItemAnchors,
+                3 => caveItemAnchors,
+                _ => null
+            };
+        }
         private IEnumerator SpawnRoutine()
         {
             while (isRunning)
@@ -90,11 +116,57 @@ namespace TrollArena.Server.Item
                 yield return new WaitForSeconds(respawnCheckInterval);
 
                 CleanupDestroyedItems();
-
+                RefreshSpawnPhase();
                 SpawnMissingItems(1);
             }
         }
+        private int ResolveSpawnPhase()
+        {
+            if (activeMatchRoom == null ||
+                NetworkManager.Singleton == null)
+                return 0;
 
+            double elapsed = System.Math.Max(
+                0d,
+                NetworkManager.Singleton.ServerTime.Time
+                    - activeMatchRoom.MatchStartTime
+            );
+
+            if (elapsed < 240d) return 1;
+            if (elapsed < 480d) return 2;
+
+            return 3;
+        }
+
+        private void RefreshSpawnPhase()
+        {
+            int newPhase = ResolveSpawnPhase();
+
+            if (newPhase == currentSpawnPhase)
+                return;
+
+            int oldPhase = currentSpawnPhase;
+            currentSpawnPhase = newPhase;
+
+            Debug.Log(
+                $"[ITEM PHASE] {oldPhase} -> {newPhase}"
+            );
+
+            // Spawn quota của vùng mới ngay khi chuyển Phase.
+            if (isRunning)
+                SpawnMissingItems();
+        }
+
+        private Transform[] GetAnchorsForPhase()
+        {
+            return currentSpawnPhase switch
+            {
+                1 => villageItemAnchors,
+                2 => lakeItemAnchors,
+                3 => caveItemAnchors,
+                _ => null
+            };
+        }
         private void SpawnMissingItems(int maxSpawnPerCall = int.MaxValue)
         {
             if (!isRunning || activeMatchRoom == null)
@@ -112,7 +184,21 @@ namespace TrollArena.Server.Item
             int playerCount = activeMatchRoom.Players.Count;
             int maxItems = GetMaxItemsForPlayerCount(playerCount);
 
-            int missingCount = maxItems - spawnedItems.Count;
+            int phaseItemCount = 0;
+
+            foreach (NetworkObject item in spawnedItems)
+            {
+                if (item == null || !item.IsSpawned)
+                    continue;
+
+                if (itemSpawnPhases.TryGetValue(item, out int phase) &&
+                    phase == currentSpawnPhase)
+                {
+                    phaseItemCount++;
+                }
+            }
+
+            int missingCount = maxItems - phaseItemCount;
             int spawnCount = Mathf.Min(missingCount, maxSpawnPerCall);
 
             if (spawnCount <= 0)
@@ -125,37 +211,57 @@ namespace TrollArena.Server.Item
 
             for (int i = 0; i < spawnCount; i++)
             {
-                List<Vector3> existingPositions = new();
+                Transform[] anchors = GetAnchorsForPhase();
 
-                foreach (NetworkObject item in spawnedItems)
+                if (anchors == null || anchors.Length == 0)
                 {
-                    if (item != null && item.IsSpawned)
-                        existingPositions.Add(item.transform.position);
+                    Debug.LogWarning(
+                        $"[ITEM SPAWN] No anchors for Phase {currentSpawnPhase}");
+                    break;
                 }
 
-                List<Vector3> candidates =
-                    positionSampler.GenerateCandidates(
-                        playerPositions,
-                        existingPositions
-                    );
+                List<Vector3> candidates = new();
+
+                foreach (Transform anchor in anchors)
+                {
+                    if (anchor == null)
+                        continue;
+
+                    bool occupied = false;
+
+                    foreach (NetworkObject item in spawnedItems)
+                    {
+                        if (item == null || !item.IsSpawned)
+                            continue;
+
+                        Vector3 a = anchor.position;
+                        Vector3 b = item.transform.position;
+
+                        a.y = 0f;
+                        b.y = 0f;
+
+                        if (Vector3.Distance(a, b) < minItemSpawnDistance)
+                        {
+                            occupied = true;
+                            break;
+                        }
+                    }
+
+                    if (!occupied)
+                        candidates.Add(anchor.position);
+                }
 
                 candidates = spawnRegistry.FilterAvailablePositions(candidates);
 
                 if (candidates.Count == 0)
                 {
-                    Debug.LogWarning("[ITEM SPAWN] No valid positions.");
+                    Debug.LogWarning(
+                        $"[ITEM SPAWN] No available anchors in Phase {currentSpawnPhase}");
                     break;
                 }
 
-                Vector3? bestPosition =
-                    positionEvaluator.SelectBestPosition(
-                        candidates,
-                        playerPositions,
-                        positionSampler
-                    );
-
-                if (!bestPosition.HasValue)
-                    break;
+                Vector3 bestPosition =
+                    candidates[Random.Range(0, candidates.Count)];
 
                 Dictionary<NetworkObject, int> activeCounts =
                     GetActiveItemCounts();
@@ -169,10 +275,10 @@ namespace TrollArena.Server.Item
                 Debug.Log(
                     $"[ITEM SPAWN] Selected={selected.itemName} | " +
                     $"Rarity={selected.rarity} | " +
-                    $"Position={bestPosition.Value}"
+                    $"Position={bestPosition}"
                 );
 
-                SpawnItem(selected.prefab, bestPosition.Value);
+                SpawnItem(selected.prefab, bestPosition);
             }
         }
 
@@ -195,6 +301,7 @@ namespace TrollArena.Server.Item
             spawnRegistry.Register(instance);
             spawnedItems.Add(instance);
             spawnedItemPrefabs.Add(instance, prefab);
+            itemSpawnPhases[instance] = currentSpawnPhase;
             Debug.Log(
                 $"[ITEM SPAWN] Spawned " +
                 $"{prefab.name} at {position}. " +
@@ -216,6 +323,7 @@ namespace TrollArena.Server.Item
             {
                 spawnedItems.Remove(item);
                 spawnedItemPrefabs.Remove(item);
+                itemSpawnPhases.Remove(item);
             }
         }
 
@@ -238,6 +346,11 @@ namespace TrollArena.Server.Item
             }
 
             spawnedItemPrefabs.Clear();
+            spawnedItems.Clear();
+            itemSpawnPhases.Clear();
+
+            currentSpawnPhase = 0;
+            activeMatchRoom = null;
             Debug.Log("[ITEM SPAWN] Stopped.");
         }
 
@@ -249,11 +362,12 @@ namespace TrollArena.Server.Item
             switch (room.RoomState)
             {
                 case RoomState.IN_MATCH:
-                    Initialize();
+                    Initialize(room);
                     break;
 
                 case RoomState.ENDED:
-                    Stop();
+                    if (activeMatchRoom == room)
+                        Stop();
                     break;
             }
         }
