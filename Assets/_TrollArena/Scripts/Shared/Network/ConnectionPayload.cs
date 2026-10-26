@@ -7,6 +7,7 @@ namespace TrollArena.Shared.Network
     public class ConnectionPayload
     {
         public string playerId;
+        public string avatarId;
         public string clientVersion;
         public string protocolVersion;
     }

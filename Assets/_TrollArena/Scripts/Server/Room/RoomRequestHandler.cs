@@ -62,6 +62,7 @@ namespace TrollArena.Server.Room
             if (!roomManager.TryCreateRoom(
                     clientId,
                     session.PlayerId,
+                    session.AvatarId,
                     gameMode,
                     out GameRoom room,
                     out string error))
@@ -99,6 +100,7 @@ namespace TrollArena.Server.Room
             if(!roomManager.TryJoinRoom(
                 clientId, 
                 session.PlayerId, 
+                session.AvatarId,
                 roomId, 
                 out GameRoom room, 
                 out string error))
