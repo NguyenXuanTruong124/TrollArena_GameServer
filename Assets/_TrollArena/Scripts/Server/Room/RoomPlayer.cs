@@ -33,5 +33,10 @@ namespace TrollArena.Server.Room
         {
             this.playerTeam = playerTeam;
         }
+
+        public void SetAvatarId(string newAvatarId)
+        {
+            this.avatarId = string.IsNullOrEmpty(newAvatarId) ? "avatar_01" : newAvatarId;
+        }
     }
 }

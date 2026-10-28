@@ -90,6 +90,15 @@ public class PlayerSessionManager : MonoBehaviour
         return sessions.TryGetValue(clientId, out session);
     }
 
+    public void UpdateSessionAvatar(ulong clientId, string avatarId)
+    {
+        if (sessions.TryGetValue(clientId, out PlayerSession session))
+        {
+            session.SetAvatarId(avatarId);
+            Debug.Log($"[SESSION] Updated AvatarId for ClientId={clientId} to {avatarId}");
+        }
+    }
+
     public IEnumerable<PlayerSession> GetActiveSessions()
     {
         return sessions.Values;

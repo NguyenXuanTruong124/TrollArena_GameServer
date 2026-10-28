@@ -173,6 +173,16 @@ namespace TrollArena.Server.Room
             return true;
         }
 
+        public bool TryGetPlayerRoom(ulong clientId, out GameRoom room)
+        {
+            room = null;
+            if (clientRooms.TryGetValue(clientId, out string roomId))
+            {
+                return rooms.TryGetValue(roomId, out room);
+            }
+            return false;
+        }
+
         public bool TrySetPlayerReady(
             ulong clientId,
             bool isReady,

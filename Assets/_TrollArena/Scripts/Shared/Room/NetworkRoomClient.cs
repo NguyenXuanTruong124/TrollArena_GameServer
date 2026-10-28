@@ -29,6 +29,7 @@ namespace TrollArena.Shared.Room
 
         public static event Action<ulong, NetworkRoomClient, GameMode> ChangeGameModeRequested;
         public static event Action<ulong, NetworkRoomClient> ReturnToLobbyRequested;
+        public static event Action<ulong, string> UpdateAvatarRequested;
 
         public override void OnNetworkSpawn()
         {
@@ -42,6 +43,13 @@ namespace TrollArena.Shared.Room
             base.OnNetworkDespawn();
             if (!IsClient || !IsOwner) return;
             NetworkRoomDespawned?.Invoke(this);
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void UpdateAvatarRpc(string avatarId)
+        {
+            Debug.Log($"[ROOM] Update avatar request received. ClientId={OwnerClientId}, AvatarId={avatarId}");
+            UpdateAvatarRequested?.Invoke(OwnerClientId, avatarId);
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
