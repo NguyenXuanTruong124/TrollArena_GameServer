@@ -230,6 +230,51 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5120148227250367240, guid: 828b7f50e15cfb94986f5de4d4913345, type: 3}
   m_PrefabInstance: {fileID: 1958663670}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &124403154
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 124403156}
+  - component: {fileID: 124403155}
+  m_Layer: 0
+  m_Name: ServerMatchManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &124403155
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 124403154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a4de4c87e5529f459c9e009d1ec54af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gameplay.ServerMatchManager
+  roomManager: {fileID: 778569098}
+--- !u!4 &124403156
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 124403154}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &190183481
 GameObject:
   m_ObjectHideFlags: 0
@@ -7719,3 +7764,4 @@ SceneRoots:
   - {fileID: 1365518725}
   - {fileID: 1734584751}
   - {fileID: 1958663670}
+  - {fileID: 124403156}
