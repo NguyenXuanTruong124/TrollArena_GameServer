@@ -28,6 +28,7 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.ChangeGameModeRequested += HandleGameModeChange;
             roomManager.RoomStateChanged += HandleRoomStateChange;
             NetworkRoomClient.ReturnToLobbyRequested += HandleReturnToLobby;
+            NetworkRoomClient.UpdateAvatarRequested += HandleUpdateAvatar;
             playerSessionManager.PlayerSessionRemoved += HandlePlayerDisconnected;
             Debug.Log("[ROOM] Room request handler initialized.");
         }
@@ -41,8 +42,23 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.StartGameRequested -= HandleStartGame;    
             NetworkRoomClient.ChangeGameModeRequested -= HandleGameModeChange;
             NetworkRoomClient.ReturnToLobbyRequested -= HandleReturnToLobby;
+            NetworkRoomClient.UpdateAvatarRequested -= HandleUpdateAvatar;
             playerSessionManager.PlayerSessionRemoved -= HandlePlayerDisconnected;
             roomManager.RoomStateChanged -= HandleRoomStateChange;
+        }
+
+        private void HandleUpdateAvatar(ulong clientId, string avatarId)
+        {
+            playerSessionManager.UpdateSessionAvatar(clientId, avatarId);
+
+            if (roomManager.TryGetPlayerRoom(clientId, out GameRoom room))
+            {
+                if (room.players.TryGetValue(clientId, out RoomPlayer player))
+                {
+                    player.SetAvatarId(avatarId);
+                    BroadcastRoomState(room);
+                }
+            }
         }
 
         private void HandleCreateRoom(ulong clientId, NetworkRoomClient networkRoomClient, GameMode gameMode)

@@ -7,7 +7,7 @@ namespace TrollArena.Server.Session
     {
         public ulong ClientId { get; }
         public string PlayerId { get; }
-        public string AvatarId { get; }
+        public string AvatarId { get; private set; }
         public NetworkObject PlayerObject { get; set; }
 
         public PlayerSession(
@@ -17,6 +17,11 @@ namespace TrollArena.Server.Session
         {
             ClientId = clientId;
             PlayerId = playerId;
+            AvatarId = string.IsNullOrEmpty(avatarId) ? "avatar_01" : avatarId;
+        }
+
+        public void SetAvatarId(string avatarId)
+        {
             AvatarId = string.IsNullOrEmpty(avatarId) ? "avatar_01" : avatarId;
         }
     }
