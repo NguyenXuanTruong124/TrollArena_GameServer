@@ -121,13 +121,18 @@ namespace TrollArena.Server.Gift
 
         private void HandleRoomStateChanged(GameRoom room)
         {
-            if(room == null) return;
-            if (room.RoomState != RoomState.ENDED) return;
-            carryStates.Clear();
-            Debug.Log(
-                $"Clear all carry states " +
-                $"Carry Count = {carryStates.Count}"
-                );
+            if (room == null || room.RoomState != RoomState.ENDED) return;
+
+            foreach (RoomPlayer player in room.Players.Values)
+            {
+                if (player == null)
+                    continue;
+
+                ClearCarryState(player.ClientId);
+                carryStates.Remove(player.ClientId);
+            }
+
+            Debug.Log($"[CARRY] Cleared Room={room.RoomId}");
         }
 
         public bool TryCreateSnapshot(
@@ -169,6 +174,14 @@ namespace TrollArena.Server.Gift
         public int DropAllGifts(ulong clientId, Vector3 deathPosition, ScoringGiftSpawnSystem giftSpawnSystem)
         {
             if (giftSpawnSystem == null) return 0;
+            if (roomManager == null)
+                return 0;
+
+            if (!roomManager.TryGetRoomByClientId(clientId, out GameRoom room))
+                return 0;
+
+            if (room == null || room.RoomState != RoomState.IN_MATCH)
+                return 0;
             if (!carryStates.TryGetValue(clientId, out var carryState)) return 0;
             List<CarriedGift> gifts = new(carryState.Gifts);
             int droppedCount = 0;
@@ -178,7 +191,7 @@ namespace TrollArena.Server.Gift
                 float angle = i * Mathf.PI * 2f / Mathf.Max(1, gifts.Count);
                 Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.5f;
                 Vector3 dropPosition = deathPosition + offset;
-                if (!giftSpawnSystem.TrySpawnDroppedGift(gift, dropPosition)) continue;
+                if (!giftSpawnSystem.TrySpawnDroppedGift(room.RoomId, gift, dropPosition)) continue;
 
                 if (carryState.RemoveGift(gift.GiftId)) droppedCount++;
             }
