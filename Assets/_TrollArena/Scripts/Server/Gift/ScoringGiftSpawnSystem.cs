@@ -11,6 +11,21 @@ namespace TrollArena.Server.Gift
 {
     public class ScoringGiftSpawnSystem : MonoBehaviour
     {
+        private sealed class RoomGiftSpawnState
+        {
+            public GameRoom Room;
+            public Coroutine SpawnRoutine;
+            public bool IsRunning;
+
+            public int CurrentSpawnPhase;
+            public int SpecialSpawnCount;
+            public int PendingSpecialSpawns;
+
+            public readonly Dictionary<int, NetworkScoringGift> ActiveGifts = new();
+            public readonly Dictionary<int, int> GiftSpawnPhases = new();
+        }
+        private readonly Dictionary<string, RoomGiftSpawnState> roomSpawnStates = new();
+        private readonly Dictionary<int, string> giftRoomIds = new();
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private List<NetworkObject> giftPrefabs;
 
@@ -19,16 +34,16 @@ namespace TrollArena.Server.Gift
         [SerializeField] private float respawnCheckInterval = 5f;
         [SerializeField] private ScoringGiftData[] ScoringGiftDatas;
 
-        private Dictionary<int, NetworkScoringGift> activeGifts;
-        private readonly Dictionary<int, int> giftSpawnPhases = new();
+        //private Dictionary<int, NetworkScoringGift> activeGifts;
+        //private readonly Dictionary<int, int> giftSpawnPhases = new();
         private int nextGiftInstanceId = 1;
 
         private readonly List<ScoringGiftType> typeList = new();
 
         private int nextGiftType;
 
-        private Coroutine spawnRoutine;
-        private bool isRunning;
+        //private Coroutine spawnRoutine;
+        //private bool isRunning;
 
         [Header("Adaptive Spawn Dependencies")]
         [SerializeField] private PlayerSessionManager sessionManager;
@@ -39,7 +54,7 @@ namespace TrollArena.Server.Gift
         [SerializeField] private SpawnPositionRegistry spawnRegistry;
 
         [SerializeField] private AdaptiveGiftSelector adaptiveSelector;
-        private GameRoom activeMatchRoom;
+        //private GameRoom activeMatchRoom;
         [Header("Gift Type Spawn Weights")]
         [SerializeField, Min(0f)]
         private float commonSpawnWeight = 90f;
@@ -56,13 +71,12 @@ namespace TrollArena.Server.Gift
         [Header("Special Gift Events")]
         [SerializeField] private float specialAnchorMinDistance = 1f;
 
-        private int specialSpawnCount;
-        private int pendingSpecialSpawns;
-        private int currentSpawnPhase;
+        //private int specialSpawnCount;
+        //private int pendingSpecialSpawns;
+        //private int currentSpawnPhase;
 
         private void OnEnable()
         {
-            activeGifts = new Dictionary<int, NetworkScoringGift>();
             typeList.Clear();
 
             typeList.Add(ScoringGiftType.COMMON);
@@ -83,14 +97,13 @@ namespace TrollArena.Server.Gift
                 roomManager.RoomRemoved -= HandleRoomRemoved;
             }
 
-            StopSpawning(true);
+            foreach (string roomId in new List<string>(roomSpawnStates.Keys))
+            {
+                StopRoomSpawning(roomId, true);
+            }
 
             typeList.Clear();
-
-            activeGifts?.Clear();
-
             nextGiftType = 0;
-            nextGiftInstanceId = 1;
         }
 
         private void HandleRoomStateChanged(GameRoom room)
@@ -101,24 +114,21 @@ namespace TrollArena.Server.Gift
             switch (room.RoomState)
             {
                 case RoomState.IN_MATCH:
-                    activeMatchRoom = room;
-                    StartSpawning();
+                    StartRoomSpawning(room);
                     break;
 
                 case RoomState.ENDED:
-                    if (activeMatchRoom == room)
-                    {
-                        StopSpawning(true);
-                        activeMatchRoom = null;
-                    }
+                case RoomState.LOBBY:
+                    StopRoomSpawning(room.RoomId, true);
                     break;
             }
         }
 
-        private void StartSpawning()
+        private void StartRoomSpawning(GameRoom room)
         {
-            giftSpawnPhases.Clear();
-            if (isRunning) return;
+            if (room == null || room.RoomState != RoomState.IN_MATCH || roomSpawnStates.ContainsKey(room.RoomId)) return;
+
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return;
 
             if (giftPrefabs == null || giftPrefabs.Count != typeList.Count)
             {
@@ -166,65 +176,68 @@ namespace TrollArena.Server.Gift
 
 
 
-            specialSpawnCount = 0;
-            pendingSpecialSpawns = 0;
-            currentSpawnPhase = 0;
+            RoomGiftSpawnState state = new RoomGiftSpawnState
+            {
+                Room = room,
+                IsRunning = true,
+                CurrentSpawnPhase = 0,
+                SpecialSpawnCount = 0,
+                PendingSpecialSpawns = 0
+            };
 
-            isRunning = true;
+            roomSpawnStates.Add(room.RoomId, state);
 
-            RefreshSpawnPhase();
-            SpawnMissingGifts();
-            TrySpawnPendingSpecialGifts();
+            RefreshSpawnPhase(state);
+            SpawnMissingGifts(state);
+            TrySpawnPendingSpecialGifts(state);
 
+            state.SpawnRoutine = StartCoroutine(SpawnRoutine(state));
 
-            spawnRoutine = StartCoroutine(SpawnRoutine());
-
-            Debug.Log("[GIFT SPAWN] Started.");
+            Debug.Log($"[GIFT SPAWN] Started Room={room.RoomId}");
         }
 
 
-        private IEnumerator SpawnRoutine()
+        private IEnumerator SpawnRoutine(RoomGiftSpawnState state)
         {
-            while (isRunning)
+            while (state.IsRunning)
             {
                 yield return new WaitForSeconds(respawnCheckInterval);
 
-                CleanupInvalidGifts();
+                if (!state.IsRunning)
+                    yield break;
 
-                RefreshSpawnPhase();
-
-                TrySpawnPendingSpecialGifts();
-
-                SpawnMissingGifts(1);
+                CleanupInvalidGifts(state);
+                RefreshSpawnPhase(state);
+                TrySpawnPendingSpecialGifts(state);
+                SpawnMissingGifts(state, 1);
             }
         }
 
 
         private void SpawnMissingGifts(
+            RoomGiftSpawnState state,
             int maxSpawnPerCall = int.MaxValue)
         {
-            if (!isRunning || activeMatchRoom == null)
-                return;
+            if (!state.IsRunning || state.Room == null) return;
 
-            RefreshSpawnPhase();
-            CleanupInvalidGifts();
+            CleanupInvalidGifts(state);
 
             // Phase 3 không tạo thêm Common Gift.
-            if (currentSpawnPhase != 1 &&
-                currentSpawnPhase != 2)
+            if (state.CurrentSpawnPhase != 1 &&
+                state.CurrentSpawnPhase != 2)
                 return;
 
             if (sessionManager == null || catalog == null)
                 return;
 
-            Transform[] anchors = GetCommonAnchorsForPhase();
+            Transform[] anchors = GetCommonAnchorsForPhase(state);
 
             if (anchors == null || anchors.Length == 0)
                 return;
 
             int commonCount = 0;
 
-            foreach (var pair in activeGifts)
+            foreach (var pair in state.ActiveGifts)
             {
                 NetworkScoringGift gift = pair.Value;
 
@@ -235,14 +248,14 @@ namespace TrollArena.Server.Gift
                     continue;
                 }
 
-                if (giftSpawnPhases.TryGetValue(pair.Key, out int spawnPhase) &&
-                    spawnPhase == currentSpawnPhase)
+                if (state.GiftSpawnPhases.TryGetValue(pair.Key, out int spawnPhase) &&
+                    spawnPhase == state.CurrentSpawnPhase)
                 {
                     commonCount++;
                 }
             }
 
-            int playerCount = activeMatchRoom.Players.Count;
+            int playerCount = state.Room.Players.Count;
             int maxCommon = GetMaxGiftsForPlayerCount(playerCount);
 
             int missing = maxCommon - commonCount;
@@ -254,7 +267,7 @@ namespace TrollArena.Server.Gift
             // Chờ Player được Spawn trước khi tạo Gift.
             bool hasSpawnedPlayer = false;
 
-            foreach (RoomPlayer player in activeMatchRoom.Players.Values)
+            foreach (RoomPlayer player in state.Room.Players.Values)
             {
                 if (player == null)
                     continue;
@@ -275,7 +288,7 @@ namespace TrollArena.Server.Gift
             {
                 List<Vector3> existingPositions = new();
 
-                foreach (NetworkScoringGift gift in activeGifts.Values)
+                foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
                 {
                     if (gift != null && gift.IsSpawned)
                         existingPositions.Add(gift.transform.position);
@@ -305,6 +318,7 @@ namespace TrollArena.Server.Gift
                 Vector3 spawnPosition = available[randomIndex];
 
                 if (!SpawnGift(
+                    state,
                     spawnPosition,
                     ScoringGiftType.COMMON))
                 {
@@ -314,22 +328,21 @@ namespace TrollArena.Server.Gift
         }
 
 
-        private void TrySpawnPendingSpecialGifts()
+        private void TrySpawnPendingSpecialGifts(RoomGiftSpawnState state)
         {
-            if (!isRunning ||
-                activeMatchRoom == null ||
-                pendingSpecialSpawns <= 0 ||
-                specialSpawnCount >= 2 ||
+            if (!state.IsRunning ||
+                state.Room == null ||
+                state.PendingSpecialSpawns <= 0 ||
+                state.SpecialSpawnCount >= 2 ||
                 caveSpecialGiftAnchor == null)
             {
                 return;
             }
 
-            Vector3 specialPosition =
-                caveSpecialGiftAnchor.position;
+            Vector3 specialPosition = caveSpecialGiftAnchor.position;
 
             // Không Spawn nếu Anchor đang bị Gift chiếm.
-            foreach (NetworkScoringGift gift in activeGifts.Values)
+            foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
             {
                 if (gift == null || !gift.IsSpawned)
                     continue;
@@ -359,33 +372,27 @@ namespace TrollArena.Server.Gift
                 }
             }
 
-            if (!SpawnGift(
-                specialPosition,
-                ScoringGiftType.SPECIAL))
+            if (!SpawnGift(state, specialPosition, ScoringGiftType.SPECIAL))
             {
                 return;
             }
 
-            specialSpawnCount++;
-            pendingSpecialSpawns--;
+            state.SpecialSpawnCount++;
+            state.PendingSpecialSpawns--;
 
             Debug.Log(
-                $"[SPECIAL GIFT] Spawned " +
-                $"{specialSpawnCount}/2 at {specialPosition}"
-            );
-
-            // Bước tiếp theo:
-            // Gửi Network Event tới tất cả Client
-            // để hiển thị thông báo Special Gift.
+    $"[SPECIAL GIFT] Room={state.Room.RoomId} | " +
+    $"Spawned {state.SpecialSpawnCount}/2 at {specialPosition}"
+);
         }
 
 
-        private bool SpawnGift(Vector3 spawnPosition, ScoringGiftType giftType)
+        private bool SpawnGift(RoomGiftSpawnState state, Vector3 spawnPosition, ScoringGiftType giftType)
         {
+            if (state == null || !state.IsRunning || state.Room == null) return false;
             NetworkObject prefab = GetGiftPrefab(giftType);
 
-            if (prefab == null)
-                return false;
+            if (prefab == null) return false;
 
             NetworkObject giftObject = Instantiate(
                 prefab,
@@ -423,28 +430,28 @@ namespace TrollArena.Server.Gift
             {
                 spawnRegistry.Register(giftObject);
             }
-            activeGifts.Add(giftInstanceId, gift);
+            state.ActiveGifts.Add(giftInstanceId, gift);
+            giftRoomIds.Add(giftInstanceId, state.Room.RoomId);
             if (giftType == ScoringGiftType.COMMON)
             {
-                giftSpawnPhases[giftInstanceId] = currentSpawnPhase;
+                state.GiftSpawnPhases[giftInstanceId] = state.CurrentSpawnPhase;
             }
             Debug.Log(
-                $"[GIFT SPAWN] Spawned " +
-                $"Id={giftInstanceId}, " +
-                $"Type={giftType}, " +
-                $"Prefab={prefab.name}, " +
-                $"Current={activeGifts.Count}/" +
-                $"{GetMaxGiftsForPlayerCount(activeMatchRoom.Players.Count)}, " +
-                $"Weight={gift.Weight.Value}"
-            );
+    $"[GIFT SPAWN] Room={state.Room.RoomId} | " +
+    $"Id={giftInstanceId} | " +
+    $"Type={giftType} | " +
+    $"Prefab={prefab.name} | " +
+    $"Current={state.ActiveGifts.Count}/" +
+    $"{GetMaxGiftsForPlayerCount(state.Room.Players.Count)}"
+);
             return true;
         }
 
-        private void CleanupInvalidGifts()
+        private void CleanupInvalidGifts(RoomGiftSpawnState state)
         {
             List<int> invalidIds = new();
 
-            foreach (var pair in activeGifts)
+            foreach (var pair in state.ActiveGifts)
             {
                 if (pair.Value == null || !pair.Value.IsSpawned)
                 {
@@ -454,45 +461,49 @@ namespace TrollArena.Server.Gift
 
             foreach (int id in invalidIds)
             {
-                activeGifts.Remove(id);
-                giftSpawnPhases.Remove(id);
+                state.ActiveGifts.Remove(id);
+                state.GiftSpawnPhases.Remove(id);
+                giftRoomIds.Remove(id);
             }
         }
 
-        private void StopSpawning(bool despawnRemainingGifts)
+        private void StopRoomSpawning(string roomId, bool despawnRemainingGifts)
         {
-            isRunning = false;
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state)) return;
+            state.IsRunning = false;
 
-            if (spawnRoutine != null)
+            if (state.SpawnRoutine != null)
             {
-                StopCoroutine(spawnRoutine);
-                spawnRoutine = null;
+                StopCoroutine(state.SpawnRoutine);
+                state.SpawnRoutine = null;
             }
 
-            if (despawnRemainingGifts &&
-                activeGifts != null)
+            if (despawnRemainingGifts)
             {
-                foreach (NetworkScoringGift gift
-                         in activeGifts.Values)
+                foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
                 {
-                    if (gift != null &&
-                        gift.IsSpawned)
+                    if (gift != null && gift.IsSpawned)
                     {
                         gift.NetworkObject.Despawn(true);
                     }
                 }
-
-                activeGifts.Clear();
             }
 
-            nextGiftInstanceId = 1;
-            nextGiftType = 0;
+            state.CurrentSpawnPhase = 0;
+            state.SpecialSpawnCount = 0;
+            state.PendingSpecialSpawns = 0;
+            foreach (int giftId in state.ActiveGifts.Keys)
+            {
+                giftRoomIds.Remove(giftId);
+            }
+            state.ActiveGifts.Clear();
+            state.GiftSpawnPhases.Clear();
 
-            currentSpawnPhase = 0;
-            specialSpawnCount = 0;
-            pendingSpecialSpawns = 0;
-            giftSpawnPhases.Clear();
-            Debug.Log("[GIFT SPAWN] Stopped.");
+            roomSpawnStates.Remove(roomId);
+            Debug.Log(
+    $"[GIFT SPAWN] Stopped Room={roomId} | " +
+    $"Active Rooms={roomSpawnStates.Count}"
+);
         }
 
         public bool TryGetActiveGift(
@@ -504,48 +515,60 @@ namespace TrollArena.Server.Gift
             if (giftInstanceId <= 0)
                 return false;
 
-            if (activeGifts == null)
+            if (!giftRoomIds.TryGetValue(giftInstanceId, out string roomId))
                 return false;
 
-            if (!activeGifts.TryGetValue(
-                    giftInstanceId,
-                    out networkScoringGift))
-            {
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state))
                 return false;
-            }
 
-            if (networkScoringGift == null ||
-                !networkScoringGift.IsSpawned)
-            {
+            if (!state.ActiveGifts.TryGetValue(giftInstanceId, out networkScoringGift))
                 return false;
-            }
 
-            return true;
+            return networkScoringGift != null && networkScoringGift.IsSpawned;
         }
-
+        public bool IsGiftInRoom(int giftInstanceId, string roomId)
+        {
+            return !string.IsNullOrEmpty(roomId) &&
+                   giftRoomIds.TryGetValue(giftInstanceId, out string giftRoomId) &&
+                   giftRoomId == roomId;
+        }
         public bool RemoveActiveGift(
             int giftInstanceId)
         {
             if (giftInstanceId <= 0)
                 return false;
 
-            if (activeGifts == null)
+            if (!giftRoomIds.TryGetValue(giftInstanceId, out string roomId))
                 return false;
 
-            giftSpawnPhases.Remove(giftInstanceId);
-            return activeGifts.Remove(giftInstanceId);
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state))
+                return false;
+
+            if (!state.ActiveGifts.Remove(giftInstanceId))
+                return false;
+
+            state.GiftSpawnPhases.Remove(giftInstanceId);
+            giftRoomIds.Remove(giftInstanceId);
+
+            return true;
         }
 
         public bool TrySpawnDroppedGift(
+            string roomId,
             CarriedGift carriedGift,
             Vector3 position)
         {
-            if (!isRunning ||
-                activeGifts == null ||
-                carriedGift == null)
-            {
+            if (string.IsNullOrEmpty(roomId) || carriedGift == null)
                 return false;
-            }
+
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state))
+                return false;
+
+            if (!state.IsRunning || state.Room == null)
+                return false;
+
+            if (state.Room.RoomState != RoomState.IN_MATCH)
+                return false;
 
             NetworkObject prefab =
                 GetGiftPrefab(carriedGift.GiftType);
@@ -580,13 +603,24 @@ namespace TrollArena.Server.Gift
 
             giftObject.Spawn();
 
-            activeGifts.Add(newId, gift);
+            state.ActiveGifts.Add(newId, gift);
+            giftRoomIds.Add(newId, roomId);
 
+            if (gift.GiftType.Value == ScoringGiftType.COMMON)
+            {
+                state.GiftSpawnPhases[newId] = state.CurrentSpawnPhase;
+            }
+
+            if (spawnRegistry != null)
+            {
+                spawnRegistry.Register(giftObject);
+            }
             Debug.Log(
-                $"[GIFT DROP] Id={newId}, " +
-                $"Type={gift.GiftType.Value}, " +
-                $"Prefab={prefab.name}"
-            );
+    $"[GIFT DROP] Room={roomId} | " +
+    $"Id={newId} | " +
+    $"Type={gift.GiftType.Value} | " +
+    $"Prefab={prefab.name}"
+);
 
             return true;
         }
@@ -610,20 +644,38 @@ namespace TrollArena.Server.Gift
 
         private void HandleRoomRemoved(GameRoom room)
         {
-            if (room == null || activeMatchRoom != room)
-                return;
+            if (room == null) return;
 
-            StopSpawning(true);
-            activeMatchRoom = null;
+            StopRoomSpawning(room.RoomId, true);
         }
         public List<NetworkScoringGift> GetActiveGifts()
         {
             List<NetworkScoringGift> gifts = new();
 
-            if (activeGifts == null)
+            foreach (RoomGiftSpawnState state in roomSpawnStates.Values)
+            {
+                foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
+                {
+                    if (gift != null && gift.IsSpawned)
+                    {
+                        gifts.Add(gift);
+                    }
+                }
+            }
+
+            return gifts;
+        }
+        public List<NetworkScoringGift> GetActiveGifts(string roomId)
+        {
+            List<NetworkScoringGift> gifts = new();
+
+            if (string.IsNullOrEmpty(roomId))
                 return gifts;
 
-            foreach (NetworkScoringGift gift in activeGifts.Values)
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state))
+                return gifts;
+
+            foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
             {
                 if (gift != null && gift.IsSpawned)
                 {
@@ -633,7 +685,6 @@ namespace TrollArena.Server.Gift
 
             return gifts;
         }
-
         private int GetMaxGiftsForPlayerCount(int playerCount)
         {
             return playerCount switch
@@ -645,9 +696,9 @@ namespace TrollArena.Server.Gift
             };
         }
 
-        private Transform[] GetCommonAnchorsForPhase()
+        private Transform[] GetCommonAnchorsForPhase(RoomGiftSpawnState state)
         {
-            return currentSpawnPhase switch
+            return state.CurrentSpawnPhase switch
             {
                 1 => villageGiftAnchors,
                 2 => lakeGiftAnchors,
@@ -688,16 +739,16 @@ namespace TrollArena.Server.Gift
             return available;
         }
 
-        private int ResolveSpawnPhase()
+        private int ResolveSpawnPhase(RoomGiftSpawnState state)
         {
-            if (activeMatchRoom == null ||
+            if (state.Room == null ||
                 NetworkManager.Singleton == null)
                 return 0;
 
             double elapsed = System.Math.Max(
                 0d,
                 NetworkManager.Singleton.ServerTime.Time
-                - activeMatchRoom.MatchStartTime
+                - state.Room.MatchStartTime
             );
 
             if (elapsed < 240d)
@@ -709,39 +760,44 @@ namespace TrollArena.Server.Gift
             return 3;
         }
 
-
-        private void RefreshSpawnPhase()
+        private void RefreshSpawnPhase(RoomGiftSpawnState state)
         {
-            int newPhase = ResolveSpawnPhase();
-
-            if (newPhase == currentSpawnPhase)
+            if (state == null || !state.IsRunning || state.Room == null)
                 return;
 
-            int oldPhase = currentSpawnPhase;
+            int newPhase = ResolveSpawnPhase(state);
+
+            if (newPhase == state.CurrentSpawnPhase)
+                return;
+
+            int oldPhase = state.CurrentSpawnPhase;
 
             if (oldPhase < 2 && newPhase >= 2)
-                pendingSpecialSpawns++;
+                state.PendingSpecialSpawns++;
 
             if (oldPhase < 3 && newPhase >= 3)
-                pendingSpecialSpawns++;
+                state.PendingSpecialSpawns++;
 
-            currentSpawnPhase = newPhase;
+            state.CurrentSpawnPhase = newPhase;
+
             if (oldPhase != 2 && newPhase == 2)
             {
-                SpawnMissingGifts();
+                SpawnMissingGifts(state);
             }
+
             double elapsed =
-    NetworkManager.Singleton.ServerTime.Time
-    - activeMatchRoom.MatchStartTime;
+                NetworkManager.Singleton.ServerTime.Time
+                - state.Room.MatchStartTime;
 
             Debug.Log(
-                $"[GIFT PHASE] {oldPhase} -> {newPhase} | " +
+                $"[GIFT PHASE] Room={state.Room.RoomId} | " +
+                $"{oldPhase} -> {newPhase} | " +
                 $"Elapsed={elapsed:F1}s | " +
-                $"PendingSpecial={pendingSpecialSpawns} | " +
-                $"ActiveGifts={activeGifts.Count}"
+                $"PendingSpecial={state.PendingSpecialSpawns} | " +
+                $"ActiveGifts={state.ActiveGifts.Count}"
             );
         }
-
-
     }
+
+
 }
