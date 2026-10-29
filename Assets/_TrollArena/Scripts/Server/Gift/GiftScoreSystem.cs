@@ -228,7 +228,8 @@ namespace TrollArena.Server.Gift
             {
                 if(player == null || player.PlayerTeam != team) continue;
                 if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
-                teamScore += playerScore;
+                total += playerScore;
+
                 if (total > int.MaxValue) return false;
             }
             teamScore = (int)total;
