@@ -1,0 +1,7 @@
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\TrollArena.ServerManager
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\appsettings.Development.json
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\appsettings.json
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\TrollArena.ServerManager.dll
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\TrollArena.ServerManager.deps.json
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\TrollArena.ServerManager.runtimeconfig.json
+D:\FA26\DoAn\TrollArena_GameServer\Deploy\Manager\TrollArena.ServerManager.pdb

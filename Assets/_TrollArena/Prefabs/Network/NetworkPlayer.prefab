@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: -3014511868529501125}
   - component: {fileID: 1844701173768531822}
   - component: {fileID: 8505402489348348876}
+  - component: {fileID: 2597106508066435686}
   - component: {fileID: 5798739507109488859}
   - component: {fileID: -4413113944692556880}
   - component: {fileID: 4263131191403738415}
@@ -357,6 +358,7 @@ MonoBehaviour:
   gravity: -9.81
   groundedVelocity: -2
   jumpVelocity: 7
+  knockbackUpwardVelocity: 9
 --- !u!114 &-2681121288708736996
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -460,6 +462,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerCombatAnimation
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2597106508066435686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d70590b2656dd6941aaf19f2f1fef169, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkPlayerNameTag
+  ShowTopMostFoldoutHeaderGroup: 1
+  nameText: {fileID: 0}
+  nameTagCanvas: {fileID: 0}
 --- !u!114 &5798739507109488859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -483,6 +500,7 @@ MonoBehaviour:
   magnetGiftPrefab: {fileID: 2675126340332004926, guid: 6c62846e4843b3d4aafa942d5e31c06c, type: 3}
   iceGunGiftPrefab: {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
   bombGiftPrefab: {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
+  speedUpPrefab: {fileID: 5362963633044486452, guid: c2752ccd2e09d96469c5cb466d5fcf09, type: 3}
 --- !u!114 &-4413113944692556880
 MonoBehaviour:
   m_ObjectHideFlags: 0

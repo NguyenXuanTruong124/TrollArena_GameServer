@@ -85,6 +85,16 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 
         if (simulation == null)
             return;
+        if (Time.frameCount % 100 == 0)
+        {
+            Debug.Log(
+                $"[MOVEMENT DEBUG] " +
+                $"Player={OwnerClientId} | " +
+                $"Phase={playerState?.MovementPhase.Value} | " +
+                $"Forced={playerState?.IsInForcedMovement} | " +
+                $"Locked={networkMovement.IsForcedMovementLocked}"
+            );
+        }
         if (playerState != null && playerState.IsInForcedMovement)
         {
             UpdateForcedMovement();
