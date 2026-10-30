@@ -9,30 +9,51 @@ namespace TrollArena.Server.Spawn
         [SerializeField]
         private float minSeparation = 5f;
 
-        private readonly List<NetworkObject> trackedObjects = new();
-
-        public void Register(NetworkObject obj)
+        //private readonly List<NetworkObject> trackedObjects = new();
+        private readonly Dictionary<string, List<NetworkObject>> roomTrackedObjects = new();
+        public void Register(string roomId, NetworkObject obj)
         {
-            if (obj == null || trackedObjects.Contains(obj))
+            if (string.IsNullOrEmpty(roomId) || obj == null)
                 return;
 
-            trackedObjects.Add(obj);
+            if (!roomTrackedObjects.TryGetValue(roomId, out var objects))
+            {
+                objects = new List<NetworkObject>();
+                roomTrackedObjects.Add(roomId, objects);
+            }
+
+            if (!objects.Contains(obj))
+                objects.Add(obj);
         }
 
-        public void Unregister(NetworkObject obj)
+        public void Unregister(string roomId, NetworkObject obj)
         {
-            trackedObjects.Remove(obj);
+            if (string.IsNullOrEmpty(roomId))
+                return;
+
+            if (!roomTrackedObjects.TryGetValue(roomId, out var objects))
+                return;
+
+            objects.Remove(obj);
+
+            if (objects.Count == 0)
+                roomTrackedObjects.Remove(roomId);
         }
 
-        public bool IsPositionAvailable(Vector3 position)
+        public bool IsPositionAvailable(string roomId, Vector3 position)
         {
-            Cleanup();
+            if (string.IsNullOrEmpty(roomId))
+                return false;
 
-            foreach (NetworkObject obj in trackedObjects)
+            Cleanup(roomId);
+
+            if (!roomTrackedObjects.TryGetValue(roomId, out var objects))
+                return true;
+
+            foreach (NetworkObject obj in objects)
             {
                 Vector3 other = obj.transform.position;
 
-                // So sánh trên mặt phẳng XZ
                 float distance = Vector2.Distance(
                     new Vector2(position.x, position.z),
                     new Vector2(other.x, other.z)
@@ -46,7 +67,8 @@ namespace TrollArena.Server.Spawn
         }
 
         public List<Vector3> FilterAvailablePositions(
-            IReadOnlyList<Vector3> candidates)
+    string roomId,
+    IReadOnlyList<Vector3> candidates)
         {
             List<Vector3> result = new();
 
@@ -55,23 +77,32 @@ namespace TrollArena.Server.Spawn
 
             foreach (Vector3 candidate in candidates)
             {
-                if (IsPositionAvailable(candidate))
+                if (IsPositionAvailable(roomId, candidate))
                     result.Add(candidate);
             }
 
             return result;
         }
 
-        private void Cleanup()
+        private void Cleanup(string roomId)
         {
-            trackedObjects.RemoveAll(
-                obj => obj == null || !obj.IsSpawned
-            );
+            if (!roomTrackedObjects.TryGetValue(roomId, out var objects))
+                return;
+
+            objects.RemoveAll(obj => obj == null || !obj.IsSpawned);
+
+            if (objects.Count == 0)
+                roomTrackedObjects.Remove(roomId);
+        }
+
+        public void ClearRoom(string roomId)
+        {
+            roomTrackedObjects.Remove(roomId);
         }
 
         public void Clear()
         {
-            trackedObjects.Clear();
+            roomTrackedObjects.Clear();
         }
     }
 }

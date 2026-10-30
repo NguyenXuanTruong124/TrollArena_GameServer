@@ -25,11 +25,9 @@ public class PlayerRespawnSystem : MonoBehaviour
 
     public void HandlePlayerDeath(ulong clientId)
     {
-        if (pendingRespawns.ContainsKey(clientId))
-            return;
+        if (pendingRespawns.ContainsKey(clientId)) return;
 
-        pendingRespawns[clientId] =
-            StartCoroutine(RespawnRoutine(clientId));
+        pendingRespawns[clientId] = StartCoroutine(RespawnRoutine(clientId));
 
         Debug.Log($"[RESPAWN] Scheduled ClientId={clientId}");
     }
@@ -41,7 +39,8 @@ public class PlayerRespawnSystem : MonoBehaviour
         if (!TryGetRespawnContext(
                 clientId,
                 out NetworkObject playerObject,
-                out Transform spawnPoint))
+                out Transform spawnPoint,
+                out Vector3 worldOffset))
         {
             Debug.LogWarning(
                 $"[RESPAWN] Invalid context ClientId={clientId}"
@@ -84,7 +83,7 @@ public class PlayerRespawnSystem : MonoBehaviour
         networkMovement.RespawnAcknowledged += HandleAck;
 
         movement.ServerTeleportForRespawn(
-            spawnPoint.position,
+            spawnPoint.position + worldOffset,
             spawnPoint.rotation
         );
 
@@ -110,6 +109,7 @@ public class PlayerRespawnSystem : MonoBehaviour
             !TryGetRespawnContext(
                 clientId,
                 out NetworkObject currentPlayer,
+                out _,
                 out _) ||
             currentPlayer != playerObject)
         {
@@ -133,11 +133,12 @@ public class PlayerRespawnSystem : MonoBehaviour
     private bool TryGetRespawnContext(
         ulong clientId,
         out NetworkObject playerObject,
-        out Transform spawnPoint)
+        out Transform spawnPoint,
+        out Vector3 worldOffset)
     {
         playerObject = null;
         spawnPoint = null;
-
+        worldOffset = Vector3.zero;
         if (roomManager == null || playerSessionManager == null)
             return false;
 
@@ -147,7 +148,7 @@ public class PlayerRespawnSystem : MonoBehaviour
 
         if (room == null || room.RoomState != RoomState.IN_MATCH)
             return false;
-
+        worldOffset = room.WorldOffset;
         if (!room.Players.TryGetValue(
                 clientId, out RoomPlayer roomPlayer))
             return false;

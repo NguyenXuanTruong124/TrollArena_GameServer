@@ -12,7 +12,8 @@ namespace TrollArena.Shared.Room
 
         public event Action<string> RoomCreated;
         public event Action<string> RoomJoined;
-
+        public event Action<string> RoomCreateFailed;
+        public event Action<string> RoomJoinFailed;
         public static event Action<ulong, string, NetworkRoomClient> JoinRoomRequested;
 
         public static event Action<ulong, NetworkRoomClient> LeaveRoomRequested;
@@ -76,7 +77,14 @@ namespace TrollArena.Shared.Room
 
             RoomCreated?.Invoke(roomId);
         }
-
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void CreateRoomFailedRpc(
+    string error,
+    RpcParams rpcParams = default)
+        {
+            Debug.LogWarning($"[ROOM] Create failed: {error}");
+            RoomCreateFailed?.Invoke(error);
+        }
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void JoinRoomRpc(string roomId)
         {
@@ -88,7 +96,14 @@ namespace TrollArena.Shared.Room
 
             JoinRoomRequested?.Invoke(OwnerClientId, roomId, this);
         }
-
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void JoinRoomFailedRpc(
+    string error,
+    RpcParams rpcParams = default)
+        {
+            Debug.LogWarning($"[ROOM] Join failed: {error}");
+            RoomJoinFailed?.Invoke(error);
+        }
         [Rpc(SendTo.SpecifiedInParams)]
         public void JoinRoomResultRpc(
             string roomId,

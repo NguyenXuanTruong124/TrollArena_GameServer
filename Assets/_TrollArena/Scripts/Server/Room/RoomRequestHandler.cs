@@ -1,4 +1,4 @@
-using NUnit.Framework;
+
 using System.Collections.Generic;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Room;
@@ -83,6 +83,7 @@ namespace TrollArena.Server.Room
                     out GameRoom room,
                     out string error))
             {
+                networkRoomClient.CreateRoomFailedRpc(error, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 Debug.LogWarning(
                     $"[ROOM] Create failed. " +
                     $"ClientId={clientId}, Error={error}"
@@ -121,6 +122,7 @@ namespace TrollArena.Server.Room
                 out GameRoom room, 
                 out string error))
             {
+                networkRoomClient.JoinRoomFailedRpc(error, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 Debug.LogWarning(
                     $"[ROOM] Join failed. " +
                     $"ClientId={clientId}, " +
@@ -317,6 +319,10 @@ namespace TrollArena.Server.Room
                 $"[ROOM] Disconnected player removed. " +
                 $"ClientId={clientId}, RoomId={roomId}"
             );
+            if (room != null)
+            {
+                BroadcastRoomState(room);
+            }
         }
     }
 }
