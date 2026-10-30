@@ -33,7 +33,18 @@ public class PlayerSpawnSystem : MonoBehaviour
     {
         roomManager.RoomStateChanged -= HandleRoomStateChanged;
     }
+    private bool IsClientInRoom(ulong clientId, string roomId)
+    {
+        if (roomManager == null)
+            return false;
 
+        if (!roomManager.TryGetRoomByClientId(
+                clientId, out GameRoom clientRoom))
+            return false;
+
+        return clientRoom != null &&
+               clientRoom.RoomId == roomId;
+    }
     private void SpawnPlayers(GameRoom room)
     {
         if (room == null) return;
@@ -71,12 +82,25 @@ public class PlayerSpawnSystem : MonoBehaviour
                 continue;
             }
             if (session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
-            NetworkObject playerInstance = Instantiate(playerPrefab, spawnPoint.position, spawnPoint.rotation);
+            Vector3 worldSpawnPosition = spawnPoint.position + room.WorldOffset;
+            NetworkObject playerInstance = Instantiate(playerPrefab, worldSpawnPosition, spawnPoint.rotation);
+            Debug.Log(
+    $"[PLAYER SPAWN] Room={room.RoomId} | " +
+    $"Client={roomPlayer.ClientId} | " +
+    $"WorldPos={worldSpawnPosition}"
+);
             NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
             if (networkPlayerState == null) {
                 Destroy(playerInstance.gameObject);
                 continue;
             }
+            string roomId = room.RoomId;
+
+            playerInstance.CheckObjectVisibility = clientId =>
+            {
+                return IsClientInRoom(clientId, roomId);
+            };
+
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
             Debug.Log(
     $"[SPAWN DEBUG] " +

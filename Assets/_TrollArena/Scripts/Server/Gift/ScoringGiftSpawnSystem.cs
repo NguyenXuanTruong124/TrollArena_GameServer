@@ -302,8 +302,7 @@ namespace TrollArena.Server.Gift
 
                 if (spawnRegistry != null)
                 {
-                    available =
-                        spawnRegistry.FilterAvailablePositions(available);
+                    available = spawnRegistry.FilterAvailablePositions(state.Room.RoomId, available);
                 }
 
                 if (available.Count == 0)
@@ -364,9 +363,7 @@ namespace TrollArena.Server.Gift
             specialPosition
         };
 
-                if (spawnRegistry
-                    .FilterAvailablePositions(candidates)
-                    .Count == 0)
+                if (spawnRegistry.FilterAvailablePositions(state.Room.RoomId, candidates).Count == 0)
                 {
                     return;
                 }
@@ -428,7 +425,7 @@ namespace TrollArena.Server.Gift
             giftObject.Spawn();
             if (spawnRegistry != null)
             {
-                spawnRegistry.Register(giftObject);
+                spawnRegistry.Register(state.Room.RoomId, giftObject);
             }
             state.ActiveGifts.Add(giftInstanceId, gift);
             giftRoomIds.Add(giftInstanceId, state.Room.RoomId);
@@ -613,7 +610,7 @@ namespace TrollArena.Server.Gift
 
             if (spawnRegistry != null)
             {
-                spawnRegistry.Register(giftObject);
+                spawnRegistry.ClearRoom(roomId);
             }
             Debug.Log(
     $"[GIFT DROP] Room={roomId} | " +

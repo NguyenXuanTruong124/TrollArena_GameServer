@@ -264,7 +264,7 @@ namespace TrollArena.Server.Item
                         candidates.Add(anchor.position);
                 }
 
-                candidates = spawnRegistry.FilterAvailablePositions(candidates);
+                candidates = spawnRegistry.FilterAvailablePositions(state.Room.RoomId, candidates);
 
                 if (candidates.Count == 0)
                 {
@@ -312,7 +312,7 @@ namespace TrollArena.Server.Item
                 );
 
             instance.Spawn();
-            spawnRegistry.Register(instance);
+            spawnRegistry.Register(state.Room.RoomId, instance);
             state.SpawnedItems.Add(instance);
             state.SpawnedItemPrefabs.Add(instance, prefab);
             state.ItemSpawnPhases[instance] = state.CurrentSpawnPhase;
@@ -362,7 +362,13 @@ namespace TrollArena.Server.Item
                     item.Despawn(true);
                 }
             }
-
+            foreach (NetworkObject item in state.SpawnedItems)
+            {
+                if (item != null && spawnRegistry != null)
+                {
+                    spawnRegistry.Unregister(roomId, item);
+                }
+            }
             state.SpawnedItems.Clear();
             state.SpawnedItemPrefabs.Clear();
             state.ItemSpawnPhases.Clear();

@@ -1352,6 +1352,50 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ItemSpawnPoint
   spawnTransform: {fileID: 493144711}
+--- !u!1 &543338958
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 543338960}
+  - component: {fileID: 543338959}
+  m_Layer: 0
+  m_Name: PowerUpSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &543338959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 543338958}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c7aae04de49f814aaeadd6fff8cd94c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerPowerUpHandler
+--- !u!4 &543338960
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 543338958}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -3.66537, y: 1.29324, z: 21.70609}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!43 &580299544
 Mesh:
   m_ObjectHideFlags: 0
@@ -2006,6 +2050,7 @@ GameObject:
   - component: {fileID: 778569099}
   - component: {fileID: 778569098}
   - component: {fileID: 778569097}
+  - component: {fileID: 778569100}
   m_Layer: 0
   m_Name: RoomSystem
   m_TagString: Untagged
@@ -2057,6 +2102,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &778569100
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 778569096}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb89a5d919ad41b4c8e9bdf60acbdac0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.ServerRoomCleanupNotifier
+  roomManager: {fileID: 778569098}
 --- !u!1 &785727920
 GameObject:
   m_ObjectHideFlags: 0
@@ -5162,6 +5220,7 @@ MonoBehaviour:
   giftSpawnSystem: {fileID: 1323579875}
   pickupDistance: 5
   playerCarrySystem: {fileID: 1545944904}
+  roomManager: {fileID: 778569098}
 --- !u!114 &1545944904
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5615,6 +5674,7 @@ MonoBehaviour:
   matchResultBridgePrefab: {fileID: 1501254986320306211, guid: 0645816ea4507f94f858fbc590b353d7, type: 3}
   matchResultNetworkHandler: {fileID: 1328205854}
   combatVfxNetworkPrefab: {fileID: 499671970370152605, guid: 72a70a503a51d394190810a28df48860, type: 3}
+  roomManager: {fileID: 778569098}
   playerSpawnSystem: {fileID: 1029546202}
 --- !u!4 &1691031091
 Transform:
@@ -7604,6 +7664,11 @@ MonoBehaviour:
     prefab: {fileID: 9179659909703953060, guid: 51b6a8c1c8525084493733fba07347ab, type: 3}
     spawnWeight: 2
     maxActive: 1
+  - itemName: SpeedUp
+    rarity: 0
+    prefab: {fileID: 5362963633044486452, guid: c2752ccd2e09d96469c5cb466d5fcf09, type: 3}
+    spawnWeight: 30
+    maxActive: 2
   maxItemsOnMap: 5
   respawnCheckInterval: 11
   roomManager: {fileID: 778569098}
@@ -7765,3 +7830,4 @@ SceneRoots:
   - {fileID: 1734584751}
   - {fileID: 1958663670}
   - {fileID: 124403156}
+  - {fileID: 543338960}

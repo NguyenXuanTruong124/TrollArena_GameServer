@@ -10,6 +10,7 @@ namespace TrollArena.Shared.Item
         BoxingGlove = 5,
         FakeGift = 6,
         Thunder = 7,
-        Magnet = 8
+        Magnet = 8,
+        SpeedUp = 9
     }
 }

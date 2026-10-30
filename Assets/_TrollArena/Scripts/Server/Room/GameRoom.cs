@@ -9,6 +9,12 @@ namespace TrollArena.Server.Room
     public class GameRoom
     {
         public string RoomId { get; }
+        public Vector3 WorldOffset { get; private set; } = Vector3.zero;
+
+        public void SetWorldOffset(Vector3 offset)
+        {
+            WorldOffset = offset;
+        }
         public ulong HostClientId { get; private set; }
         public int MaxPlayers { get; }
         private RoomState roomState;

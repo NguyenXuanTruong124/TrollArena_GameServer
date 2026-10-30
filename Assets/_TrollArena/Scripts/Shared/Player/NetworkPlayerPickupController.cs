@@ -1,4 +1,5 @@
 using System;
+using TrollArena.Shared.Item;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -71,7 +72,7 @@ namespace TrollArena.Shared.Player
 
             if (!item.IsSpawned)
                 return;
-
+            if (item.GetComponent<NetworkAutoPickup>() != null) return;
             if (Vector3.Distance(
                     transform.position,
                     item.transform.position) > itemPickupDistance)
