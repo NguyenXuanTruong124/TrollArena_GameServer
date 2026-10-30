@@ -1,3 +1,4 @@
+using System;
 using TrollArena.Server.Connection;
 using TrollArena.Server.Item;
 using TrollArena.Server.Result;
@@ -8,6 +9,7 @@ using TrollArena.Shared.Gift;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 
 namespace TrollArena.Server.Bootstrap
@@ -29,6 +31,7 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private NetworkObject combatVfxNetworkPrefab;
         private NetworkObject giftNetworkBridgeInstance;
         private NetworkObject matchResultNetworkBridgeInstance;
+        [SerializeField] private RoomManager roomManager;
         [Header("Player Spawn")]
         [SerializeField] private PlayerSpawnSystem playerSpawnSystem;
         private void Start()
@@ -37,7 +40,32 @@ namespace TrollArena.Server.Bootstrap
             StartDedicatedServer();
 #endif
         }
+        private ushort GetServerPort()
+        {
+            const ushort defaultPort = 7777;
 
+            string[] args = Environment.GetCommandLineArgs();
+
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == "-port")
+                {
+                    if (ushort.TryParse(args[i + 1], out ushort port)
+                        && port > 0)
+                    {
+                        return port;
+                    }
+
+                    Debug.LogError(
+                        $"[SERVER] Invalid port: {args[i + 1]}"
+                    );
+
+                    return defaultPort;
+                }
+            }
+
+            return defaultPort;
+        }
         private void StartDedicatedServer()
         {
             NetworkManager networkManager = NetworkManager.Singleton;
@@ -58,11 +86,50 @@ namespace TrollArena.Server.Bootstrap
 
                 return;
             }
+            UnityTransport transport = networkManager.GetComponent<UnityTransport>();
+
+            if (transport == null)
+            {
+                Debug.LogError(
+                    "[SERVER] UnityTransport component not found."
+                );
+                return;
+            }
+
+            ushort serverPort = GetServerPort();
+            transport.SetConnectionData("127.0.0.1", serverPort, "0.0.0.0");
+
+            Debug.Log(
+                $"[SERVER] Starting Dedicated Server on UDP port {serverPort}"
+            );
             networkManager.NetworkConfig.ConnectionApproval = true;
 
             connectionApprovalHandler.Initialize(networkManager);
             playerSessionManager.Initialize(networkManager);
             clientSessionSpawner.Initialize(networkManager);
+            if (roomManager == null)
+            {
+                Debug.LogError("[SERVER] RoomManager reference is missing.");
+                return;
+            }
+
+            string assignedRoomId = GetAssignedRoomId();
+
+            if (!string.IsNullOrWhiteSpace(assignedRoomId))
+            {
+                roomManager.SetAssignedRoomId(assignedRoomId);
+
+                Debug.Log(
+                    $"[SERVER] Assigned Room ID: {assignedRoomId}"
+                );
+            }
+            Debug.Log(
+    $"[SERVER DEBUG] Args: {string.Join(" ", Environment.GetCommandLineArgs())}"
+);
+
+            Debug.Log(
+                $"[SERVER DEBUG] AssignedRoomId={assignedRoomId ?? "NULL"}"
+            );
             bool started = NetworkManager.Singleton.StartServer();
 
             if (!started)
@@ -97,6 +164,20 @@ namespace TrollArena.Server.Bootstrap
             roomRequestHandler.SetRoomNetworkBridge(roomNetworkBridge);
             combatVfxNetworkInstance = Instantiate(combatVfxNetworkPrefab);
             combatVfxNetworkInstance.Spawn();
+        }
+        private string GetAssignedRoomId()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == "-roomId")
+                {
+                    return args[i + 1];
+                }
+            }
+
+            return null;
         }
     }
 }

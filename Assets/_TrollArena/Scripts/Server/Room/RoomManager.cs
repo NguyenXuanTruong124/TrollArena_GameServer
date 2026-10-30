@@ -12,6 +12,7 @@ namespace TrollArena.Server.Room
 
         private readonly Dictionary<string, GameRoom> rooms = new();
 
+        
         private readonly Dictionary<ulong, string> clientRooms = new();
         [SerializeField] private double countdownDuration = 5;
         [SerializeField] private double matchDuration = 10;
@@ -20,9 +21,14 @@ namespace TrollArena.Server.Room
         public event Action<GameRoom> RoomStateChanged;
         public event Action<GameRoom> RoomRemoved;
         private readonly Dictionary<string, HashSet<ulong>> returnToLobbyVotes = new();
+        private string assignedRoomId;
         private void Awake()
         {
             Debug.Log("[ROOM] RoomManager initialized.");
+        }
+        public void SetAssignedRoomId(string roomId)
+        {
+            assignedRoomId = roomId?.Trim().ToUpperInvariant();
         }
         public bool TryCreateRoom(
             ulong clientId,
@@ -39,7 +45,18 @@ namespace TrollArena.Server.Room
                 error = "Client is already in a room.";
                 return false;
             }
-            string roomId = GenerateRoomId();
+            if (rooms.Count > 0)
+            {
+                error = "This game server already has an active room.";
+
+                Debug.LogWarning(
+                    "[ROOM] Cannot create room: Server already has a room."
+                );
+
+                return false;
+            }
+            //string roomId = GenerateRoomId();
+            string roomId = !string.IsNullOrWhiteSpace(assignedRoomId) ? assignedRoomId : GenerateRoomId();
             room = new GameRoom(roomId, clientId, DefaultMaxPlayers, gameMode);
             RoomPlayer host = new RoomPlayer(clientId, playerId, avatarId);
             if (!room.TryAddPlayer(host))
@@ -50,23 +67,14 @@ namespace TrollArena.Server.Room
             }
             rooms.Add(roomId, room);
             clientRooms.Add(clientId, roomId);
+
             Debug.Log(
-                $"[ROOM] Room created. " +
-                $"RoomId={roomId}, " +
-                $"HostClientId={clientId}"
-            );
+    $"[ROOM] Room created. " +
+    $"RoomId={roomId}, " +
+    $"HostClientId={clientId}"
+);
 
             return true;
-        }
-
-        public bool TryCreateRoom(
-            ulong clientId,
-            string playerId,
-            GameMode gameMode,
-            out GameRoom room,
-            out string error)
-        {
-            return TryCreateRoom(clientId, playerId, "avatar_01", gameMode, out room, out error);
         }
 
         public bool TryJoinRoom(
@@ -120,16 +128,6 @@ namespace TrollArena.Server.Room
             return true;
         }
 
-        public bool TryJoinRoom(
-            ulong clientId,
-            string playerId,
-            string roomId,
-            out GameRoom room,
-            out string error)
-        {
-            return TryJoinRoom(clientId, playerId, "avatar_01", roomId, out room, out error);
-        }
-
         public bool TryLeaveRoom(
             ulong clientId,
             out string roomId,
@@ -157,6 +155,7 @@ namespace TrollArena.Server.Room
                 returnToLobbyVotes.Remove(roomId);
                 RoomRemoved?.Invoke(room);
                 rooms.Remove(roomId);
+                Debug.Log($"[ROOM WORLD] Released Room={roomId}");
                 room = null;
                 return true;
             }
@@ -332,8 +331,6 @@ namespace TrollArena.Server.Room
                 votes = new HashSet<ulong>();
                 returnToLobbyVotes.Add(room.RoomId, votes);
             }
-
-            votes.Add(clientId);
 
             votes.Add(clientId);
 
