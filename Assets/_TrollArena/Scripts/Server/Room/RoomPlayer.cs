@@ -10,17 +10,20 @@ namespace TrollArena.Server.Room
         public string PlayerId => playerId;
         private string avatarId;
         public string AvatarId => avatarId;
+        private string userId;
+        public string UserId => userId;
         private bool isReady;
         public bool IsReady => isReady;
         private PlayerTeam playerTeam;
         public PlayerTeam PlayerTeam => playerTeam;
         public RoomPlayerPhase Phase { get; private set; }
 
-        public RoomPlayer(ulong clientId, string playerId, string avatarId = "avatar_01")
+        public RoomPlayer(ulong clientId, string playerId, string avatarId = "avatar_01", string userId = "")
         {
             this.clientId = clientId;
             this.playerId = playerId;
             this.avatarId = string.IsNullOrEmpty(avatarId) ? "avatar_01" : avatarId;
+            this.userId = userId ?? "";
             this.isReady = false;
             this.playerTeam = PlayerTeam.NONE;
             this.Phase = RoomPlayerPhase.IN_LOBBY;

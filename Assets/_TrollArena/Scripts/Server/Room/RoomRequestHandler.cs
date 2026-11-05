@@ -81,7 +81,8 @@ namespace TrollArena.Server.Room
                     session.AvatarId,
                     gameMode,
                     out GameRoom room,
-                    out string error))
+                    out string error,
+                    session.UserId))
             {
                 networkRoomClient.CreateRoomFailedRpc(error, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 Debug.LogWarning(
@@ -120,7 +121,8 @@ namespace TrollArena.Server.Room
                 session.AvatarId,
                 roomId, 
                 out GameRoom room, 
-                out string error))
+                out string error,
+                session.UserId))
             {
                 networkRoomClient.JoinRoomFailedRpc(error, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 Debug.LogWarning(

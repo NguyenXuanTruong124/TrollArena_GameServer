@@ -2087,7 +2087,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
   countdownDuration: 5
-  matchDuration: 15
+  matchDuration: 70
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
