@@ -479,10 +479,21 @@ namespace TrollArena.Server.Gift
             {
                 foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
                 {
-                    if (gift != null && gift.IsSpawned)
+                    if (gift == null) continue;
+                    NetworkObject networkObject = gift.NetworkObject;
+                    if (spawnRegistry != null && networkObject != null)
                     {
-                        gift.NetworkObject.Despawn(true);
+                        spawnRegistry.Unregister(roomId, networkObject);
                     }
+
+                    if (networkObject != null && networkObject.IsSpawned)
+                    {
+                        networkObject.Despawn(true);
+                    }
+                    //if (gift != null && gift.IsSpawned)
+                    //{
+                    //    gift.NetworkObject.Despawn(true);
+                    //}
                 }
             }
 
@@ -567,8 +578,7 @@ namespace TrollArena.Server.Gift
             if (state.Room.RoomState != RoomState.IN_MATCH)
                 return false;
 
-            NetworkObject prefab =
-                GetGiftPrefab(carriedGift.GiftType);
+            NetworkObject prefab = GetGiftPrefab(carriedGift.GiftType);
 
             if (prefab == null)
                 return false;
@@ -579,8 +589,7 @@ namespace TrollArena.Server.Gift
                 Quaternion.identity
             );
 
-            NetworkScoringGift gift =
-                giftObject.GetComponent<NetworkScoringGift>();
+            NetworkScoringGift gift = giftObject.GetComponent<NetworkScoringGift>();
 
             if (gift == null)
             {
@@ -610,7 +619,7 @@ namespace TrollArena.Server.Gift
 
             if (spawnRegistry != null)
             {
-                spawnRegistry.ClearRoom(roomId);
+                spawnRegistry.Register(roomId, giftObject);
             }
             Debug.Log(
     $"[GIFT DROP] Room={roomId} | " +

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TrollArena.Server.Gameplay;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Player;
@@ -11,6 +12,7 @@ namespace TrollArena.Server.Result
     public class MatchResultSystem : MonoBehaviour
     {
         [SerializeField] private GiftScoreSystem giftScoreSystem;
+        [SerializeField] private ServerMatchManager serverMatchManager;
 
         public bool TryBuildMatchResult(GameRoom room, out MatchResultSnapshot matchResultSnapshot)
         {
@@ -18,23 +20,40 @@ namespace TrollArena.Server.Result
             if (room == null) return false;
             if (room.RoomState != RoomState.ENDED) return false;
             if (giftScoreSystem == null) return false;
+            if (serverMatchManager == null || !serverMatchManager.TryGetMatch(room.RoomId, out MatchContext context))
+            {
+                Debug.LogError(
+                    $"[MATCH RESULT] MatchContext not found for room: {room.RoomId}"
+                );
 
+                return false;
+            }
             List<(ulong clientId, int score)> playerScores = new();
 
-            foreach (RoomPlayer roomPlayer in room.Players.Values)
+            //foreach (RoomPlayer roomPlayer in room.Players.Values)
+            //{
+            //    if (roomPlayer == null) continue;
+
+            //    if (!giftScoreSystem.TryGetPlayerScore(
+            //        roomPlayer.ClientId,
+            //        out int score))
+            //    {
+            //        score = 0;
+            //    }
+
+            //    playerScores.Add((roomPlayer.ClientId, score));
+            //}
+            foreach (ulong clientId in context.PlayerIds)
             {
-                if (roomPlayer == null) continue;
+                bool found = giftScoreSystem.TryGetPlayerScore(
+                    clientId, out int score);
 
-                if (!giftScoreSystem.TryGetPlayerScore(
-                    roomPlayer.ClientId,
-                    out int score))
-                {
-                    score = 0;
-                }
+                Debug.Log(
+                    $"[RESULT SCORE] ClientId={clientId} | " +
+                    $"Score={score} | Found={found}");
 
-                playerScores.Add((roomPlayer.ClientId, score));
+                playerScores.Add((clientId, score));
             }
-
             playerScores.Sort((a, b) =>
             {
                 int scoreCompare = b.score.CompareTo(a.score);
@@ -50,12 +69,34 @@ namespace TrollArena.Server.Result
             PlayerMatchResultSnapshot[] playerResults =
                 new PlayerMatchResultSnapshot[playerScores.Count];
 
+            //for (int i = 0; i < playerScores.Count; i++)
+            //{
+            //    playerResults[i] = new PlayerMatchResultSnapshot(
+            //        playerScores[i].clientId,
+            //        playerScores[i].score,
+            //        i + 1
+            //    );
+            //}
             for (int i = 0; i < playerScores.Count; i++)
             {
+                ulong clientId = playerScores[i].clientId;
+
+                context.PlayerIdsByClient.TryGetValue(
+                    clientId, out string playerId);
+
+                context.PlayerAvatars.TryGetValue(
+                    clientId, out string avatarId);
+
+                context.PlayerTeams.TryGetValue(
+                    clientId, out PlayerTeam team);
+
                 playerResults[i] = new PlayerMatchResultSnapshot(
-                    playerScores[i].clientId,
+                    clientId,
                     playerScores[i].score,
-                    i + 1
+                    i + 1,
+                    playerId,
+                    avatarId,
+                    team
                 );
             }
             if (room.GameMode == GameMode.FFA)

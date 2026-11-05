@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TrollArena.Server.Room;
+using TrollArena.Shared.Player;
 using Unity.Netcode;
 
 namespace TrollArena.Server.Gameplay
@@ -12,7 +13,9 @@ namespace TrollArena.Server.Gameplay
         public double StartTime { get; }
 
         public readonly HashSet<ulong> PlayerIds = new();
-
+        public readonly Dictionary<ulong, string> PlayerIdsByClient = new();
+        public readonly Dictionary<ulong, string> PlayerAvatars = new();
+        public readonly Dictionary<ulong, PlayerTeam> PlayerTeams = new();
         public readonly HashSet<NetworkObject> SpawnedItems = new();
         public readonly HashSet<NetworkObject> SpawnedGifts = new();
 
@@ -22,9 +25,18 @@ namespace TrollArena.Server.Gameplay
             RoomId = room.RoomId;
             StartTime = room.MatchStartTime;
 
-            foreach (ulong clientId in room.Players.Keys)
+            //foreach (ulong clientId in room.Players.Keys)
+            //{
+            //    PlayerIds.Add(clientId);
+            //}
+            foreach (RoomPlayer player in room.Players.Values)
             {
-                PlayerIds.Add(clientId);
+                if (player == null) continue;
+
+                PlayerIds.Add(player.ClientId);
+                PlayerIdsByClient[player.ClientId] = player.PlayerId;
+                PlayerAvatars[player.ClientId] = player.AvatarId;
+                PlayerTeams[player.ClientId] = player.PlayerTeam;
             }
         }
 
