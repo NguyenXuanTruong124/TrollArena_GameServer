@@ -36,7 +36,8 @@ namespace TrollArena.Server.Room
             string avatarId,
             GameMode gameMode,
             out GameRoom room,
-            out string error)
+            out string error,
+            string userId = "")
         {
             room = null;
             error = null;
@@ -58,7 +59,7 @@ namespace TrollArena.Server.Room
             //string roomId = GenerateRoomId();
             string roomId = !string.IsNullOrWhiteSpace(assignedRoomId) ? assignedRoomId : GenerateRoomId();
             room = new GameRoom(roomId, clientId, DefaultMaxPlayers, gameMode);
-            RoomPlayer host = new RoomPlayer(clientId, playerId, avatarId);
+            RoomPlayer host = new RoomPlayer(clientId, playerId, avatarId, userId);
             if (!room.TryAddPlayer(host))
             {
                 error = "Create room failed.";
@@ -83,7 +84,8 @@ namespace TrollArena.Server.Room
             string avatarId,
             string roomId,
             out GameRoom room,
-            out string error)
+            out string error,
+            string userId = "")
         {
             room = null;
             error = null;
@@ -113,7 +115,7 @@ namespace TrollArena.Server.Room
                 error = "Room is full.";
                 return false;
             }
-            RoomPlayer player = new RoomPlayer(clientId, playerId, avatarId);
+            RoomPlayer player = new RoomPlayer(clientId, playerId, avatarId, userId);
             if (!room.TryAddPlayer(player))
             {
                 error = "Join room failed.";

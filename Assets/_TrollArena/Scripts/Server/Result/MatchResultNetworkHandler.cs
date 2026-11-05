@@ -1,17 +1,44 @@
+using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace TrollArena.Server.Result
 {
+    [System.Serializable]
+    public class ServerRecordPlayerResultDto
+    {
+        public string userId;
+        public string team;
+        public int score;
+        public int rank;
+    }
+
+    [System.Serializable]
+    public class ServerRecordCompletedMatchDto
+    {
+        public string sessionId;
+        public string roomId;
+        public string gameMode;
+        public string startTime;
+        public string endTime;
+        public int durationSeconds;
+        public List<ServerRecordPlayerResultDto> playerResults;
+    }
+
     public class MatchResultNetworkHandler : MonoBehaviour
     {
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private MatchResultSystem matchResultSystem;
         private MatchResultNetworkBridge bridge;
+
+        [Header("Backend Integration")]
+        [SerializeField] private string backendUrl = "http://localhost:3000";
+        [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
 
         private void OnEnable()
         {
@@ -61,6 +88,7 @@ namespace TrollArena.Server.Result
                 return;
             }
 
+            // 1. Đồng bộ kết quả qua RPC cho tất cả client để hiển thị UI
             bridge.SyncMatchResultRpc(
                 snapshot,
                 bridge.RpcTarget.Group(
@@ -68,6 +96,88 @@ namespace TrollArena.Server.Result
                     RpcTargetUse.Temp
                 )
             );
+
+            // 2. SERVER AUTHORITATIVE: Duy nhất Game Server gửi kết quả và phát thưởng nguyên tử lên Backend
+            StartCoroutine(SendMatchResultToBackendRoutine(room, snapshot));
+        }
+
+        private IEnumerator SendMatchResultToBackendRoutine(GameRoom room, MatchResultSnapshot snapshot)
+        {
+            if (room == null || snapshot.PlayerMatchResultSnapshots == null || snapshot.PlayerMatchResultSnapshots.Length == 0)
+            {
+                yield break;
+            }
+
+            string url = $"{backendUrl.TrimEnd('/')}/api/matches/record";
+            string sessionId = !string.IsNullOrEmpty(room.MatchSessionId) ? room.MatchSessionId : System.Guid.NewGuid().ToString();
+
+            System.DateTime startUtc = room.MatchStartUtc != default ? room.MatchStartUtc : System.DateTime.UtcNow.AddMinutes(-1);
+            System.DateTime endUtc = room.MatchEndUtc != default ? room.MatchEndUtc : System.DateTime.UtcNow;
+
+            // Tính số giây thực tế và làm tròn (RoundToInt) thay vì chặt cụt
+            int matchDurationSeconds = Mathf.RoundToInt((float)(endUtc - startUtc).TotalSeconds);
+
+            // Nếu trận đấu chạy hết giờ tự nhiên (chênh lệch dưới 2s so với cấu hình phòng) thì chốt đúng cấu hình
+            if (room.MatchDuration > 0 && Mathf.Abs(matchDurationSeconds - (int)room.MatchDuration) <= 2)
+            {
+                matchDurationSeconds = (int)room.MatchDuration;
+            }
+
+            matchDurationSeconds = Mathf.Max(1, matchDurationSeconds);
+            // Chuẩn hóa endUtc thành mốc giây tròn để Client không bị lệch do sai số mili-giây
+            endUtc = startUtc.AddSeconds(matchDurationSeconds);
+
+            var dto = new ServerRecordCompletedMatchDto
+            {
+                sessionId = sessionId,
+                roomId = room.RoomId,
+                gameMode = room.GameMode == GameMode.TEAM_2V2 ? "2V2" : "FFA",
+                startTime = startUtc.ToString("o"),
+                endTime = endUtc.ToString("o"),
+                durationSeconds = matchDurationSeconds,
+                playerResults = new List<ServerRecordPlayerResultDto>()
+            };
+
+            foreach (var p in snapshot.PlayerMatchResultSnapshots)
+            {
+                string playerIdentifier = "";
+                if (room.Players.TryGetValue(p.ClientId, out RoomPlayer rp))
+                {
+                    playerIdentifier = !string.IsNullOrEmpty(rp.UserId) ? rp.UserId : rp.PlayerId;
+                }
+
+                if (string.IsNullOrEmpty(playerIdentifier))
+                {
+                    playerIdentifier = $"Player_{p.ClientId}";
+                }
+
+                dto.playerResults.Add(new ServerRecordPlayerResultDto
+                {
+                    userId = playerIdentifier,
+                    score = p.Score,
+                    rank = p.Rank,
+                    team = "none"
+                });
+            }
+
+            string json = JsonUtility.ToJson(dto);
+            using var request = new UnityWebRequest(url, "POST");
+            byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(json);
+            request.uploadHandler = new UploadHandlerRaw(bodyRaw);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.SetRequestHeader("Content-Type", "application/json");
+            request.SetRequestHeader("x-server-token", serverToken);
+
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu và phát thưởng thành công! MatchSession: {sessionId}");
+            }
+            else
+            {
+                Debug.LogError($"[MATCH RESULT SERVER] ❌ Game Server gửi kết quả lên Backend thất bại: {request.error} | Response: {request.downloadHandler?.text}");
+            }
         }
 
         public void SetNetworkBridge(MatchResultNetworkBridge runtimeBridge)

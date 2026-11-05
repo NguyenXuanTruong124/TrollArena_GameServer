@@ -21,6 +21,10 @@ namespace TrollArena.Server.Room
         public double MatchStartTime => matchStartTime;
         private double matchEndTime;
         public double MatchEndTime => matchEndTime;
+        public double MatchDuration { get; private set; }
+        public string MatchSessionId { get; private set; }
+        public System.DateTime MatchStartUtc { get; private set; }
+        public System.DateTime MatchEndUtc { get; private set; }
         
 
         public IReadOnlyDictionary<ulong, RoomPlayer> Players => players;
@@ -34,6 +38,7 @@ namespace TrollArena.Server.Room
             MaxPlayers = maxPlayers;
             roomState = RoomState.LOBBY;
             this.gameMode = gameMode;
+            MatchSessionId = System.Guid.NewGuid().ToString();
             gameModeRule = GameModeFactory.CreateGameMode(gameMode);
         }
 
@@ -149,6 +154,7 @@ namespace TrollArena.Server.Room
             }
             if(!gameModeRule.CanStart(players.Values)) return false;
             roomState = RoomState.STARTING;
+            MatchSessionId = System.Guid.NewGuid().ToString();
             matchStartTime = countDownDuration + currentServerTime;
             return true;
         }
@@ -182,7 +188,9 @@ namespace TrollArena.Server.Room
         {
             if (roomState != RoomState.STARTING) return false;
             roomState = RoomState.IN_MATCH;
+            MatchDuration = matchDuration;
             matchEndTime = matchStartTime + matchDuration;
+            MatchStartUtc = System.DateTime.UtcNow;
             return true;
         }
 
@@ -190,6 +198,7 @@ namespace TrollArena.Server.Room
         {
             if(roomState != RoomState.IN_MATCH) return false;
             roomState = RoomState.ENDED;
+            MatchEndUtc = System.DateTime.UtcNow;
             foreach (RoomPlayer player in players.Values)
             {
                 player.ViewResult();
@@ -213,6 +222,9 @@ namespace TrollArena.Server.Room
 
             matchStartTime = 0;
             matchEndTime = 0;
+            MatchDuration = 0;
+            MatchStartUtc = default;
+            MatchEndUtc = default;
 
             foreach (RoomPlayer player in players.Values)
             {
