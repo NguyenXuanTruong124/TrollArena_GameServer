@@ -20,7 +20,7 @@ namespace TrollArena.Server.Room
 
         public event Action<GameRoom> RoomStateChanged;
         public event Action<GameRoom> RoomRemoved;
-        private readonly Dictionary<string, HashSet<ulong>> returnToLobbyVotes = new();
+        //private readonly Dictionary<string, HashSet<ulong>> returnToLobbyVotes = new();
         private string assignedRoomId;
         private void Awake()
         {
@@ -146,13 +146,13 @@ namespace TrollArena.Server.Room
             bool wasHost = room.IsHost(clientId);
             room.RemovePlayer(clientId);
             clientRooms.Remove(clientId);
-            if (returnToLobbyVotes.TryGetValue(roomId, out var votes))
-            {
-                votes.Remove(clientId);
-            }
+            //if (returnToLobbyVotes.TryGetValue(roomId, out var votes))
+            //{
+            //    votes.Remove(clientId);
+            //}
             if (room.Players.Count == 0)
             {
-                returnToLobbyVotes.Remove(roomId);
+                //returnToLobbyVotes.Remove(roomId);
                 RoomRemoved?.Invoke(room);
                 rooms.Remove(roomId);
                 Debug.Log($"[ROOM WORLD] Released Room={roomId}");
@@ -232,7 +232,7 @@ namespace TrollArena.Server.Room
             bool start = room.TryStart(clientId, currentServerTime, countdownDuration);
             if (start)
             {
-                returnToLobbyVotes.Remove(room.RoomId);
+                //returnToLobbyVotes.Remove(room.RoomId);
                 return true;
             }
             return false;
@@ -322,40 +322,51 @@ namespace TrollArena.Server.Room
 
             if (room.RoomState != RoomState.ENDED)
                 return false;
-
-            if (!room.ContainsPlayer(clientId))
+            if (!room.TryReturnPlayerToLobby(clientId))
                 return false;
-
-            if (!returnToLobbyVotes.TryGetValue(room.RoomId, out var votes))
+            //if (!room.ContainsPlayer(clientId))
+            //    return false;
+            //RoomStateChanged?.Invoke(room);
+            if (room.HaveAllPlayersReturnedToLobby())
             {
-                votes = new HashSet<ulong>();
-                returnToLobbyVotes.Add(room.RoomId, votes);
+                if (room.TryReturnToLobby())
+                {
+                    RoomStateChanged?.Invoke(room);
+                    return true;
+                }
             }
+            //if (!returnToLobbyVotes.TryGetValue(room.RoomId, out var votes))
+            //{
+            //    votes = new HashSet<ulong>();
+            //    returnToLobbyVotes.Add(room.RoomId, votes);
+            //}
+            //if (!votes.Add(clientId))
+            //    return false;
+            ////votes.Add(clientId);
 
-            votes.Add(clientId);
-
-            TryCompleteReturnToLobby(room);
-
+            //TryCompleteReturnToLobby(room);
+            RoomStateChanged?.Invoke(room);
             return true;
         }
 
         private void TryCompleteReturnToLobby(GameRoom room)
         {
-            if (room == null || room.RoomState != RoomState.ENDED)
-                return;
+            if (room == null) return;
+            if (room.RoomState != RoomState.ENDED) return;
+            if (!room.HaveAllPlayersReturnedToLobby()) return;
+            if (!room.TryReturnToLobby()) return;
+            //if (!returnToLobbyVotes.TryGetValue(room.RoomId, out var votes))
+            //    return;
 
-            if (!returnToLobbyVotes.TryGetValue(room.RoomId, out var votes))
-                return;
+            //votes.RemoveWhere(clientId => !room.ContainsPlayer(clientId));
 
-            votes.RemoveWhere(clientId => !room.ContainsPlayer(clientId));
+            //if (votes.Count < room.Players.Count)
+            //    return;
 
-            if (votes.Count < room.Players.Count)
-                return;
+            //if (!room.TryReturnToLobby())
+            //    return;
 
-            if (!room.TryReturnToLobby())
-                return;
-
-            returnToLobbyVotes.Remove(room.RoomId);
+            //returnToLobbyVotes.Remove(room.RoomId);
 
             RoomStateChanged?.Invoke(room);
 

@@ -14,6 +14,7 @@ namespace TrollArena.Server.Room
         public bool IsReady => isReady;
         private PlayerTeam playerTeam;
         public PlayerTeam PlayerTeam => playerTeam;
+        public RoomPlayerPhase Phase { get; private set; }
 
         public RoomPlayer(ulong clientId, string playerId, string avatarId = "avatar_01")
         {
@@ -22,6 +23,7 @@ namespace TrollArena.Server.Room
             this.avatarId = string.IsNullOrEmpty(avatarId) ? "avatar_01" : avatarId;
             this.isReady = false;
             this.playerTeam = PlayerTeam.NONE;
+            this.Phase = RoomPlayerPhase.IN_LOBBY;
         }
 
         public void SetReady(bool isReady)
@@ -37,6 +39,15 @@ namespace TrollArena.Server.Room
         public void SetAvatarId(string newAvatarId)
         {
             this.avatarId = string.IsNullOrEmpty(newAvatarId) ? "avatar_01" : newAvatarId;
+        }
+        public void ReturnToLobby()
+        {
+            Phase = RoomPlayerPhase.IN_LOBBY;
+        }
+
+        public void ViewResult()
+        {
+            Phase = RoomPlayerPhase.VIEWING_RESULT;
         }
     }
 }

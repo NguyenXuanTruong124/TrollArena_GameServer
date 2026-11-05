@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TrollArena.ServerManager")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f61e4e9d4ab1b60e3a02a7a6b5f08aad8e587896")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f16519c1c9a0fc02df296b0837a5fe477541b1b9")]
 [assembly: System.Reflection.AssemblyProductAttribute("TrollArena.ServerManager")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TrollArena.ServerManager")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -300,7 +300,7 @@ namespace TrollArena.Server.Room
                 );
                 return;
             }
-
+            networkRoomClient.ReturnToLobbyAcceptedRpc(networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             Debug.Log(
                 $"[ROOM] Return to lobby acknowledged. RoomId={room.RoomId}, ClientId={clientId}"
             );

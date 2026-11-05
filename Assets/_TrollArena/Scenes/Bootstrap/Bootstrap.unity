@@ -260,6 +260,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gameplay.ServerMatchManager
   roomManager: {fileID: 778569098}
+  giftScoreSystem: {fileID: 1545944906}
 --- !u!4 &124403156
 Transform:
   m_ObjectHideFlags: 0

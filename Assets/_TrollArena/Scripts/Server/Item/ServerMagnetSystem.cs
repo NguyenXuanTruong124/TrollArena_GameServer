@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Shared.Combat;
 using TrollArena.Shared.Gift;
-using TrollArena.Shared.Item;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace TrollArena.Server.Item
 {
-    public class ServerMagnetSystem : NetworkBehaviour
+    public class ServerMagnetSystem : MonoBehaviour
     {
         [Header("Magnet Settings")]
         [SerializeField] private float duration = 5f;
@@ -25,24 +24,30 @@ namespace TrollArena.Server.Item
 
         [Header("Magnet Animation")]
         [SerializeField] private string magnetAnimationParameter = "IsUsingMagnet";
-
-        private readonly NetworkVariable<bool> IsMagnetActive = new(
-            false,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server
-        );
-        public bool MagnetActive => IsMagnetActive.Value;
+        public bool MagnetActive => isActive;
         public event Action MagnetFinished;
         private NetworkPlayerState playerState;
         private static readonly Dictionary<int, ServerMagnetSystem> giftClaims = new();
 
         private bool isActive;
         private float remainingTime;
+        private NetworkObject networkObject;
+        private NetworkManager networkManager;
+
+        private bool IsServer =>
+            networkManager != null && networkManager.IsServer;
+
+        private bool IsSpawned =>
+            networkObject != null && networkObject.IsSpawned;
+
+        private ulong OwnerClientId =>
+            networkObject != null ? networkObject.OwnerClientId : 0;
         public void ServerInitialize(
             ScoringGiftSpawnSystem spawnSystem,
             GiftPickupSystem pickupSystem,
             GiftNetworkBridge bridge)
         {
+            if (networkManager == null) networkManager = NetworkManager.Singleton;
             if (!IsServer) return;
             giftSpawnSystem = spawnSystem;
             giftPickupSystem = pickupSystem;
@@ -51,6 +56,11 @@ namespace TrollArena.Server.Item
         private void Awake()
         {
             playerState = GetComponent<NetworkPlayerState>();
+            networkObject = GetComponent<NetworkObject>();
+        }
+        private void Start()
+        {
+            networkManager = NetworkManager.Singleton;
         }
         private void FixedUpdate()
         {
@@ -80,7 +90,7 @@ namespace TrollArena.Server.Item
             isActive = false;
             remainingTime = 0f;
             playerState.IsUsingMagnet.Value = false;
-            IsMagnetActive.Value = false;
+            //IsMagnetActive.Value = false;
             ServerReleaseClaims();
             MagnetFinished?.Invoke();
             Debug.Log("[MAGNET] Stopped");
@@ -117,7 +127,7 @@ namespace TrollArena.Server.Item
             isActive = true;
             remainingTime = duration;
             playerState.IsUsingMagnet.Value = true;
-            IsMagnetActive.Value = true;
+            //IsMagnetActive.Value = true;
             NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
             audio?.ServerPlaySound(
                 CombatSoundType.MagnetActivate,
@@ -234,13 +244,31 @@ namespace TrollArena.Server.Item
 
             return Vector3.Distance(a, b);
         }
-        public override void OnNetworkDespawn()
+        private void OnDisable()
         {
-            if (IsServer)
+            CleanupMagnet();
+        }
+
+        private void OnDestroy()
+        {
+            CleanupMagnet();
+        }
+
+        private void CleanupMagnet()
+        {
+            if (!isActive)
+                return;
+
+            isActive = false;
+            remainingTime = 0f;
+
+            if (IsServer && playerState != null && playerState.IsSpawned)
             {
-                ServerStopMagnet();
+                playerState.IsUsingMagnet.Value = false;
             }
-            base.OnNetworkDespawn();
+
+            ServerReleaseClaims();
+            MagnetFinished?.Invoke();
         }
     }
 }

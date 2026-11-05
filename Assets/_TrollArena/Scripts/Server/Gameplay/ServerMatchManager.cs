@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using TrollArena.Server.Gift;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -9,6 +10,7 @@ namespace TrollArena.Server.Gameplay
     public class ServerMatchManager : MonoBehaviour
     {
         [SerializeField] private RoomManager roomManager;
+        [SerializeField] private GiftScoreSystem giftScoreSystem;
 
         private readonly Dictionary<string, MatchContext> matches = new();
 
@@ -78,7 +80,12 @@ namespace TrollArena.Server.Gameplay
         private void StartMatch(GameRoom room)
         {
             if (matches.ContainsKey(room.RoomId))
+            {
+                Debug.LogError(
+            $"[MATCH] Cannot start new match. " +
+            $"Old context still exists: {room.RoomId}");
                 return;
+            }
 
             MatchContext context = new MatchContext(room);
 
@@ -94,13 +101,23 @@ namespace TrollArena.Server.Gameplay
         private void EndMatch(string roomId)
         {
             if (!matches.TryGetValue(roomId, out MatchContext context))
+            {
+                Debug.LogWarning(
+            $"[MATCH CLEANUP] No context found: {roomId}");
                 return;
+            }
 
-            // Chưa despawn ở đây.
-            // Bước tiếp theo sẽ nối Item/Gift cleanup theo RoomId.
+            if (giftScoreSystem != null)
+            {
+                giftScoreSystem.ClearMatchScores(context.PlayerIds);
+            }
+            else
+            {
+                Debug.LogError("[MATCH CLEANUP] GiftScoreSystem missing.");
+            }
             matches.Remove(roomId);
 
-            Debug.Log($"[MATCH END] Room={roomId}");
+            Debug.Log($"[MATCH CLEANUP] Completed Room={roomId}");
         }
 
         public bool TryGetMatchByClient(

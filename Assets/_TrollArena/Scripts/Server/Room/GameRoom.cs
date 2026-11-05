@@ -10,11 +10,6 @@ namespace TrollArena.Server.Room
     {
         public string RoomId { get; }
         public Vector3 WorldOffset { get; private set; } = Vector3.zero;
-
-        public void SetWorldOffset(Vector3 offset)
-        {
-            WorldOffset = offset;
-        }
         public ulong HostClientId { get; private set; }
         public int MaxPlayers { get; }
         private RoomState roomState;
@@ -84,7 +79,7 @@ namespace TrollArena.Server.Room
             foreach (RoomPlayer player in players.Values)
             {
                 HostClientId = player.ClientId;
-                player.SetReady(true);
+                player.SetReady(roomState == RoomState.LOBBY && player.Phase == RoomPlayerPhase.IN_LOBBY);
                 return true;
             }
             return false;
@@ -117,7 +112,7 @@ namespace TrollArena.Server.Room
             List<RoomPlayerSnapshot> roomPlayerSnapshots = new List<RoomPlayerSnapshot>();
             foreach(RoomPlayer player in players.Values)
             {
-                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam, player.AvatarId);
+                RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam, player.AvatarId, player.Phase);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
             return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime);
@@ -162,9 +157,13 @@ namespace TrollArena.Server.Room
             ulong clientId,
             GameMode gameMode) 
         {
-            if (roomState != RoomState.LOBBY) return false;
-            if (!players.ContainsKey(clientId)) return false;
+            if (roomState != RoomState.LOBBY && roomState != RoomState.ENDED) return false;
+            if (!players.TryGetValue(clientId, out RoomPlayer host))
+                return false;
+            //if (!players.ContainsKey(clientId)) return false;
             if (!IsHost(clientId)) return false;
+            if (host.Phase != RoomPlayerPhase.IN_LOBBY)
+                return false;
             if (this.gameMode == gameMode) return false;
             IGameModeRule newRule = GameModeFactory.CreateGameMode(gameMode);
             if (newRule == null) return false;
@@ -191,6 +190,11 @@ namespace TrollArena.Server.Room
         {
             if(roomState != RoomState.IN_MATCH) return false;
             roomState = RoomState.ENDED;
+            foreach (RoomPlayer player in players.Values)
+            {
+                player.ViewResult();
+                player.SetReady(IsHost(player.ClientId));
+            }
             return true;
         }
         public void ResetReady()
@@ -204,7 +208,7 @@ namespace TrollArena.Server.Room
         public bool TryReturnToLobby()
         {
             if (roomState != RoomState.ENDED) return false;
-
+            if (!HaveAllPlayersReturnedToLobby()) return false;
             roomState = RoomState.LOBBY;
 
             matchStartTime = 0;
@@ -217,7 +221,39 @@ namespace TrollArena.Server.Room
 
             return true;
         }
+        public bool TryReturnPlayerToLobby(ulong clientId)
+        {
+            if (roomState != RoomState.ENDED)
+                return false;
 
+            if (!players.TryGetValue(clientId, out RoomPlayer player))
+                return false;
+
+            if (player.Phase == RoomPlayerPhase.IN_LOBBY)
+                return false;
+
+            player.ReturnToLobby();
+
+            Debug.Log(
+                $"[PLAY AGAIN] Player returned to lobby | " +
+                $"Room={RoomId} | Client={clientId}"
+            );
+            player.SetReady(IsHost(clientId));
+            return true;
+        }
+        public bool HaveAllPlayersReturnedToLobby()
+        {
+            if (players.Count == 0)
+                return false;
+
+            foreach (RoomPlayer player in players.Values)
+            {
+                if (player.Phase != RoomPlayerPhase.IN_LOBBY)
+                    return false;
+            }
+
+            return true;
+        }
     }
 }
 
