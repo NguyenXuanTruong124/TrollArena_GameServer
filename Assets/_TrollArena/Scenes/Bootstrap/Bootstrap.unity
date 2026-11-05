@@ -2086,7 +2086,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
   countdownDuration: 5
-  matchDuration: 70
+  matchDuration: 15
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
@@ -5022,6 +5022,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Result.MatchResultSystem
   giftScoreSystem: {fileID: 1545944906}
+  serverMatchManager: {fileID: 124403155}
 --- !u!4 &1485595398
 Transform:
   m_ObjectHideFlags: 0

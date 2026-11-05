@@ -60,7 +60,7 @@ namespace TrollArena.Server.Gameplay
                     break;
 
                 case RoomState.ENDED:
-                    EndMatch(room.RoomId);
+                    //EndMatch(room.RoomId);
                     break;
 
                 case RoomState.LOBBY:
