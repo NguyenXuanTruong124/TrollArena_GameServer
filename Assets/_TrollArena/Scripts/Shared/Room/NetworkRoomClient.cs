@@ -31,6 +31,7 @@ namespace TrollArena.Shared.Room
         public static event Action<ulong, NetworkRoomClient, GameMode> ChangeGameModeRequested;
         public static event Action<ulong, NetworkRoomClient> ReturnToLobbyRequested;
         public static event Action<ulong, string> UpdateAvatarRequested;
+        public static event Action ReturnToLobbyAccepted;
 
         public override void OnNetworkSpawn()
         {
@@ -191,6 +192,16 @@ namespace TrollArena.Shared.Room
             );
 
             ReturnToLobbyRequested?.Invoke(OwnerClientId, this);
+        }
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void ReturnToLobbyAcceptedRpc(RpcParams rpcParams = default)
+        {
+            if (!IsClient || !IsOwner)
+                return;
+
+            Debug.Log("[NETWORK ROOM] Return to lobby accepted.");
+
+            ReturnToLobbyAccepted?.Invoke();
         }
     }
 }

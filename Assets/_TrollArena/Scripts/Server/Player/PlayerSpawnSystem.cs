@@ -164,6 +164,7 @@ public class PlayerSpawnSystem : MonoBehaviour
                 break;
 
             case RoomState.ENDED:
+            case RoomState.LOBBY:
                 DespawnPlayers(room);
                 break;
         }

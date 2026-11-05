@@ -203,17 +203,18 @@ namespace TrollArena.Server.Gift
 
         private void HandlePlayerSessionRemoved(ulong clientId) 
         { 
-            RemovePlayerScore(clientId);
+            //RemovePlayerScore(clientId);
+            comboStates.Remove(clientId);
         }
 
         private void HandleRoomStateChanged(GameRoom room)
         {
-            if (room == null || room.RoomState != RoomState.ENDED) return;
-            foreach(RoomPlayer roomPlayer in room.Players.Values)
-            {
-                if(roomPlayer == null) continue;
-                RemovePlayerScore(roomPlayer.ClientId);
-            }
+            //if (room == null || room.RoomState != RoomState.ENDED) return;
+            //foreach(RoomPlayer roomPlayer in room.Players.Values)
+            //{
+            //    if(roomPlayer == null) continue;
+            //    RemovePlayerScore(roomPlayer.ClientId);
+            //}
         }
 
         public bool TryGetTeamScore(
@@ -242,6 +243,17 @@ namespace TrollArena.Server.Gift
             PlayerCarrySystem carrySystem)
         {
             return 0f;
+        }
+
+        public void ClearMatchScores(IEnumerable<ulong> clientIds)
+        {
+            if (clientIds == null)
+                return;
+
+            foreach (ulong clientId in clientIds)
+            {
+                RemovePlayerScore(clientId);
+            }
         }
     }
 }
