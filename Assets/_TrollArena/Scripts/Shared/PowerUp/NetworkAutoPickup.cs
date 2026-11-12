@@ -13,8 +13,7 @@ namespace TrollArena.Shared.Item
 
         public PowerUpDefinition Definition => definition;
 
-        public static event Func<NetworkAutoPickup, NetworkPlayerState, bool>
-            ServerPickupRequested;
+        public static event Func<NetworkAutoPickup, NetworkPlayerState, bool> ServerPickupRequested;
 
         private bool consumed;
 
@@ -40,8 +39,7 @@ namespace TrollArena.Shared.Item
                 return;
             }
 
-            NetworkPlayerState player =
-                other.GetComponentInParent<NetworkPlayerState>();
+            NetworkPlayerState player = other.GetComponentInParent<NetworkPlayerState>();
 
             if (player == null ||
                 !player.IsSpawned ||
@@ -55,7 +53,11 @@ namespace TrollArena.Shared.Item
 
             // Server xử lý hiệu ứng thông qua event.
             var handlers = ServerPickupRequested;
-
+            Debug.Log(
+    $"[PICKUP DEBUG] Item={definition.name} | " +
+    $"Handlers={handlers?.GetInvocationList().Length ?? 0} | " +
+    $"Player={player.OwnerClientId}"
+);
             if (handlers == null)
             {
                 Debug.LogError(

@@ -64,7 +64,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 259486498
+  GlobalObjectIdHash: 1338852137
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -208,6 +208,11 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   IsUsingMagnet:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  IsShieldActive:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -501,6 +506,8 @@ MonoBehaviour:
   iceGunGiftPrefab: {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
   bombGiftPrefab: {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
   speedUpPrefab: {fileID: 5362963633044486452, guid: c2752ccd2e09d96469c5cb466d5fcf09, type: 3}
+  healthBuffPrefab: {fileID: 4138719422310812336, guid: f3100e64ddd19ff42a2c3b28dfc32084, type: 3}
+  shieldBuffPrefab: {fileID: 7244732749270688034, guid: 42aca355fd917e649a969e8028b80be1, type: 3}
 --- !u!114 &-4413113944692556880
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -542,7 +549,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8bc8c1a9a302d824aac22a04f97764c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerMagnetSystem
-  ShowTopMostFoldoutHeaderGroup: 1
   duration: 5
   radius: 6
   pullSpeed: 8

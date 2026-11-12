@@ -575,10 +575,6 @@ namespace TrollArena.Shared.Item
 
             trap.Spawn();
             NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
-//            GetComponent<AudioSource>()?.ServerPlaySound(
-//    CombatSoundType.TrapPlace,
-//    hit.point
-//);
             Debug.Log(
                 $"[TRAP] Placed. " +
                 $"Owner={OwnerClientId}, " +
@@ -627,8 +623,7 @@ namespace TrollArena.Shared.Item
                 Quaternion.identity
             );
 
-            NetworkBananaTrap bananaTrap =
-                banana.GetComponent<NetworkBananaTrap>();
+            NetworkBananaTrap bananaTrap = banana.GetComponent<NetworkBananaTrap>();
 
             if (bananaTrap == null)
             {
@@ -707,13 +702,13 @@ namespace TrollArena.Shared.Item
 
             foreach (Collider hit in hits)
             {
-                NetworkPlayerState target =
-                    hit.GetComponentInParent<NetworkPlayerState>();
+                NetworkPlayerState target = hit.GetComponentInParent<NetworkPlayerState>();
 
                 if (target == null ||
                     target == attackerState ||
                     !target.IsSpawned ||
-                    !target.IsAlive.Value)
+                    !target.IsAlive.Value ||
+                    target.IsShieldActive.Value)
                     continue;
 
                 Vector3 direction =
@@ -772,8 +767,7 @@ namespace TrollArena.Shared.Item
 
             if (applied)
             {
-                NetworkPlayerCombatAnimation targetAnimation =
-                    closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
+                NetworkPlayerCombatAnimation targetAnimation = closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
 
                 targetAnimation?.ServerPlayHit();
                 GiftNetworkHandler depositHandler = FindFirstObjectByType<GiftNetworkHandler>();
@@ -909,9 +903,6 @@ namespace TrollArena.Shared.Item
             if (playerState == null || !playerState.IsAlive.Value || playerState.IsStunned.Value || playerState.IsInForcedMovement) return false;
 
             if (!magnetSystem.ServerActivateMagnet()) return false;
-
-            if (!magnetSystem.ServerActivateMagnet())
-                return false;
 
             Debug.Log($"[MAGNET] Started | Player={OwnerClientId}");
 
