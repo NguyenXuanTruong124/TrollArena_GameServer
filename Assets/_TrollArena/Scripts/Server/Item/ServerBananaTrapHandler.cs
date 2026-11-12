@@ -24,18 +24,16 @@ namespace TrollArena.Server.Item
                 isTriggered)
                 return;
 
-            ServerPlayerMovement movement =
-                other.GetComponentInParent<ServerPlayerMovement>();
+            ServerPlayerMovement movement = other.GetComponentInParent<ServerPlayerMovement>();
 
-            if (movement == null)
-                return;
+            if (movement == null) return;
 
-            NetworkPlayerState playerState =
-                movement.GetComponent<NetworkPlayerState>();
+            NetworkPlayerState playerState = movement.GetComponent<NetworkPlayerState>();
 
             if (playerState == null ||
                 !playerState.IsAlive.Value ||
-                playerState.IsInForcedMovement)
+                playerState.IsInForcedMovement ||
+                playerState.IsShieldActive.Value)
                 return;
 
             if (movement.OwnerClientId ==

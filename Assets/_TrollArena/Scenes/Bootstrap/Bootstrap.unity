@@ -4157,6 +4157,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Result.MatchResultNetworkHandler
   roomManager: {fileID: 778569098}
   matchResultSystem: {fileID: 1485595397}
+  backendUrl: https://api-capstone-mini.kaelvercula.me/
+  serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &1328205855
 Transform:
   m_ObjectHideFlags: 0
@@ -7669,6 +7671,16 @@ MonoBehaviour:
   - itemName: SpeedUp
     rarity: 0
     prefab: {fileID: 5362963633044486452, guid: c2752ccd2e09d96469c5cb466d5fcf09, type: 3}
+    spawnWeight: 30
+    maxActive: 2
+  - itemName: Shield
+    rarity: 0
+    prefab: {fileID: 7244732749270688034, guid: 42aca355fd917e649a969e8028b80be1, type: 3}
+    spawnWeight: 30
+    maxActive: 2
+  - itemName: Health
+    rarity: 0
+    prefab: {fileID: 4138719422310812336, guid: f3100e64ddd19ff42a2c3b28dfc32084, type: 3}
     spawnWeight: 30
     maxActive: 2
   maxItemsOnMap: 5

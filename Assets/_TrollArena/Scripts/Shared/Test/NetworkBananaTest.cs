@@ -32,7 +32,11 @@ namespace TrollArena.Client.Test
         [SerializeField] private NetworkObject bombGiftPrefab;
         [Header("Speed Up Test")]
         [SerializeField] private NetworkObject speedUpPrefab;
+        [Header("Health Buff Test")]
+        [SerializeField] private NetworkObject healthBuffPrefab;
 
+        [Header("Shield Buff Test")]
+        [SerializeField] private NetworkObject shieldBuffPrefab;
         private void Update()
         {
             if (!IsOwner || !IsSpawned || Keyboard.current == null) return;
@@ -71,6 +75,14 @@ namespace TrollArena.Client.Test
             if (Keyboard.current.pKey.wasPressedThisFrame)
             {
                 SpawnSpeedUpTestRpc();
+            }
+            if (Keyboard.current.jKey.wasPressedThisFrame)
+            {
+                SpawnHealthBuffTestRpc();
+            }
+            if (Keyboard.current.kKey.wasPressedThisFrame)
+            {
+                SpawnShieldBuffTestRpc();
             }
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
@@ -379,6 +391,44 @@ namespace TrollArena.Client.Test
                 $"[BOMB TEST] Bomb Pickup spawned | " +
                 $"Player={OwnerClientId} | Position={spawnPosition}"
             );
+        }
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnHealthBuffTestRpc()
+        {
+            ServerSpawnBuffForTest(healthBuffPrefab, "HEALTH");
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnShieldBuffTestRpc()
+        {
+            ServerSpawnBuffForTest(shieldBuffPrefab, "SHIELD");
+        }
+
+        private void ServerSpawnBuffForTest(NetworkObject prefab, string buffName)
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            if (prefab == null)
+            {
+                Debug.LogError($"[{buffName} TEST] Prefab is null");
+                return;
+            }
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 spawnPosition = transform.position
+                + forward * spawnDistance
+                + Vector3.up * 0.5f;
+
+            NetworkObject buff = Instantiate(prefab, spawnPosition, Quaternion.identity);
+            buff.Spawn();
+
+            Debug.Log($"[{buffName} TEST] Spawned | Player={OwnerClientId} | Position={spawnPosition}");
         }
     }
 }
