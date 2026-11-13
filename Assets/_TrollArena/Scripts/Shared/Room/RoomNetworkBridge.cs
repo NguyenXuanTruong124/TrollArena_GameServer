@@ -8,7 +8,7 @@ namespace TrollArena.Shared.Room
     {
         public static event Action<RoomStateSnapshot> OnRoomStateChanged;
         public static event Action<RoomNetworkBridge> BridgeSpawned;
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void RoomStateUpdatedRpc(
             RoomStateSnapshot stateSnapshot,
             RpcParams rpcParams = default)

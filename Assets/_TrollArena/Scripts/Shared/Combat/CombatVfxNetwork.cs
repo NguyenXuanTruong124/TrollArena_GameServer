@@ -37,14 +37,14 @@ namespace TrollArena.Shared.Combat
             PlayerHitRpc(position);
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void BombExplosionRpc(Vector3 position)
         {
             Debug.Log($"[VFX RPC] Bomb explosion received at {position}");
             CombatVfxEvents.RaiseBombExplosion(position);
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayerHitRpc(Vector3 position)
         {
             Debug.Log($"[VFX RPC] Player hit received at {position}");
@@ -59,7 +59,7 @@ namespace TrollArena.Shared.Combat
             GunFireRpc(position);
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void GunFireRpc(Vector3 position)
         {
             CombatAudioEvents.RaiseGunFire(position);
@@ -73,7 +73,7 @@ namespace TrollArena.Shared.Combat
             PlayerDeathRpc(position);
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayerDeathRpc(Vector3 position)
         {
             CombatAudioEvents.RaisePlayerDeath(position);

@@ -26,7 +26,7 @@ namespace TrollArena.Shared.Combat
             PlaySoundRpc(sound, position);
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlaySoundRpc(
             CombatSoundType sound,
             Vector3 position)

@@ -64,7 +64,7 @@ namespace TrollArena.Shared.Room
             CreateRoomRequested?.Invoke(OwnerClientId, this, gameMode);
         }
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void CreateRoomResultRpc(
             string roomId,
             RpcParams rpcParams = default)
@@ -78,7 +78,7 @@ namespace TrollArena.Shared.Room
 
             RoomCreated?.Invoke(roomId);
         }
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void CreateRoomFailedRpc(
     string error,
     RpcParams rpcParams = default)
@@ -97,7 +97,7 @@ namespace TrollArena.Shared.Room
 
             JoinRoomRequested?.Invoke(OwnerClientId, roomId, this);
         }
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void JoinRoomFailedRpc(
     string error,
     RpcParams rpcParams = default)
@@ -105,7 +105,7 @@ namespace TrollArena.Shared.Room
             Debug.LogWarning($"[ROOM] Join failed: {error}");
             RoomJoinFailed?.Invoke(error);
         }
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void JoinRoomResultRpc(
             string roomId,
             RpcParams rpcParams = default)
@@ -128,7 +128,7 @@ namespace TrollArena.Shared.Room
             LeaveRoomRequested?.Invoke(OwnerClientId, this);
         }
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void LeaveRoomResultRpc(
             RpcParams rpcParams = default)
         {
@@ -152,7 +152,7 @@ namespace TrollArena.Shared.Room
             SetPlayerReadyRequested?.Invoke(OwnerClientId, isReady, this);
         }
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void SetPlayerReadyResultRpc(
             bool isReady,
             RpcParams rpcParams = default)
@@ -193,7 +193,7 @@ namespace TrollArena.Shared.Room
 
             ReturnToLobbyRequested?.Invoke(OwnerClientId, this);
         }
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void ReturnToLobbyAcceptedRpc(RpcParams rpcParams = default)
         {
             if (!IsClient || !IsOwner)

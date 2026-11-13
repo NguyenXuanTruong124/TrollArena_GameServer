@@ -104,7 +104,7 @@ namespace TrollArena.Shared.Player
             float speedMultiplier,
             float duration)
         {
-            MovementSpeedMultiplier.Value = Mathf.Clamp01(speedMultiplier);
+            slowMultiplier = Mathf.Clamp01(speedMultiplier);
 
             IsSlowed.Value = true;
             ServerRefreshMovementSpeed();
@@ -310,7 +310,7 @@ namespace TrollArena.Shared.Player
                 $"[SHIELD] Expired | Player={OwnerClientId}"
             );
         }
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         public void PlayHealEffectRpc()
         {
             HealEffectReceived?.Invoke(this);

@@ -23,7 +23,7 @@ namespace TrollArena.Shared.Player
             PlayHitRpc();
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayPunchRpc()
         {
             Debug.Log(
@@ -33,7 +33,7 @@ namespace TrollArena.Shared.Player
             PunchReceived?.Invoke();
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayHitRpc()
         {
             Debug.Log(
