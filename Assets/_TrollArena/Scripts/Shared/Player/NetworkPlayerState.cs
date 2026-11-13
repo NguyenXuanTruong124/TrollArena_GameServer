@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -77,6 +78,8 @@ namespace TrollArena.Shared.Player
         private float slowMultiplier = 1f;
         [Header("Shield")]
         private Coroutine shieldCoroutine;
+
+        public static event Action<NetworkPlayerState> HealEffectReceived;
         public void ServerSetMovementPhase(ForcedMovementPhase phase)
         {
             if (!IsServer) return;
@@ -306,6 +309,11 @@ namespace TrollArena.Shared.Player
             Debug.Log(
                 $"[SHIELD] Expired | Player={OwnerClientId}"
             );
+        }
+        [Rpc(SendTo.ClientsAndHost)]
+        public void PlayHealEffectRpc()
+        {
+            HealEffectReceived?.Invoke(this);
         }
     }
 }
