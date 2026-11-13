@@ -114,7 +114,7 @@ namespace TrollArena.Shared.Player
             PlayPickupRpc();
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayPickupRpc()
         {
             PickupAnimationRequested?.Invoke();
@@ -178,7 +178,7 @@ namespace TrollArena.Shared.Player
             CancelPickupRpc();
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void CancelPickupRpc()
         {
             PickupCancelled?.Invoke();

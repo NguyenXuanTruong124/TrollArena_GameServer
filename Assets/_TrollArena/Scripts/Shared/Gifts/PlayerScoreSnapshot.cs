@@ -10,6 +10,8 @@ namespace TrollArena.Shared.Gift
         private int totalScore;
         public int TotalScore => totalScore;
 
+        public PlayerScoreSnapshot() { }
+
         public PlayerScoreSnapshot(ulong clientId, int totalScore)
         {
             this.clientId = clientId;

@@ -37,6 +37,15 @@ namespace TrollArena.Client.Test
 
         [Header("Shield Buff Test")]
         [SerializeField] private NetworkObject shieldBuffPrefab;
+        private bool CanDebugSpawn()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            return IsServer && IsSpawned;
+#else
+            return false;
+#endif
+        }
+
         private void Update()
         {
             if (!IsOwner || !IsSpawned || Keyboard.current == null) return;
@@ -88,6 +97,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnSpeedUpTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -127,6 +138,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server)]
         private void SpawnBananaGiftRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (bananaGiftPrefab == null)
             {
                 Debug.LogError("[BANANA TEST] Prefab is null");
@@ -155,6 +168,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server)]
         private void SpawnTrapRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (trapPrefab == null)
             {
                 Debug.LogError("[TRAP TEST] Trap prefab is null");
@@ -220,6 +235,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server)]
         private void SpawnGloveGiftRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -256,6 +273,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnThunderTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (!IsServer || thunderGiftPrefab == null)
                 return;
 
@@ -277,6 +296,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnMagnetTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -315,6 +336,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnIceGunTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -353,6 +376,8 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnBombTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
             Debug.Log(
@@ -395,12 +420,16 @@ namespace TrollArena.Client.Test
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnHealthBuffTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             ServerSpawnBuffForTest(healthBuffPrefab, "HEALTH");
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
         private void SpawnShieldBuffTestRpc()
         {
+            if (!CanDebugSpawn()) return;
+
             ServerSpawnBuffForTest(shieldBuffPrefab, "SHIELD");
         }
 

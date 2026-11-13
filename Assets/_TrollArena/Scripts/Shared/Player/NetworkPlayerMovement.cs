@@ -73,7 +73,7 @@ namespace TrollArena.Shared.Player
             lastReceivedInputSequence = sequence;
         }
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void ServerMovementStateResultRpc(
             ServerMovementState serverMovementState,
             RpcParams rpcParams = default)
@@ -81,7 +81,7 @@ namespace TrollArena.Shared.Player
             ServerMovementStateReceived?.Invoke(serverMovementState);
         }
 
-        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable)]
+        [Rpc(SendTo.NotOwner, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
         public void RemoteMovementStateRpc(RemoteMovementSnapshot snapshot)
         {
             if (IsOwner) return;
@@ -139,7 +139,7 @@ namespace TrollArena.Shared.Player
             RespawnTeleportRpc(position, rotation, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 
-        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Reliable)]
+        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Server)]
         private void RespawnTeleportRpc(
             Vector3 position,
             Quaternion rotation,
@@ -200,7 +200,8 @@ namespace TrollArena.Shared.Player
 
         [Rpc(
             SendTo.SpecifiedInParams,
-            Delivery = RpcDelivery.Reliable
+            Delivery = RpcDelivery.Reliable,
+            InvokePermission = RpcInvokePermission.Server
         )]
         private void ForcedMovementBeginRpc(
             uint epoch,
@@ -227,7 +228,8 @@ namespace TrollArena.Shared.Player
 
         [Rpc(
             SendTo.SpecifiedInParams,
-            Delivery = RpcDelivery.Reliable
+            Delivery = RpcDelivery.Reliable,
+            InvokePermission = RpcInvokePermission.Server
         )]
         private void ForcedMovementEndRpc(
             uint epoch,
@@ -263,7 +265,8 @@ namespace TrollArena.Shared.Player
 
         [Rpc(
             SendTo.SpecifiedInParams,
-            Delivery = RpcDelivery.Reliable
+            Delivery = RpcDelivery.Reliable,
+            InvokePermission = RpcInvokePermission.Server
         )]
         private void ForcedMovementReleasedRpc(
             uint epoch,

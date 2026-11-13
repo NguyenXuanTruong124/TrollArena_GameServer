@@ -1,5 +1,6 @@
 ﻿using TrollArena.Shared.Player;
 using Unity.Netcode;
+using TrollArena.Shared.Item;
 using UnityEngine;
 
 namespace TrollArena.Server.Item
@@ -10,18 +11,21 @@ namespace TrollArena.Server.Item
         [SerializeField] private float stunDuration = 5f;
 
         private NetworkObject networkObject;
-        private ulong ownerClientId;
+        private NetworkTrap trap;
         private bool activated;
 
         private void Awake()
         {
             networkObject = GetComponent<NetworkObject>();
+            trap = GetComponent<NetworkTrap>();
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (NetworkManager.Singleton == null ||
-                !NetworkManager.Singleton.IsServer)
+                !NetworkManager.Singleton.IsServer ||
+                networkObject == null || !networkObject.IsSpawned ||
+                trap == null || trap.ownerClientId.Value == ulong.MaxValue)
             {
                 return;
             }
@@ -35,7 +39,7 @@ namespace TrollArena.Server.Item
                 return;
 
             // Không dính trap của chính mình
-            if (health.OwnerClientId == ownerClientId)
+            if (health.OwnerClientId == trap.ownerClientId.Value)
                 return;
             if (activated)
                 return;
@@ -55,7 +59,7 @@ namespace TrollArena.Server.Item
 
             Debug.Log(
                 $"[TRAP] Activated. " +
-                $"Owner={ownerClientId}, " +
+                $"Owner={trap.ownerClientId.Value}, " +
                 $"Victim={health.OwnerClientId}, " +
                 $"Freeze={stunDuration}s"
             );

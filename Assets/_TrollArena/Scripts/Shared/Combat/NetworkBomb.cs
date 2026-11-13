@@ -311,7 +311,7 @@ namespace TrollArena.Shared.Combat
         }
 
 
-        [Rpc(SendTo.Everyone)]
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void SetVisualRpc(bool visible)
         {
             SetVisual(visible);

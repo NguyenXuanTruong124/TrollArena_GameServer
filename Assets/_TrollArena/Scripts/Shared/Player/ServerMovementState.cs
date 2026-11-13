@@ -14,6 +14,8 @@ namespace TrollArena.Shared.Player
         private float verticalVelocity;
         public float VerticalVelocity => verticalVelocity;
 
+        public ServerMovementState() { }
+
         public ServerMovementState(Vector3 position, Quaternion rotation, uint lastProcessedInputSequence, float verticalVelocity)
         {
             this.position = position;

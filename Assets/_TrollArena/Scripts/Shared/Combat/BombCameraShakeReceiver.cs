@@ -7,7 +7,7 @@ namespace TrollArena.Shared.Combat
     {
         public static event Action<float, float> CameraShakeRequested;
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void TriggerCameraShakeRpc(
             float intensity,
             float duration,

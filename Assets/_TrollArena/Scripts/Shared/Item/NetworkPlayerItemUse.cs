@@ -87,7 +87,7 @@ namespace TrollArena.Shared.Item
         )]
         public void UseEquippedItemRpc(Vector3 aimPoint)
         {
-            if (!IsServer)
+            if (!IsServer || !IsFiniteAimPoint(aimPoint))
                 return;
 
             ItemType equippedItem =
@@ -123,7 +123,7 @@ namespace TrollArena.Shared.Item
         )]
         public void StartBombCookRpc(Vector3 aimPoint)
         {
-            if (!IsServer)
+            if (!IsServer || !IsFiniteAimPoint(aimPoint))
                 return;
 
             ServerStartBombCook(aimPoint);
@@ -234,12 +234,19 @@ namespace TrollArena.Shared.Item
         )]
         public void ThrowBombRpc(Vector3 aimPoint)
         {
-            if (!IsServer)
+            if (!IsServer || !IsFiniteAimPoint(aimPoint))
                 return;
 
             ServerThrowBomb(aimPoint);
         }
 
+
+        private static bool IsFiniteAimPoint(Vector3 aimPoint)
+        {
+            return float.IsFinite(aimPoint.x)
+                && float.IsFinite(aimPoint.y)
+                && float.IsFinite(aimPoint.z);
+        }
 
         private void ServerThrowBomb(Vector3 aimPoint)
         {
@@ -365,7 +372,7 @@ namespace TrollArena.Shared.Item
             activeBomb = null;
         }
 
-        [Rpc(SendTo.Owner)]
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         private void BombCookStartedRpc(ulong bombNetworkObjectId)
         {
             if (findBombCoroutine != null)
@@ -411,7 +418,7 @@ namespace TrollArena.Shared.Item
             findBombCoroutine = null;
         }
 
-        [Rpc(SendTo.Owner)]
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         private void BombCookEndedRpc()
         {
             if (findBombCoroutine != null)
@@ -863,7 +870,7 @@ namespace TrollArena.Shared.Item
                 $"Targets={affectedCount}"
             );
         }
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayThunderVfxRpc(Vector3 targetPosition)
         {
             if (lightningVfxPrefab == null)
@@ -942,7 +949,7 @@ namespace TrollArena.Shared.Item
             PlayBombThrowAnimationRpc();
         }
 
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayBombThrowAnimationRpc()
         {
             BombThrowAnimationReceived?.Invoke();

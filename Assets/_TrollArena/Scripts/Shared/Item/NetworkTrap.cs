@@ -11,12 +11,25 @@ namespace TrollArena.Shared.Item
                 NetworkVariableWritePermission.Server
             );
 
+        private ulong pendingOwnerClientId = ulong.MaxValue;
+
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            if (IsServer)
+                ownerClientId.Value = pendingOwnerClientId;
+        }
+
         public void ServerInitialize(ulong ownerClientId)
         {
-            if (!IsServer)
+            // NGO initializes IsServer during spawn, not Instantiate.
+            if (Unity.Netcode.NetworkManager.Singleton == null ||
+                !Unity.Netcode.NetworkManager.Singleton.IsServer)
                 return;
 
-            this.ownerClientId.Value = ownerClientId;
+            pendingOwnerClientId = ownerClientId;
+            if (IsSpawned && IsServer)
+                this.ownerClientId.Value = ownerClientId;
         }
     }
 }
