@@ -39,7 +39,10 @@ namespace TrollArena.Server.Item
                 case PowerUpType.Heal:
                     NetworkPlayerHealth playerHealth = player.GetComponent<NetworkPlayerHealth>();
                     if (playerHealth == null) return false;
-                    return playerHealth.ServerHealth((int)definition.value);
+                    bool healed = playerHealth.ServerHealth((int)definition.value);
+                    if (!healed) return false;
+                    player.PlayHealEffectRpc();
+                    return true;
 
                 case PowerUpType.Shield:
                     return player.ServerActiveShield(
