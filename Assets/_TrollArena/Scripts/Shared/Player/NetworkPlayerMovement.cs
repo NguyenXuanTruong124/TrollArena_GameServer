@@ -7,15 +7,22 @@ namespace TrollArena.Shared.Player
 {
     public class NetworkPlayerMovement : NetworkBehaviour
     {
+        private const int MaxPendingServerInputs = 16;
+        private const uint MaxFutureSequenceLead = 32;
+        private const float RejectionLogInterval = 2f;
+
         private readonly Queue<MovementInputCommand> serverInputQueue = new();
         private uint lastProcessedInputSequence;
         private uint lastReceivedInputSequence;
+        private float nextRejectionLogTime;
+        private int suppressedRejectionCount;
         public event Action<ServerMovementState> ServerMovementStateReceived;
         public event Action<RemoteMovementSnapshot> RemoteMovementStateReceived;
         private NetworkPlayerState playerState;
         private bool waitingForRespawnAck;
         private uint minimumAcceptedSequence;
         private bool forcedMovementLocked;
+        private bool forcedMovementEndSent;
         private uint movementEpoch;
         public bool IsForcedMovementLocked => forcedMovementLocked;
         public uint MovementEpoch => movementEpoch;
@@ -53,16 +60,63 @@ namespace TrollArena.Shared.Player
             uint epoch)
         {
             if (!IsServer) return;
-            if (waitingForRespawnAck) return;
-            if (forcedMovementLocked) return;
-            if (epoch != movementEpoch) return;
-            if (playerState == null || !playerState.IsAlive.Value) return;
+            if (waitingForRespawnAck)
+            {
+                LogRejectedInput("waiting for respawn acknowledgement");
+                return;
+            }
+            if (forcedMovementLocked)
+            {
+                LogRejectedInput("forced movement is active");
+                return;
+            }
+            if (epoch != movementEpoch)
+            {
+                LogRejectedInput("movement epoch mismatch");
+                return;
+            }
+            if (playerState == null || !playerState.IsAlive.Value)
+            {
+                LogRejectedInput("player is not alive");
+                return;
+            }
 
-            if (sequence <= minimumAcceptedSequence) return;
+            uint sequenceFloor = Math.Max(
+                minimumAcceptedSequence,
+                Math.Max(lastReceivedInputSequence, lastProcessedInputSequence));
 
-            if (sequence <= lastReceivedInputSequence) return;
-            if (!float.IsFinite(input.x) || !float.IsFinite(input.y)) return;
-            if (sequence <= lastProcessedInputSequence) return;
+            if (sequence <= sequenceFloor)
+            {
+                LogRejectedInput("duplicate or stale sequence");
+                return;
+            }
+            uint sequenceWindowBase = Math.Max(
+                minimumAcceptedSequence,
+                lastProcessedInputSequence);
+
+            if (sequence - sequenceWindowBase > MaxFutureSequenceLead)
+            {
+                // Rebase after a long packet-loss gap without simulating the
+                // rejected command. This prevents a valid client from being
+                // permanently locked outside the future-sequence window.
+                serverInputQueue.Clear();
+                minimumAcceptedSequence = sequence;
+                lastReceivedInputSequence = sequence;
+                LogRejectedInput("sequence is too far ahead");
+                return;
+            }
+            if (!float.IsFinite(input.x) || !float.IsFinite(input.y))
+            {
+                LogRejectedInput("input is not finite");
+                return;
+            }
+            if (serverInputQueue.Count >= MaxPendingServerInputs)
+            {
+                // Drop the newest command. Keeping the existing FIFO preserves
+                // deterministic ordering and bounds memory under RPC floods.
+                LogRejectedInput("pending input queue is full");
+                return;
+            }
 
             Vector2 validatedInput = Vector2.ClampMagnitude(input, 1f);
 
@@ -71,6 +125,22 @@ namespace TrollArena.Shared.Player
             serverInputQueue.Enqueue(command);
 
             lastReceivedInputSequence = sequence;
+        }
+
+        private void LogRejectedInput(string reason)
+        {
+            if (!IsServer) return;
+
+            suppressedRejectionCount++;
+            if (Time.unscaledTime < nextRejectionLogTime) return;
+
+            Debug.LogWarning(
+                $"[MOVEMENT] Rejected input | Client={OwnerClientId} | " +
+                $"Reason={reason} | Suppressed={suppressedRejectionCount - 1} | " +
+                $"Pending={serverInputQueue.Count}");
+
+            suppressedRejectionCount = 0;
+            nextRejectionLogTime = Time.unscaledTime + RejectionLogInterval;
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
@@ -113,11 +183,14 @@ namespace TrollArena.Shared.Player
             {
                 serverInputQueue.Clear();
                 lastReceivedInputSequence = 0;
+                nextRejectionLogTime = 0f;
+                suppressedRejectionCount = 0;
             }
             waitingForRespawnAck = false;
             minimumAcceptedSequence = 0;
             lastProcessedInputSequence = 0;
             forcedMovementLocked = false;
+            forcedMovementEndSent = false;
             movementEpoch = 0;
             base.OnNetworkDespawn();
         }
@@ -128,6 +201,8 @@ namespace TrollArena.Shared.Player
 
             waitingForRespawnAck = true;
             serverInputQueue.Clear();
+            forcedMovementLocked = false;
+            forcedMovementEndSent = false;
         }
 
         public void ServerRequestRespawnTeleport(
@@ -147,6 +222,9 @@ namespace TrollArena.Shared.Player
         {
             if (!IsOwner) return;
 
+            forcedMovementLocked = false;
+            forcedMovementEndSent = false;
+            ForcedMovementReleased?.Invoke();
             RespawnTeleportReceived?.Invoke(position, rotation);
         }
 
@@ -190,6 +268,7 @@ namespace TrollArena.Shared.Player
             if (forcedMovementLocked) return;
 
             forcedMovementLocked = true;
+            forcedMovementEndSent = false;
             movementEpoch++;
             minimumAcceptedSequence = Math.Max(lastReceivedInputSequence, lastProcessedInputSequence);
             serverInputQueue.Clear();
@@ -223,6 +302,7 @@ namespace TrollArena.Shared.Player
             if (!IsServer || !IsSpawned) return;
             if (!forcedMovementLocked)return;
             serverInputQueue.Clear();
+            forcedMovementEndSent = true;
             ForcedMovementEndRpc(movementEpoch, position, rotation, verticalVelocity, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 
@@ -258,8 +338,15 @@ namespace TrollArena.Shared.Player
         {
             if (!IsServer || !forcedMovementLocked) return;
             if (epoch != movementEpoch) return;
+            if (!forcedMovementEndSent)
+            {
+                LogRejectedInput("forced movement acknowledgement arrived before server end");
+                return;
+            }
+            minimumAcceptedSequence = Math.Max(minimumAcceptedSequence, lastReceivedInputSequence);
             serverInputQueue.Clear();
             forcedMovementLocked = false;
+            forcedMovementEndSent = false;
             ForcedMovementReleasedRpc(epoch, RpcTarget.Single(OwnerClientId, RpcTargetUse.Temp));
         }
 

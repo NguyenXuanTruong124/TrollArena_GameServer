@@ -27,10 +27,14 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     private uint lastProcessedInputSequence;
     private const float RemoteSnapshotRate = 20f;
     private const float RemoteSnapshotInterval = 1f / RemoteSnapshotRate;
+    private const int MaxMovementStepsPerFixedUpdate = 4;
+    private const int MaxStoredMovementTicks = 12;
+    private const double MovementBudgetEpsilon = 0.000001d;
     private NetworkPlayerState playerState;
     private NetworkPlayerStamina playerStamina;
 
     private float remoteSnapshotAccumulator;
+    private double movementSimulationBudget;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
@@ -38,6 +42,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         playerStamina = GetComponent<NetworkPlayerStamina>();
         lastProcessedInputSequence = 0;
         remoteSnapshotAccumulator = 0f;
+        movementSimulationBudget = 0d;
 
     }
     public override void OnNetworkSpawn()
@@ -61,6 +66,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         {
             networkMovement.RespawnAcknowledged -= HandleRespawnAck;
         }
+        movementSimulationBudget = 0d;
 
         base.OnNetworkDespawn();
     }
@@ -68,6 +74,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     private void HandleRespawnAck()
     {
         lastProcessedInputSequence = networkMovement.LastAcceptedInputSequence;
+        movementSimulationBudget = 0d;
 
         Debug.Log(
             $"[RESPAWN] ACK received | ClientId={OwnerClientId} | " +
@@ -97,11 +104,20 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         }
         if (playerState != null && playerState.IsInForcedMovement)
         {
+            movementSimulationBudget = 0d;
             UpdateForcedMovement();
             SendOwnerAuthoritativeState();
         }
-        else if (!networkMovement.IsForcedMovementLocked)
+        else if (networkMovement.IsForcedMovementLocked ||
+                 networkMovement.IsWaitingForRespawnAck)
         {
+            movementSimulationBudget = 0d;
+        }
+        else
+        {
+            movementSimulationBudget = System.Math.Min(
+                movementSimulationBudget + Time.fixedDeltaTime,
+                MovementConstants.TickDeltaTime * MaxStoredMovementTicks);
             ProcessPendingInputs();
         }
 
@@ -197,8 +213,15 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         if (networkMovement.IsWaitingForRespawnAck) return;
         bool processedAnyInput = false;
 
-        while (networkMovement.TryDequeueServerInput(out MovementInputCommand command))
+        int examinedInputs = 0;
+        int simulatedSteps = 0;
+
+        while (examinedInputs < MaxMovementStepsPerFixedUpdate &&
+               simulatedSteps < MaxMovementStepsPerFixedUpdate &&
+               movementSimulationBudget + MovementBudgetEpsilon >= MovementConstants.TickDeltaTime &&
+               networkMovement.TryDequeueServerInput(out MovementInputCommand command))
         {
+            examinedInputs++;
             if (playerState != null && !playerState.IsAlive.Value) continue;
             if (!MovementInputValidator.TryValidate(command.Input, out Vector2 validatedInput))
             {
@@ -223,6 +246,10 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
             MovementSpeedRule.ApplyMovementSpeedRule(validatedInput, command.SprintRequested, isStunned, stateSpeedMultiplier, hasStamina, out float finalSpeedMultiplier, out bool isSprinting);
             
             simulation.Simulate(validatedInput, MovementConstants.TickDeltaTime, finalSpeedMultiplier, jumpPressed);
+            movementSimulationBudget = System.Math.Max(
+                0d,
+                movementSimulationBudget - MovementConstants.TickDeltaTime);
+            simulatedSteps++;
             if (playerStamina != null)
             {
                 if (isSprinting)
@@ -283,6 +310,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         if (!IsServer || !IsSpawned) return;
 
         networkMovement.ServerPrepareRespawn();
+        movementSimulationBudget = 0d;
 
         simulation.ApplyState(position, rotation, 0f);
 

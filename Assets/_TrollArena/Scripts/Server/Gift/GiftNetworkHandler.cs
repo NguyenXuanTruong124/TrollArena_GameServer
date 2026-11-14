@@ -61,8 +61,8 @@ namespace TrollArena.Server.Gift
             if (!IsServerReady()) return;
             if (giftInstanceId <= 0) return;
             if (giftPickupSystem == null || giftNetworkBridge == null) return;
-            if (!giftPickupSystem.TryPickUp(giftInstanceId, clientId, out PlayerCarrySnapshot playerCarrySnapshot)) return;
-            giftNetworkBridge.SyncCarrySnapshotRpc(playerCarrySnapshot, giftNetworkBridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            // The legacy RPC is a begin request, never an immediate grant.
+            giftPickupSystem.TryBeginPickup(giftInstanceId, clientId);
         }
 
 
@@ -110,6 +110,7 @@ namespace TrollArena.Server.Gift
                 Debug.LogWarning(
                     $"[DEPOSIT FAILED] TryStartDeposit returned FALSE | Client={clientId}"
                 );
+                bridge.SyncDepositCancelledRpc(bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 return;
             }
 
@@ -168,6 +169,7 @@ namespace TrollArena.Server.Gift
                 if (!giftDepositSystem.IsDepositing(clientId))
                 {
                     depositRoutines.Remove(clientId);
+                    bridge.SyncDepositCancelledRpc(bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                     yield break;
                 }
                 if (!giftDepositSystem.CanContinueDeposit(clientId))
@@ -178,9 +180,14 @@ namespace TrollArena.Server.Gift
                 yield return null;
             }
 
-            depositRoutines.Remove(clientId);
-
-            CompleteDeposit(clientId, bridge, depositResult);
+            try
+            {
+                CompleteDeposit(clientId, bridge, depositResult);
+            }
+            finally
+            {
+                depositRoutines.Remove(clientId);
+            }
         }
 
         private void CompleteDeposit(
@@ -188,7 +195,8 @@ namespace TrollArena.Server.Gift
             GiftNetworkBridge bridge,
             DepositResult depositResult)
         {
-            if (depositResult == null)
+            if (!IsServerReady() || bridge == null || !bridge.IsSpawned
+                || depositResult == null || depositResult.ClientId != clientId)
             {
                 CancelDeposit(clientId);
                 return;
@@ -226,16 +234,20 @@ namespace TrollArena.Server.Gift
                 return;
             }
 
-            if (!giftDepositSystem.CommitDeposit(clientId, giftId))
+            int totalScore = 0;
+            var scoreCommit = new GiftScoreSystem.DepositScoreCommit();
+            if (!giftDepositSystem.TryCommitDeposit(clientId, depositResult,
+                    () => giftScoreSystem.TryAddPlayerScore(clientId, score, out totalScore, scoreCommit), scoreCommit))
             {
+                bool wasDepositing = giftDepositSystem.IsDepositing(clientId);
                 CancelDeposit(clientId);
+                if (!wasDepositing)
+                    bridge.SyncDepositCancelledRpc(bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 return;
             }
 
-            if (!giftScoreSystem.TryAddPlayerScore(clientId, score, out int totalScore))
-            {
-                return;
-            }
+            // Carry and score are committed. Publication failures must not restore/re-score Gifts.
+            playerCarrySystem.RefreshCarryWeight(clientId);
 
             Debug.Log(
                 $"[DEPOSIT] SUCCESS | Client={clientId} | " +
@@ -365,7 +377,7 @@ namespace TrollArena.Server.Gift
             if (!giftPickupSystem.TryPickUp(
                     giftInstanceId,
                     clientId,
-                    out PlayerCarrySnapshot snapshot))
+                    out _))
             {
                 Debug.LogWarning(
                     $"[GIFT] TryPickUp FAILED | Client={clientId}, Gift={giftInstanceId}"
@@ -373,7 +385,6 @@ namespace TrollArena.Server.Gift
                 return;
             }
 
-            bridge.SyncCarrySnapshotRpc(snapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
         private GiftNetworkBridge GetActiveGiftBridge()
         {

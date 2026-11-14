@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Gift;
@@ -20,7 +21,7 @@ namespace TrollArena.Server.Gift
             {
                 roomManager.RoomStateChanged += HandleRoomStateChanged;
             }
-            if (playerSessionManager != null) 
+            if (playerSessionManager != null)
             {
                 playerSessionManager.PlayerSessionRemoved += HandlePlayerLeave;
             }
@@ -89,6 +90,37 @@ namespace TrollArena.Server.Gift
             return true;
         }
 
+
+        public bool TryAddGiftForPickup(
+            ulong clientId,
+            CarriedGift gift,
+            Func<bool> commitWorldPickup)
+        {
+            if (gift == null || commitWorldPickup == null) return false;
+
+            bool existed = carryStates.TryGetValue(clientId, out PlayerCarryState state);
+            if (!existed) state = new PlayerCarryState(clientId);
+            if (state.Count >= MaxCarryGifts || !state.AddGift(gift)) return false;
+
+            bool committed = false;
+            try
+            {
+                if (!existed) carryStates.Add(clientId, state);
+                if (!commitWorldPickup()) return false;
+                committed = true;
+
+                // Pickup publication/recovery refreshes stamina after the world commit.
+                return true;
+            }
+            finally
+            {
+                if (!committed)
+                {
+                    state.RemoveGift(gift.GiftId);
+                    if (!existed) carryStates.Remove(clientId);
+                }
+            }
+        }
 
         public PlayerCarryState GetOrCreateCarryState(
             ulong clientId)
@@ -213,6 +245,51 @@ namespace TrollArena.Server.Gift
 
             UpdatePlayerStamina(clientId, carryState.TotalWeight);
             return true;
+        }
+
+        public bool TryGetMatchRoom(ulong clientId, out GameRoom room)
+        {
+            room = null;
+            return roomManager != null
+                && roomManager.TryGetRoomByClientId(clientId, out room)
+                && room != null && room.RoomState == RoomState.IN_MATCH
+                && room.Players.ContainsKey(clientId);
+        }
+
+        // No stamina/network callbacks until carry and score have both committed.
+        public bool TryRemoveGiftForDeposit(ulong clientId, CarriedGift gift, Func<bool> commitScore,
+            GiftScoreSystem.DepositScoreCommit scoreCommit)
+        {
+            if (gift == null || commitScore == null || scoreCommit == null || scoreCommit.IsCommitted
+                || !carryStates.TryGetValue(clientId, out PlayerCarryState state)
+                || !state.TryGetGift(gift.GiftId, out CarriedGift current)
+                || !ReferenceEquals(current, gift) || !state.RemoveGift(gift.GiftId)) return false;
+
+            bool committed = false;
+            try
+            {
+                bool reportedSuccess = commitScore();
+                committed = scoreCommit.IsCommitted;
+                if (reportedSuccess != committed)
+                    Debug.LogError($"[DEPOSIT COMMIT] Callback/receipt mismatch | Client={clientId} | Gift={gift.GiftId} | Committed={committed}");
+                return committed;
+            }
+            catch (Exception exception)
+            {
+                committed = scoreCommit.IsCommitted;
+                Debug.LogError($"[DEPOSIT COMMIT] Callback exception | Client={clientId} | Gift={gift.GiftId} | Committed={committed} | {exception}");
+                return committed;
+            }
+            finally
+            {
+                if (!committed) state.AddGift(gift);
+            }
+        }
+
+        public void RefreshCarryWeight(ulong clientId)
+        {
+            if (carryStates.TryGetValue(clientId, out PlayerCarryState state))
+                UpdatePlayerStamina(clientId, state.TotalWeight);
         }
     }
 }
