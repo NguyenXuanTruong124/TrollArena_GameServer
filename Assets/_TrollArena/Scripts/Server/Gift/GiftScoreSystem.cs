@@ -25,6 +25,10 @@ namespace TrollArena.Server.Gift
 
         private readonly Dictionary<ulong, int> playerScores = new();
         private readonly Dictionary<ulong, ComboState> comboStates = new();
+        public sealed class DepositScoreCommit
+        {
+            public bool IsCommitted { get; internal set; }
+        }
         private class ComboState
         {
             public int Count;
@@ -170,20 +174,34 @@ namespace TrollArena.Server.Gift
             int depositScore,
             out int totalScore)
         {
+            return TryAddPlayerScore(clientId, depositScore, out totalScore, null);
+        }
+
+        public bool TryAddPlayerScore(ulong clientId, int depositScore, out int totalScore,
+            DepositScoreCommit commit)
+        {
             totalScore = 0;
+            if (commit != null && commit.IsCommitted) return false;
             if (!CanAddPlayerScore(clientId, depositScore)) return false;
             if (!TryGetServerTime(out double now)) return false;
             if (!TryGetNextCombo(clientId, out int nextCombo)) return false;
             playerScores.TryGetValue(clientId, out int currentScore);
             totalScore = currentScore + depositScore;
-            playerScores[clientId] = totalScore;
-            if (!comboStates.TryGetValue(clientId, out ComboState state))
+            // Prepare combo state before the score write. No external callbacks in this boundary.
+            bool hadCombo = comboStates.TryGetValue(clientId, out ComboState previousCombo);
+            ComboState nextState = new ComboState { Count = nextCombo, LastDepositTime = now };
+            comboStates[clientId] = nextState;
+            try
             {
-                state = new ComboState();
-                comboStates.Add(clientId, state);
+                playerScores[clientId] = totalScore;
+                if (commit != null) commit.IsCommitted = true;
             }
-            state.Count = nextCombo;
-            state.LastDepositTime = now;
+            catch
+            {
+                if (hadCombo) comboStates[clientId] = previousCombo;
+                else comboStates.Remove(clientId);
+                throw;
+            }
             return true;
         }
 
@@ -201,8 +219,8 @@ namespace TrollArena.Server.Gift
             return playerScores.Remove(clientId);
         }
 
-        private void HandlePlayerSessionRemoved(ulong clientId) 
-        { 
+        private void HandlePlayerSessionRemoved(ulong clientId)
+        {
             //RemovePlayerScore(clientId);
             comboStates.Remove(clientId);
         }

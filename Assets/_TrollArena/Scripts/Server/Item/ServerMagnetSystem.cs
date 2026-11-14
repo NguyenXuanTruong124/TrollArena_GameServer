@@ -95,6 +95,10 @@ namespace TrollArena.Server.Item
             MagnetFinished?.Invoke();
             Debug.Log("[MAGNET] Stopped");
         }
+        public void ServerCancelMagnet()
+        {
+            ServerStopMagnet();
+        }
         private bool ServerTryClaimGift(NetworkScoringGift gift)
         {
             int giftId = gift.GiftInstanceId.Value;
@@ -209,13 +213,13 @@ namespace TrollArena.Server.Item
 
             int giftId = gift.GiftInstanceId.Value;
 
-            bool success = giftPickupSystem.TryPickUp(giftId, OwnerClientId, pickupDistance, out PlayerCarrySnapshot snapshot, horizontalOnly: true);
+            bool success = giftPickupSystem.TryPickUp(giftId, OwnerClientId, pickupDistance, out _, horizontalOnly: true);
 
             if (!success) return;
 
             giftClaims.Remove(giftId);
 
-            ServerSyncCarry(snapshot);
+            // GiftPickupSystem owns publication and bounded recovery after commit.
 
             Debug.Log(
                 $"[MAGNET] Pickup success | " +
@@ -223,20 +227,6 @@ namespace TrollArena.Server.Item
             );
         }
 
-        private void ServerSyncCarry(PlayerCarrySnapshot snapshot)
-        {
-            if (!IsServer || giftNetworkBridge == null ||
-                !giftNetworkBridge.IsSpawned)
-                return;
-
-            giftNetworkBridge.SyncCarrySnapshotRpc(
-                snapshot,
-                giftNetworkBridge.RpcTarget.Single(
-                    OwnerClientId,
-                    RpcTargetUse.Temp
-                )
-            );
-        }
         private float GetHorizontalDistance(Vector3 a, Vector3 b)
         {
             a.y = 0f;
