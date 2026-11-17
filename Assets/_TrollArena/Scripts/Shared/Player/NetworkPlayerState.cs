@@ -57,6 +57,11 @@ namespace TrollArena.Shared.Player
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
+        public NetworkVariable<bool> IsThunderElectroActive = new(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
         public NetworkVariable<bool> IsUsingMagnet = new(
             false,
             NetworkVariableReadPermission.Everyone,
@@ -64,6 +69,32 @@ namespace TrollArena.Shared.Player
         );
         public NetworkVariable<bool> IsShieldActive = new(
             false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+        public NetworkVariable<bool> IsSpeedUpActive = new(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+        public readonly NetworkVariable<double> SpeedUpEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+        public readonly NetworkVariable<float> SpeedUpDuration = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+        public readonly NetworkVariable<double> ShieldEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+        public readonly NetworkVariable<float> ShieldDuration = new(
+            0,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
@@ -184,9 +215,16 @@ namespace TrollArena.Shared.Player
 
             speedUpMultiplier = 1f;
             slowMultiplier = 1f;
+            IsSpeedUpActive.Value = false;
+            SpeedUpEndTime.Value = 0;
+            SpeedUpDuration.Value = 0;
 
+            IsShieldActive.Value = false;
+            ShieldEndTime.Value = 0;
+            ShieldDuration.Value = 0;
             ServerRefreshMovementSpeed();
             IsThunderShocked.Value = false;
+            IsThunderElectroActive.Value = false;
             MovementSpeedMultiplier.Value = 1f;
             IsSlowed.Value = false;
             IsStunned.Value = false;
@@ -195,7 +233,7 @@ namespace TrollArena.Shared.Player
                 $"[PLAYER STATE] Temporary effects cleared | ClientId={OwnerClientId}"
             );
         }
-        public void ServerApplyThunderShock(float duration)
+        public void ServerApplyThunderShock(float duration, float electroDelay)
         {
             if (!IsServer || !IsSpawned || !IsAlive.Value)
                 return;
@@ -213,29 +251,30 @@ namespace TrollArena.Shared.Player
             }
 
             thunderShockCoroutine = StartCoroutine(
-                ThunderShockRoutine(duration)
+                ThunderShockRoutine(duration, electroDelay)
             );
         }
-
-        private IEnumerator ThunderShockRoutine(float duration)
+        private IEnumerator ThunderShockRoutine(
+            float duration,
+            float electroDelay)
         {
             IsThunderShocked.Value = true;
             IsStunned.Value = true;
+            IsThunderElectroActive.Value = false;
 
-            Debug.Log(
-                $"[THUNDER] Shock started | Player={OwnerClientId} | " +
-                $"Duration={duration}"
-            );
+            float delay = Mathf.Clamp(electroDelay, 0f, duration);
 
-            yield return new WaitForSeconds(duration);
+            yield return new WaitForSeconds(delay);
 
+            IsThunderElectroActive.Value = true;
+
+            yield return new WaitForSeconds(duration - delay);
+
+            IsThunderElectroActive.Value = false;
             IsThunderShocked.Value = false;
             IsStunned.Value = false;
-            thunderShockCoroutine = null;
 
-            Debug.Log(
-                $"[THUNDER] Shock ended | Player={OwnerClientId}"
-            );
+            thunderShockCoroutine = null;
         }
         public bool ServerApplySpeedUp(float multiplier, float duration)
         {
@@ -260,6 +299,9 @@ namespace TrollArena.Shared.Player
 
         private IEnumerator SpeedUpRoutine(float multiplier, float duration)
         {
+            IsSpeedUpActive.Value = true;
+            SpeedUpDuration.Value = duration;
+            SpeedUpEndTime.Value = NetworkManager.ServerTime.Time + duration;
             speedUpMultiplier = multiplier;
             ServerRefreshMovementSpeed();
 
@@ -267,7 +309,8 @@ namespace TrollArena.Shared.Player
 
             speedUpMultiplier = 1f;
             ServerRefreshMovementSpeed();
-
+            IsSpeedUpActive.Value = false;
+            SpeedUpEndTime.Value = 0;
             speedUpCoroutine = null;
         }
 
@@ -276,8 +319,7 @@ namespace TrollArena.Shared.Player
             if (!IsServer)
                 return;
 
-            MovementSpeedMultiplier.Value =
-                slowMultiplier * speedUpMultiplier;
+            MovementSpeedMultiplier.Value = slowMultiplier * speedUpMultiplier;
         }
 
         public bool ServerActiveShield(float duration)
@@ -296,19 +338,13 @@ namespace TrollArena.Shared.Player
         private IEnumerator ShieldRoutine(float duration)
         {
             IsShieldActive.Value = true;
-
-            Debug.Log(
-                $"[SHIELD] Activated | Player={OwnerClientId}"
-            );
-
+            ShieldDuration.Value = duration;
+            ShieldEndTime.Value = NetworkManager.ServerTime.Time + duration;
             yield return new WaitForSeconds(duration);
 
             IsShieldActive.Value = false;
+            ShieldEndTime.Value = 0;
             shieldCoroutine = null;
-
-            Debug.Log(
-                $"[SHIELD] Expired | Player={OwnerClientId}"
-            );
         }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         public void PlayHealEffectRpc()

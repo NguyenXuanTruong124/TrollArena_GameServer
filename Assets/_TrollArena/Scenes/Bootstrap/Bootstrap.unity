@@ -3137,6 +3137,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2c7aae04de49f814aaeadd6fff8cd94c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerPowerUpHandler
+  networkCombatAudio: {fileID: 0}
 --- !u!4 &543338960
 Transform:
   m_ObjectHideFlags: 0

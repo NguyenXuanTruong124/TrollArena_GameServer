@@ -1,4 +1,5 @@
-﻿using TrollArena.Shared.Item;
+﻿using TrollArena.Shared.Combat;
+using TrollArena.Shared.Item;
 using TrollArena.Shared.Player;
 using UnityEngine;
 
@@ -6,6 +7,7 @@ namespace TrollArena.Server.Item
 {
     public class ServerPowerUpHandler : MonoBehaviour
     {
+        [SerializeField] private NetworkCombatAudio networkCombatAudio;
         private void OnEnable()
         {
             NetworkAutoPickup.ServerPickupRequested += HandlePickup;
@@ -31,10 +33,20 @@ namespace TrollArena.Server.Item
             switch (definition.type)
             {
                 case PowerUpType.SpeedUp:
-                    return player.ServerApplySpeedUp(
-                        definition.value,
-                        definition.duration
-                    );
+                    bool applied = player.ServerApplySpeedUp(definition.value, definition.duration);
+                    if (!applied) return false;
+                    NetworkCombatAudio audio = player.GetComponent<NetworkCombatAudio>();
+                    if (audio != null)
+                    {
+                        audio.ServerPlaySound(CombatSoundType.SpeedUpPickup, player.transform.position);
+                    }
+                    else
+                    {
+                        Debug.LogWarning(
+                            "[SPEED AUDIO] Player missing NetworkCombatAudio!"
+                        );
+                    }
+                    return true;
 
                 case PowerUpType.Heal:
                     NetworkPlayerHealth playerHealth = player.GetComponent<NetworkPlayerHealth>();
