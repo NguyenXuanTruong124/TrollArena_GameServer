@@ -11,17 +11,31 @@ namespace TrollArena.Shared.Combat
         BananaPlace,
         GlovePunch,
         BananaSlip,
-        PlayerFall
+        PlayerFall,
+        SpeedUpPickup
     }
 
     public class NetworkCombatAudio : NetworkBehaviour
     {
+        public override void OnNetworkSpawn()
+        {
+            base.OnNetworkSpawn();
+            Debug.Log(
+        $"[AUDIO SPAWN] IsServer={IsServer} | " +
+        $"IsClient={IsClient} | " +
+        $"NetworkObjectId={NetworkObjectId}"
+    );
+        }
         public void ServerPlaySound(
             CombatSoundType sound,
             Vector3 position)
         {
-            if (!IsServer || !IsSpawned)
-                return;
+            Debug.Log(
+        $"[AUDIO SEND] Sound={sound} | " +
+        $"IsServer={IsServer} | " +
+        $"IsSpawned={IsSpawned}"
+    );
+            if (!IsServer || !IsSpawned) return;
 
             PlaySoundRpc(sound, position);
         }
@@ -59,6 +73,10 @@ namespace TrollArena.Shared.Combat
 
                 case CombatSoundType.PlayerFall:
                     CombatAudioEvents.RaisePlayerFall(position);
+                    break;
+                case CombatSoundType.SpeedUpPickup:
+                    Debug.Log("[SPEED AUDIO] Client received RPC");
+                    CombatAudioEvents.RaiseSpeedUpPickup(position);
                     break;
             }
         }
