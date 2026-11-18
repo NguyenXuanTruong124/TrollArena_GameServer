@@ -125,30 +125,20 @@ namespace TrollArena.Shared.Item
 
             if (targetState != null)
             {
-                if (targetState.OwnerClientId !=
-                    shooterClientId)
+                if (targetState.OwnerClientId != shooterClientId)
                 {
-                    targetState.ServerApplySlow(slowMultiplier, slowDuration);
-                    if (CombatVfxNetwork.Instance != null)
+                    NetworkCombatAudio audio = targetState.GetComponent<NetworkCombatAudio>();
+                    if (targetState.IsShieldActive.Value)
                     {
-                        CombatVfxNetwork.Instance.ServerPlayPlayerHit(
-                            hit.point
-                        );
+                        audio?.ServerPlaySound(CombatSoundType.ShieldImpact64, targetState.transform.position);
                     }
                     else
                     {
-                        Debug.LogWarning(
-                            "[ICE PROJECTILE] CombatVfxNetwork is not spawned."
-                        );
+                        targetState.ServerApplySlow(slowMultiplier, slowDuration);
+                        audio?.ServerPlaySound(CombatSoundType.IceGunFreeze, targetState.transform.position);
+                        audio?.ServerPlaySound(CombatSoundType.PlayerScream, targetState.transform.position);
+                        CombatVfxNetwork.Instance?.ServerPlayPlayerHit(hit.point);
                     }
-
-                    Debug.Log(
-                        $"[ICE PROJECTILE] " +
-                        $"Shooter={shooterClientId}, " +
-                        $"Target={targetState.OwnerClientId}, " +
-                        $"Slow={slowMultiplier}, " +
-                        $"Duration={slowDuration}"
-                    );
                 }
             }
 

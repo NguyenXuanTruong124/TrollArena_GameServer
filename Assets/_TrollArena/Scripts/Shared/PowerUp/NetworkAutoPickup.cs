@@ -2,6 +2,7 @@
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace TrollArena.Shared.Item
 {
@@ -44,7 +45,7 @@ namespace TrollArena.Shared.Item
             if (player == null ||
                 !player.IsSpawned ||
                 !player.IsAlive.Value ||
-                player.IsStunned.Value ||
+                player.IsActionDisabled ||
                 player.IsInForcedMovement)
             {
                 Debug.LogWarning("[POWERUP] Player cannot pickup");

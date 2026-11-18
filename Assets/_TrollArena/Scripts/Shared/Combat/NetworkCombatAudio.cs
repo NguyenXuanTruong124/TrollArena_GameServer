@@ -12,29 +12,27 @@ namespace TrollArena.Shared.Combat
         GlovePunch,
         BananaSlip,
         PlayerFall,
-        SpeedUpPickup
+        SpeedUpPickup,
+        IceGunFreeze,
+        IceGunBreak,
+        PlayerScream,
+        BombThrow,
+        TrapTriggered,
+        HealPickup,
+        ShieldActivate,
+        ShieldImpact62,
+        ShieldImpact64,
+        GloveMiss,
+        GloveHitScream,
+        GloveMissLaugh
     }
 
     public class NetworkCombatAudio : NetworkBehaviour
     {
-        public override void OnNetworkSpawn()
-        {
-            base.OnNetworkSpawn();
-            Debug.Log(
-        $"[AUDIO SPAWN] IsServer={IsServer} | " +
-        $"IsClient={IsClient} | " +
-        $"NetworkObjectId={NetworkObjectId}"
-    );
-        }
         public void ServerPlaySound(
             CombatSoundType sound,
             Vector3 position)
         {
-            Debug.Log(
-        $"[AUDIO SEND] Sound={sound} | " +
-        $"IsServer={IsServer} | " +
-        $"IsSpawned={IsSpawned}"
-    );
             if (!IsServer || !IsSpawned) return;
 
             PlaySoundRpc(sound, position);
@@ -75,8 +73,47 @@ namespace TrollArena.Shared.Combat
                     CombatAudioEvents.RaisePlayerFall(position);
                     break;
                 case CombatSoundType.SpeedUpPickup:
-                    Debug.Log("[SPEED AUDIO] Client received RPC");
                     CombatAudioEvents.RaiseSpeedUpPickup(position);
+                    break;
+
+                case CombatSoundType.IceGunFreeze:
+                    CombatAudioEvents.RaiseIceGunFreeze(position);
+                    break;
+
+                case CombatSoundType.IceGunBreak:
+                    CombatAudioEvents.RaiseIceGunBreak(position);
+                    break;
+                case CombatSoundType.PlayerScream:
+                    CombatAudioEvents.RaisePlayerScream(position);
+                    break;
+                case CombatSoundType.BombThrow:
+                    CombatAudioEvents.RaiseBombThrow(position);
+                    break;
+                case CombatSoundType.HealPickup:
+                    CombatAudioEvents.RaiseHealPickup(position);
+                    break;
+
+                case CombatSoundType.ShieldActivate:
+                    CombatAudioEvents.RaiseShieldActivate(position);
+                    break;
+
+                case CombatSoundType.ShieldImpact62:
+                    CombatAudioEvents.RaiseShieldImpact62(position);
+                    break;
+
+                case CombatSoundType.ShieldImpact64:
+                    CombatAudioEvents.RaiseShieldImpact64(position);
+                    break;
+                case CombatSoundType.GloveMiss:
+                    CombatAudioEvents.RaiseGloveMiss(position);
+                    break;
+
+                case CombatSoundType.GloveHitScream:
+                    CombatAudioEvents.RaiseGloveHitScream(position);
+                    break;
+
+                case CombatSoundType.GloveMissLaugh:
+                    CombatAudioEvents.RaiseGloveMissLaugh(position);
                     break;
             }
         }

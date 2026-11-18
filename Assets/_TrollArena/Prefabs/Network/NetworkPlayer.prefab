@@ -207,12 +207,22 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  IsThunderElectroActive:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   IsUsingMagnet:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   IsShieldActive:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  IsSpeedUpActive:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -343,9 +353,13 @@ MonoBehaviour:
     m_Bits: 4294967295
   thunderDamage: 40
   thunderStunDuration: 1.5
+  lightningStrikeCount: 3
+  lightningSpreadRadius: 0.65
+  lightningStrikeInterval: 0.12
   lightningVfxPrefab: {fileID: 0}
   lightningHeightOffset: 0
   lightningVfxLifetime: 2
+  audio: {fileID: -3014511868529501125}
 --- !u!114 &-9142338551081559601
 MonoBehaviour:
   m_ObjectHideFlags: 0

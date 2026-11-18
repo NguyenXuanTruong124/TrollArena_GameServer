@@ -172,7 +172,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
                 if (phaseRemainingTime <= 0f)
                 {
                     playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
-
+                    playerState.ServerClearForcedMovementTimer();
                     networkMovement.ServerEndForcedMovement(transform.position, transform.rotation, simulation.VerticalVelocity);
                 }
                 break;
@@ -190,7 +190,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
                         playerState.ServerSetMovementPhase(
                             ForcedMovementPhase.Normal
                         );
-
+                        playerState.ServerClearForcedMovementTimer();
                         networkMovement.ServerEndForcedMovement(
                             transform.position,
                             transform.rotation,
@@ -233,7 +233,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
             bool hasStamina = false;
             if (playerState != null)
             {
-                isStunned = playerState.IsStunned.Value;
+                isStunned = playerState.IsActionDisabled;
 
                 stateSpeedMultiplier = isStunned ? 0f : playerState.MovementSpeedMultiplier.Value;
             }
@@ -338,6 +338,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         networkMovement.ServerBeginForcedMovement();
 
         playerState.ServerSetMovementPhase(ForcedMovementPhase.Slipping);
+        playerState.ServerSetForcedMovementTimer(SlipDuration + FallDuration + GetUpDuration);
 
         phaseRemainingTime = SlipDuration;
 
@@ -366,7 +367,9 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         playerState.ServerSetMovementPhase(
             ForcedMovementPhase.Knockback
         );
-
+        playerState.ServerSetForcedMovementTimer(
+    knockbackDuration
+);
         phaseRemainingTime = knockbackDuration;
 
         simulation.BeginKnockback(
@@ -375,12 +378,6 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
             knockbackDuration
         );
 
-        Debug.Log(
-            $"[GLOVE] Knockback started | " +
-            $"Victim={OwnerClientId} | " +
-            $"Direction={direction} | " +
-            $"Distance={knockbackDistance}"
-        );
 
         return true;
     }

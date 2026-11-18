@@ -1,4 +1,5 @@
 
+using TrollArena.Shared.Combat;
 using TrollArena.Shared.Item;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
@@ -31,6 +32,7 @@ namespace TrollArena.Server.Item
             NetworkPlayerState playerState = movement.GetComponent<NetworkPlayerState>();
 
             if (playerState == null ||
+                !playerState.IsSpawned ||
                 !playerState.IsAlive.Value ||
                 playerState.IsInForcedMovement ||
                 playerState.IsShieldActive.Value)
@@ -49,6 +51,21 @@ namespace TrollArena.Server.Item
             );
 
             isTriggered = true;
+            Vector3 playerPosition = movement.transform.position;
+            NetworkCombatAudio audio = movement.GetComponent<NetworkCombatAudio>();
+            if (audio != null)
+            {
+                audio.ServerPlaySound(CombatSoundType.BananaSlip, playerPosition);
+                audio.ServerPlaySound(CombatSoundType.PlayerScream, playerPosition);
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "[BANANA] NetworkCombatAudio missing on player."
+                );
+            }
+
+            CombatVfxNetwork.Instance?.ServerPlayBananaSlip(playerState.NetworkObjectId);
             bananaTrap.NetworkObject.Despawn(true);
         }
     }

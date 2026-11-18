@@ -232,7 +232,7 @@ namespace TrollArena.Server.Gift
             NetworkPlayerState playerState = session.PlayerObject.GetComponent<NetworkPlayerState>();
 
             if (playerState == null || !playerState.IsAlive.Value
-                || playerState.IsStunned.Value || playerState.IsInForcedMovement) return false;
+                || playerState.IsActionDisabled || playerState.IsInForcedMovement) return false;
 
             if (!giftSpawnSystem.TryGetActiveGift(giftInstanceId, out gift)) return false;
             if (roomManager == null)

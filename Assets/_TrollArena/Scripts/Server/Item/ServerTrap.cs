@@ -1,6 +1,7 @@
-﻿using TrollArena.Shared.Player;
-using Unity.Netcode;
+﻿
 using TrollArena.Shared.Item;
+using TrollArena.Shared.Player;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TrollArena.Server.Item
@@ -29,45 +30,30 @@ namespace TrollArena.Server.Item
             {
                 return;
             }
-
-            
-
-            NetworkPlayerHealth health =
-                other.GetComponentInParent<NetworkPlayerHealth>();
+            NetworkPlayerHealth health = other.GetComponentInParent<NetworkPlayerHealth>();
 
             if (health == null)
                 return;
 
-            // Không dính trap của chính mình
-            if (health.OwnerClientId == trap.ownerClientId.Value)
-                return;
-            if (activated)
-                return;
+            if (health.OwnerClientId == trap.ownerClientId.Value) return;
+            if (activated) return;
             activated = true;
+            Vector3 hitPosition = health.transform.position;
 
-            // Damage
+            trap.ServerPlaySnowHit(hitPosition);
             health.ServerTakeDamage(damage);
 
-            // Freeze hoàn toàn
-            NetworkPlayerState state =
-                health.GetComponent<NetworkPlayerState>();
+            NetworkPlayerState state = health.GetComponent<NetworkPlayerState>();
 
             if (state != null)
             {
                 state.ServerApplyStun(stunDuration);
             }
 
-            Debug.Log(
-                $"[TRAP] Activated. " +
-                $"Owner={trap.ownerClientId.Value}, " +
-                $"Victim={health.OwnerClientId}, " +
-                $"Freeze={stunDuration}s"
-            );
-
             if (networkObject != null &&
                 networkObject.IsSpawned)
             {
-                networkObject.Despawn(true);
+                Destroy(networkObject.gameObject, 0.2f);
             }
         }
     }
