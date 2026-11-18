@@ -7,7 +7,6 @@ namespace TrollArena.Server.Item
 {
     public class ServerPowerUpHandler : MonoBehaviour
     {
-        [SerializeField] private NetworkCombatAudio networkCombatAudio;
         private void OnEnable()
         {
             NetworkAutoPickup.ServerPickupRequested += HandlePickup;
@@ -35,10 +34,10 @@ namespace TrollArena.Server.Item
                 case PowerUpType.SpeedUp:
                     bool applied = player.ServerApplySpeedUp(definition.value, definition.duration);
                     if (!applied) return false;
-                    NetworkCombatAudio audio = player.GetComponent<NetworkCombatAudio>();
-                    if (audio != null)
+                    NetworkCombatAudio networkCombatAudio = player.GetComponent<NetworkCombatAudio>();
+                    if (networkCombatAudio != null)
                     {
-                        audio.ServerPlaySound(CombatSoundType.SpeedUpPickup, player.transform.position);
+                        networkCombatAudio.ServerPlaySound(CombatSoundType.SpeedUpPickup, player.transform.position);
                     }
                     else
                     {
@@ -54,12 +53,16 @@ namespace TrollArena.Server.Item
                     bool healed = playerHealth.ServerHealth((int)definition.value);
                     if (!healed) return false;
                     player.PlayHealEffectRpc();
+                    NetworkCombatAudio networkCombatAudio1 = player.GetComponent<NetworkCombatAudio>();
+                    networkCombatAudio1?.ServerPlaySound(CombatSoundType.HealPickup, player.transform.position);
                     return true;
 
                 case PowerUpType.Shield:
-                    return player.ServerActiveShield(
-                        definition.duration
-                    );
+                    bool activated = player.ServerActiveShield(definition.duration);
+                    if (!activated) return false;
+                    NetworkCombatAudio networkCombatAudio2 = player.GetComponent<NetworkCombatAudio>();
+                    networkCombatAudio2?.ServerPlaySound(CombatSoundType.ShieldActivate, player.transform.position);
+                    return true;
 
                 default:
                     return false;

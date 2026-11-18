@@ -78,5 +78,44 @@ namespace TrollArena.Shared.Combat
         {
             CombatAudioEvents.RaisePlayerDeath(position);
         }
+        public void ServerPlayBananaSlip(ulong playerNetworkObjectId)
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            BananaSlipRpc(playerNetworkObjectId);
+        }
+
+        [Rpc(
+    SendTo.ClientsAndHost,
+    InvokePermission = RpcInvokePermission.Server
+)]
+        private void BananaSlipRpc(ulong playerNetworkObjectId)
+        {
+            CombatVfxEvents.RaiseBananaSlip(playerNetworkObjectId);
+        }
+        public void ServerPlayGloveHit(
+    ulong targetNetworkObjectId,
+    Vector3 impactPosition)
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            GloveHitRpc(targetNetworkObjectId, impactPosition);
+        }
+
+        [Rpc(
+            SendTo.ClientsAndHost,
+            InvokePermission = RpcInvokePermission.Server
+        )]
+        private void GloveHitRpc(
+            ulong targetNetworkObjectId,
+            Vector3 impactPosition)
+        {
+            CombatVfxEvents.RaiseGloveHit(
+                targetNetworkObjectId,
+                impactPosition
+            );
+        }
     }
 }

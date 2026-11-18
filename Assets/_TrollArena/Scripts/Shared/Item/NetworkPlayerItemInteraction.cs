@@ -101,7 +101,7 @@ namespace TrollArena.Shared.Item
                 return;
             }
 
-            if (playerState.IsStunned.Value || playerState.IsInForcedMovement)
+            if (playerState.IsActionDisabled || playerState.IsInForcedMovement)
             {
                 Debug.LogWarning("[ITEM PICKUP] Failed: Player stunned/forced movement");
                 return;

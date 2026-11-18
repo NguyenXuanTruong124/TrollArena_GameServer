@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using TrollArena.Shared.Combat;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -40,20 +41,62 @@ namespace TrollArena.Shared.Player
                 NetworkVariableReadPermission.Everyone,
                 NetworkVariableWritePermission.Server
             );
+        public readonly NetworkVariable<double> SlowEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+        public readonly NetworkVariable<float> SlowDuration = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
         public NetworkVariable<bool> IsStunned =
     new(
         false,
         NetworkVariableReadPermission.Everyone,
         NetworkVariableWritePermission.Server
     );
-
+        public readonly NetworkVariable<double> StunEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+        public readonly NetworkVariable<float> StunDuration = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
         public NetworkVariable<ForcedMovementPhase> MovementPhase = new(
             ForcedMovementPhase.Normal,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
+        public readonly NetworkVariable<double> ForcedMovementEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+        public readonly NetworkVariable<float> ForcedMovementDuration = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
         public NetworkVariable<bool> IsThunderShocked = new(
             false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+        public readonly NetworkVariable<double> ThunderEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+        public readonly NetworkVariable<float> ThunderDuration = new(
+            0,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
@@ -101,6 +144,7 @@ namespace TrollArena.Shared.Player
         private Coroutine thunderShockCoroutine;
 
         public bool IsInForcedMovement => MovementPhase.Value != ForcedMovementPhase.Normal;
+        public bool IsActionDisabled => IsStunned.Value || IsThunderShocked.Value;
         private Coroutine slowCoroutine;
         private Coroutine stunCoroutine;
         [Header("Speed Up")]
@@ -136,15 +180,17 @@ namespace TrollArena.Shared.Player
             float duration)
         {
             slowMultiplier = Mathf.Clamp01(speedMultiplier);
-
             IsSlowed.Value = true;
+            SlowDuration.Value = duration;
+            SlowEndTime.Value = NetworkManager.ServerTime.Time + duration;
             ServerRefreshMovementSpeed();
             yield return new WaitForSeconds(duration);
-
             slowMultiplier = 1f;
             IsSlowed.Value = false;
+            SlowEndTime.Value = 0;
             ServerRefreshMovementSpeed();
-
+            NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
+            audio?.ServerPlaySound(CombatSoundType.IceGunBreak, transform.position);
             slowCoroutine = null;
         }
 
@@ -155,8 +201,12 @@ namespace TrollArena.Shared.Player
             {
                 StopCoroutine(thunderShockCoroutine);
                 thunderShockCoroutine = null;
-                IsThunderShocked.Value = false;
+                
             }
+            IsThunderShocked.Value = false;
+            IsThunderElectroActive.Value = false;
+            ThunderEndTime.Value = 0;
+            ThunderDuration.Value = 0;
             if (stunCoroutine != null)
                 StopCoroutine(stunCoroutine);
 
@@ -168,20 +218,13 @@ namespace TrollArena.Shared.Player
         private IEnumerator StunRoutine(float duration)
         {
             IsStunned.Value = true;
-
-            Debug.Log(
-                $"[PLAYER STATE] Player={OwnerClientId} stunned. " +
-                $"Duration={duration}"
-            );
-
+            StunDuration.Value = duration;
+            StunEndTime.Value = NetworkManager.ServerTime.Time + duration;
             yield return new WaitForSeconds(duration);
-
+            StunEndTime.Value = 0;
             IsStunned.Value = false;
             stunCoroutine = null;
 
-            Debug.Log(
-                $"[PLAYER STATE] Player={OwnerClientId} stun ended."
-            );
         }
 
         public void ServerClearTemporaryEffects()
@@ -229,9 +272,13 @@ namespace TrollArena.Shared.Player
             IsSlowed.Value = false;
             IsStunned.Value = false;
             IsShieldActive.Value = false;
-            Debug.Log(
-                $"[PLAYER STATE] Temporary effects cleared | ClientId={OwnerClientId}"
-            );
+            IsSpeedUpActive.Value = false;
+            SlowEndTime.Value = 0;
+            SlowDuration.Value = 0;
+            StunEndTime.Value = 0;
+            StunDuration.Value = 0;
+            ThunderEndTime.Value = 0;
+            ThunderDuration.Value = 0;
         }
         public void ServerApplyThunderShock(float duration, float electroDelay)
         {
@@ -248,8 +295,11 @@ namespace TrollArena.Shared.Player
             {
                 StopCoroutine(stunCoroutine);
                 stunCoroutine = null;
+                
             }
-
+            IsStunned.Value = false;
+            StunEndTime.Value = 0;
+            StunDuration.Value = 0;
             thunderShockCoroutine = StartCoroutine(
                 ThunderShockRoutine(duration, electroDelay)
             );
@@ -259,7 +309,8 @@ namespace TrollArena.Shared.Player
             float electroDelay)
         {
             IsThunderShocked.Value = true;
-            IsStunned.Value = true;
+            ThunderDuration.Value = duration;
+            ThunderEndTime.Value = NetworkManager.ServerTime.Time + duration;
             IsThunderElectroActive.Value = false;
 
             float delay = Mathf.Clamp(electroDelay, 0f, duration);
@@ -269,10 +320,10 @@ namespace TrollArena.Shared.Player
             IsThunderElectroActive.Value = true;
 
             yield return new WaitForSeconds(duration - delay);
-
+            ThunderEndTime.Value = 0;
+            ThunderDuration.Value = 0;
             IsThunderElectroActive.Value = false;
             IsThunderShocked.Value = false;
-            IsStunned.Value = false;
 
             thunderShockCoroutine = null;
         }
@@ -350,6 +401,26 @@ namespace TrollArena.Shared.Player
         public void PlayHealEffectRpc()
         {
             HealEffectReceived?.Invoke(this);
+        }
+        public void ServerSetForcedMovementTimer(float duration)
+        {
+            if (!IsServer)
+                return;
+
+            duration = Mathf.Max(0f, duration);
+
+            ForcedMovementDuration.Value = duration;
+            ForcedMovementEndTime.Value =
+                NetworkManager.ServerTime.Time + duration;
+        }
+
+        public void ServerClearForcedMovementTimer()
+        {
+            if (!IsServer)
+                return;
+
+            ForcedMovementEndTime.Value = 0;
+            ForcedMovementDuration.Value = 0;
         }
     }
 }

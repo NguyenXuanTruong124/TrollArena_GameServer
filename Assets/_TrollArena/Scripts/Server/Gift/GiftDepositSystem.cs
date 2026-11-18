@@ -33,7 +33,7 @@ namespace TrollArena.Server.Gift
             public bool Interrupted;
             public void EligibilityChanged(bool previous, bool current)
             {
-                if (!State.IsAlive.Value || State.IsStunned.Value) Interrupted = true;
+                if (!State.IsAlive.Value || State.IsActionDisabled) Interrupted = true;
             }
             public void MovementChanged(ForcedMovementPhase previous, ForcedMovementPhase current)
             {
@@ -62,7 +62,7 @@ namespace TrollArena.Server.Gift
             if (session?.PlayerObject == null || !session.PlayerObject.IsSpawned) return false;
             if (session.PlayerObject.OwnerClientId != clientId) return false;
             NetworkPlayerState state = session.PlayerObject.GetComponent<NetworkPlayerState>();
-            if (state == null || !state.IsAlive.Value || state.IsStunned.Value
+            if (state == null || !state.IsAlive.Value || state.IsActionDisabled
                 || state.IsInForcedMovement) return false;
             if (!playerCarrySystem.TryGetMatchRoom(clientId, out _)) return false;
 
@@ -135,6 +135,7 @@ namespace TrollArena.Server.Gift
             progress.State = session.PlayerObject.GetComponent<NetworkPlayerState>();
             progress.State.IsAlive.OnValueChanged += progress.EligibilityChanged;
             progress.State.IsStunned.OnValueChanged += progress.EligibilityChanged;
+            progress.State.IsThunderShocked.OnValueChanged += progress.EligibilityChanged;
             progress.State.MovementPhase.OnValueChanged += progress.MovementChanged;
 
             Debug.Log(
@@ -259,6 +260,7 @@ namespace TrollArena.Server.Gift
             {
                 progress.State.IsAlive.OnValueChanged -= progress.EligibilityChanged;
                 progress.State.IsStunned.OnValueChanged -= progress.EligibilityChanged;
+                progress.State.IsThunderShocked.OnValueChanged -= progress.EligibilityChanged;
                 progress.State.MovementPhase.OnValueChanged -= progress.MovementChanged;
             }
             return true;
