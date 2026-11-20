@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 211362096920858385}
   - component: {fileID: 4459602486829008743}
   - component: {fileID: 520907714947755711}
+  - component: {fileID: 3350047784755689314}
   - component: {fileID: 3174077453057034440}
   - component: {fileID: -7911580912803406461}
   - component: {fileID: -5935858791447602410}
@@ -94,6 +95,25 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3350047784755689314
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1654889773552961718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74e8a2269fbbac844a4f95ecb6cc73eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Capstone.Gameplay.Weapons.SnowballProjectile
+  radius: 0.065
+  gravity: 0
+  lifetime: 5
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  impactPuff: {fileID: 203188954448992946, guid: dc7aa967df25c7e4ab18a2b86f9ae4b6, type: 3}
 --- !u!96 &3174077453057034440
 TrailRenderer:
   serializedVersion: 4
@@ -295,15 +315,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 1654889773552961718}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8a659efc9d74bcc419b5ae2e6e205f92, type: 3}
+  m_Script: {fileID: 11500000, guid: f4f29cff37ee1db49b998c7d9260a692, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkIceProjectile
   ShowTopMostFoldoutHeaderGroup: 1
   radius: 0.065
   gravity: 0
-  lifetime: 3
+  lifetime: 5
   slowMultiplier: 0.5
-  slowDuration: 2
+  slowDuration: 3
   collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295

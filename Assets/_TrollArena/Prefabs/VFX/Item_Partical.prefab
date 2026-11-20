@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &8756403088055273524
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.50946
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.53321
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1497549809949545541, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1904465447280244733, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: m_Name
+      value: ItemPart Variant
+      objectReference: {fileID: 0}
+    - target: {fileID: 5571667750214305540, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.b
+      value: 0.63941497
+      objectReference: {fileID: 0}
+    - target: {fileID: 5571667750214305540, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.g
+      value: 0.031372547
+      objectReference: {fileID: 0}
+    - target: {fileID: 5571667750214305540, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
+      propertyPath: InitialModule.startColor.maxColor.r
+      value: 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c9303b720dd33cf429e3bdb1ce26e1d4, type: 3}
