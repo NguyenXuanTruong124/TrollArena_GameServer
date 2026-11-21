@@ -199,16 +199,18 @@ MonoBehaviour:
   m_GameObject: {fileID: 7692586333721687668}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7ef4011cc25ef2a4588fe392ffe0eee0, type: 3}
+  m_Script: {fileID: 11500000, guid: 159458cc14882cc4ab2f08bf8087fc2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkBananaTrap
   ShowTopMostFoldoutHeaderGroup: 1
+  snowHitVfxPrefab: {fileID: 0}
+  snowHitVfxLifetime: 2
   ownerClientId:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 18446744073709551615
-  slipDistance: 3
+  slipDistance: 10
   slipDuration: 0.45
 --- !u!1001 &5829495126838455537
 PrefabInstance:

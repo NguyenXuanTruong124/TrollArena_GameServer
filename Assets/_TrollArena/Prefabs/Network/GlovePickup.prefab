@@ -12,7 +12,6 @@ GameObject:
   - component: {fileID: 8613136656847240603}
   - component: {fileID: 8596149857234013953}
   - component: {fileID: 242044917804955079}
-  - component: {fileID: 3158237754568413117}
   m_Layer: 0
   m_Name: GlovePickup
   m_TagString: Untagged
@@ -73,7 +72,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 3804532270787053988}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d581c2eb257cb6743b031ea91e1ac4c3, type: 3}
+  m_Script: {fileID: 11500000, guid: 7bd1b6771c4e4044da27567921ec9e2c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkWorldItem
   ShowTopMostFoldoutHeaderGroup: 1
@@ -99,21 +98,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3, y: 3, z: 3}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &3158237754568413117
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3804532270787053988}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cebca05fd7340904fa348850d9fca6ad, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Client.VFX.ClientNetworkObjectVFX
-  visualRoot: {fileID: 7571814303734915541}
-  activeVFX: {fileID: 5598803648406531033}
-  scaleDuration: 0.25
 --- !u!1 &5598803648406531033
 GameObject:
   m_ObjectHideFlags: 0

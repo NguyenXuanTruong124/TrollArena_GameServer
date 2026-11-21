@@ -93,15 +93,19 @@ MonoBehaviour:
   m_GameObject: {fileID: 2231308756670912332}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ecc1af2a099ac4648959e6c96c71937a, type: 3}
+  m_Script: {fileID: 11500000, guid: 159458cc14882cc4ab2f08bf8087fc2a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkTrap
   ShowTopMostFoldoutHeaderGroup: 1
+  snowHitVfxPrefab: {fileID: 0}
+  snowHitVfxLifetime: 2
   ownerClientId:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 18446744073709551615
+  slipDistance: 10
+  slipDuration: 0.45
 --- !u!1001 &2521201577621523041
 PrefabInstance:
   m_ObjectHideFlags: 0

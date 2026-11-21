@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 7945486979989703293}
   - component: {fileID: 4333874454694871835}
-  - component: {fileID: 6084146571873190287}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -56,19 +55,6 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!114 &6084146571873190287
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2322755059062236097}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c006e069c3ca8d6468cc143b527fcbd1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ClientGloveAnimator
-  animator: {fileID: 4333874454694871835}
 --- !u!1 &3971080161541623829
 GameObject:
   m_ObjectHideFlags: 0
