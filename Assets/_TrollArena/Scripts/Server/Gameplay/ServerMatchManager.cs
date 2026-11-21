@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Room;
@@ -11,6 +12,8 @@ namespace TrollArena.Server.Gameplay
     {
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private GiftScoreSystem giftScoreSystem;
+        [SerializeField] private ServerMapController serverMapController;
+        public event Action<GameRoom> MatchReady;
 
         private readonly Dictionary<string, MatchContext> matches = new();
 
@@ -41,8 +44,6 @@ namespace TrollArena.Server.Gameplay
                 roomManager.RoomRemoved -= HandleRoomRemoved;
             }
 
-            // Lifecycle shutdown only.
-            // Không tự despawn NetworkObjects ở đây.
             matches.Clear();
         }
 
@@ -86,16 +87,30 @@ namespace TrollArena.Server.Gameplay
             $"Old context still exists: {room.RoomId}");
                 return;
             }
+            if (serverMapController == null)
+            {
+                Debug.LogError("[MATCH] ServerMapController missing.");
+                return;
+            }
+            if (!serverMapController.ActivateMap(room.SelectedMapId))
+            {
+                Debug.LogError(
+                    $"[MATCH] Failed to activate map {room.SelectedMapId} " +
+                    $"for Room={room.RoomId}");
+                return;
+            }
 
             MatchContext context = new MatchContext(room);
 
             matches.Add(room.RoomId, context);
+            MatchReady?.Invoke(room);
 
             Debug.Log(
-       $"[MATCH START] Room={room.RoomId} | " +
-       $"Players={context.PlayerIds.Count} | " +
-       $"Active Matches={matches.Count}"
-   );
+    $"[MATCH START] Room={room.RoomId} | " +
+    $"Map={room.SelectedMapId} | " +
+    $"Players={context.PlayerIds.Count} | " +
+    $"Active Matches={matches.Count}"
+);
         }
 
         private void EndMatch(string roomId)

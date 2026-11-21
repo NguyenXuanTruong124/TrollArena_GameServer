@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TrollArena.Server.Gameplay;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
@@ -11,7 +12,7 @@ public class PlayerRespawnSystem : MonoBehaviour
     [Header("Dependencies")]
     [SerializeField] private RoomManager roomManager;
     [SerializeField] private PlayerSessionManager playerSessionManager;
-
+    [SerializeField] private ServerMapController serverMapController;
     [Header("Spawn Points")]
     [SerializeField] private Transform[] ffaSpawnPoints;
     [SerializeField] private Transform[] teamASpawnPoints;
@@ -50,17 +51,13 @@ public class PlayerRespawnSystem : MonoBehaviour
             yield break;
         }
 
-        NetworkPlayerHealth health =
-            playerObject.GetComponent<NetworkPlayerHealth>();
+        NetworkPlayerHealth health = playerObject.GetComponent<NetworkPlayerHealth>();
 
-        NetworkPlayerState state =
-            playerObject.GetComponent<NetworkPlayerState>();
+        NetworkPlayerState state = playerObject.GetComponent<NetworkPlayerState>();
 
-        ServerPlayerMovement movement =
-            playerObject.GetComponent<ServerPlayerMovement>();
+        ServerPlayerMovement movement = playerObject.GetComponent<ServerPlayerMovement>();
 
-        NetworkPlayerMovement networkMovement =
-            playerObject.GetComponent<NetworkPlayerMovement>();
+        NetworkPlayerMovement networkMovement = playerObject.GetComponent<NetworkPlayerMovement>();
 
         if (health == null || state == null ||
             movement == null || networkMovement == null)
@@ -162,18 +159,63 @@ public class PlayerRespawnSystem : MonoBehaviour
         if (playerObject == null || !playerObject.IsSpawned)
             return false;
 
+        //Transform[] spawnPoints = null;
+
+        //if (room.GameMode == GameMode.FFA)
+        //{
+        //    spawnPoints = ffaSpawnPoints;
+        //}
+        //else if (room.GameMode == GameMode.TEAM_2V2)
+        //{
+        //    if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
+        //        spawnPoints = teamASpawnPoints;
+        //    else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
+        //        spawnPoints = teamBSpawnPoints;
+        //}
+
+        if (serverMapController == null)
+        {
+            Debug.LogError("[RESPAWN] ServerMapController missing.");
+            return false;
+        }
+
+        // Không tự ActivateMap ở đây.
+        // Map phải được kích hoạt trước khi trận đấu bắt đầu.
+        if (serverMapController.ActiveMapId != room.SelectedMapId)
+        {
+            Debug.LogError(
+                $"[RESPAWN] Map mismatch. " +
+                $"Room={room.SelectedMapId}, " +
+                $"Active={serverMapController.ActiveMapId}"
+            );
+            return false;
+        }
+
+        MapSpawnPoints mapSpawns =
+            serverMapController.ActiveSpawnPoints;
+
+        if (mapSpawns == null)
+        {
+            Debug.LogError("[RESPAWN] ActiveSpawnPoints missing.");
+            return false;
+        }
+
         Transform[] spawnPoints = null;
 
         if (room.GameMode == GameMode.FFA)
         {
-            spawnPoints = ffaSpawnPoints;
+            spawnPoints = mapSpawns.FfaSpawnPoints;
         }
         else if (room.GameMode == GameMode.TEAM_2V2)
         {
             if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
-                spawnPoints = teamASpawnPoints;
+            {
+                spawnPoints = mapSpawns.TeamASpawnPoints;
+            }
             else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
-                spawnPoints = teamBSpawnPoints;
+            {
+                spawnPoints = mapSpawns.TeamBSpawnPoints;
+            }
         }
 
         if (spawnPoints == null || spawnPoints.Length == 0)
