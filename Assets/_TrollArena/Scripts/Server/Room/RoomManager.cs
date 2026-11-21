@@ -257,6 +257,30 @@ namespace TrollArena.Server.Room
             return room.TryChangeMode(clientId, gameMode);
         }
 
+        public bool TryChangeMap(
+            ulong clientId,
+            MapId mapId,
+            out GameRoom room)
+        {
+            room = null;
+
+            if (!TryGetRoomByClientId(clientId, out room))
+                return false;
+            if (!room.TryChangeMap(clientId, mapId))
+                return false;
+
+            RoomStateChanged?.Invoke(room);
+
+            Debug.Log(
+                $"[ROOM MAP] Changed | " +
+                $"Room={room.RoomId} | " +
+                $"Host={clientId} | " +
+                $"Map={room.SelectedMapId}"
+            );
+
+            return true;
+        }
+
         private void Update()
         {
             if (NetworkManager.Singleton == null)

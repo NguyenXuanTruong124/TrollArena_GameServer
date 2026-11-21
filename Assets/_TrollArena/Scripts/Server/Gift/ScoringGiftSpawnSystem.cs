@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using TrollArena.Server.Gameplay;
 using TrollArena.Server.Room;
 using TrollArena.Server.Spawn;
 using TrollArena.Shared.Gift;
@@ -20,7 +21,7 @@ namespace TrollArena.Server.Gift
             public int CurrentSpawnPhase;
             public int SpecialSpawnCount;
             public int PendingSpecialSpawns;
-
+            
             public readonly Dictionary<int, NetworkScoringGift> ActiveGifts = new();
             public readonly Dictionary<int, int> GiftSpawnPhases = new();
         }
@@ -33,18 +34,12 @@ namespace TrollArena.Server.Gift
         [SerializeField] private int maxGiftsOnMap = 4;
         [SerializeField] private float respawnCheckInterval = 5f;
         [SerializeField] private ScoringGiftData[] ScoringGiftDatas;
-
-        //private Dictionary<int, NetworkScoringGift> activeGifts;
-        //private readonly Dictionary<int, int> giftSpawnPhases = new();
         private int nextGiftInstanceId = 1;
 
         private readonly List<ScoringGiftType> typeList = new();
 
         private int nextGiftType;
-
-        //private Coroutine spawnRoutine;
-        //private bool isRunning;
-
+        [SerializeField] private ServerMapController serverMapController;
         [Header("Adaptive Spawn Dependencies")]
         [SerializeField] private PlayerSessionManager sessionManager;
         [SerializeField] private GiftScoreSystem scoreSystem;
@@ -54,7 +49,7 @@ namespace TrollArena.Server.Gift
         [SerializeField] private SpawnPositionRegistry spawnRegistry;
 
         [SerializeField] private AdaptiveGiftSelector adaptiveSelector;
-        //private GameRoom activeMatchRoom;
+        [SerializeField] private PlayerSpawnSystem playerSpawnSystem;
         [Header("Gift Type Spawn Weights")]
         [SerializeField, Min(0f)]
         private float commonSpawnWeight = 90f;
@@ -71,10 +66,6 @@ namespace TrollArena.Server.Gift
         [Header("Special Gift Events")]
         [SerializeField] private float specialAnchorMinDistance = 1f;
 
-        //private int specialSpawnCount;
-        //private int pendingSpecialSpawns;
-        //private int currentSpawnPhase;
-
         private void OnEnable()
         {
             typeList.Clear();
@@ -87,6 +78,10 @@ namespace TrollArena.Server.Gift
                 roomManager.RoomStateChanged += HandleRoomStateChanged;
                 roomManager.RoomRemoved += HandleRoomRemoved;
             }
+            if (playerSpawnSystem != null)
+            {
+                playerSpawnSystem.PlayersSpawned += HandlePlayersSpawned;
+            }
         }
 
         private void OnDisable()
@@ -96,7 +91,10 @@ namespace TrollArena.Server.Gift
                 roomManager.RoomStateChanged -= HandleRoomStateChanged;
                 roomManager.RoomRemoved -= HandleRoomRemoved;
             }
-
+            if (playerSpawnSystem != null)
+            {
+                playerSpawnSystem.PlayersSpawned -= HandlePlayersSpawned;
+            }
             foreach (string roomId in new List<string>(roomSpawnStates.Keys))
             {
                 StopRoomSpawning(roomId, true);
@@ -113,9 +111,9 @@ namespace TrollArena.Server.Gift
 
             switch (room.RoomState)
             {
-                case RoomState.IN_MATCH:
-                    StartRoomSpawning(room);
-                    break;
+                //case RoomState.IN_MATCH:
+                //    StartRoomSpawning(room);
+                //    break;
 
                 case RoomState.ENDED:
                 case RoomState.LOBBY:
@@ -162,14 +160,29 @@ namespace TrollArena.Server.Gift
                 return;
             }
 
-            if (villageGiftAnchors == null ||
-                villageGiftAnchors.Length == 0 ||
-                lakeGiftAnchors == null ||
-                lakeGiftAnchors.Length == 0 ||
-                caveSpecialGiftAnchor == null)
+            //if (villageGiftAnchors == null ||
+            //    villageGiftAnchors.Length == 0 ||
+            //    lakeGiftAnchors == null ||
+            //    lakeGiftAnchors.Length == 0 ||
+            //    caveSpecialGiftAnchor == null)
+            //{
+            //    Debug.LogError(
+            //        "[GIFT SPAWN] Missing Gift Anchors."
+            //    );
+            //    return;
+            //}
+
+            MapGiftSpawnPoints giftSpawns = GetActiveGiftSpawns(room);
+
+            if (giftSpawns == null ||
+                giftSpawns.VillageGiftAnchors == null ||
+                giftSpawns.VillageGiftAnchors.Length == 0 ||
+                giftSpawns.LakeGiftAnchors == null ||
+                giftSpawns.LakeGiftAnchors.Length == 0 ||
+                giftSpawns.CaveSpecialGiftAnchor == null)
             {
                 Debug.LogError(
-                    "[GIFT SPAWN] Missing Gift Anchors."
+                    $"[GIFT SPAWN] Invalid Gift Anchors for {room.SelectedMapId}"
                 );
                 return;
             }
@@ -332,13 +345,24 @@ namespace TrollArena.Server.Gift
             if (!state.IsRunning ||
                 state.Room == null ||
                 state.PendingSpecialSpawns <= 0 ||
-                state.SpecialSpawnCount >= 2 ||
-                caveSpecialGiftAnchor == null)
+                state.SpecialSpawnCount >= 2)
             {
                 return;
             }
 
-            Vector3 specialPosition = caveSpecialGiftAnchor.position;
+            MapGiftSpawnPoints giftSpawns =
+                GetActiveGiftSpawns(state.Room);
+
+            if (giftSpawns == null ||
+                giftSpawns.CaveSpecialGiftAnchor == null)
+            {
+                return;
+            }
+
+            Vector3 specialPosition =
+                giftSpawns.CaveSpecialGiftAnchor.position;
+
+            //Vector3 specialPosition = caveSpecialGiftAnchor.position;
 
             // Không Spawn nếu Anchor đang bị Gift chiếm.
             foreach (NetworkScoringGift gift in state.ActiveGifts.Values)
@@ -702,12 +726,28 @@ namespace TrollArena.Server.Gift
             };
         }
 
+        //private Transform[] GetCommonAnchorsForPhase(RoomGiftSpawnState state)
+        //{
+        //    return state.CurrentSpawnPhase switch
+        //    {
+        //        1 => villageGiftAnchors,
+        //        2 => lakeGiftAnchors,
+        //        _ => null
+        //    };
+        //}
+
         private Transform[] GetCommonAnchorsForPhase(RoomGiftSpawnState state)
         {
+            MapGiftSpawnPoints giftSpawns =
+                GetActiveGiftSpawns(state.Room);
+
+            if (giftSpawns == null)
+                return null;
+
             return state.CurrentSpawnPhase switch
             {
-                1 => villageGiftAnchors,
-                2 => lakeGiftAnchors,
+                1 => giftSpawns.VillageGiftAnchors,
+                2 => giftSpawns.LakeGiftAnchors,
                 _ => null
             };
         }
@@ -803,6 +843,32 @@ namespace TrollArena.Server.Gift
                 $"ActiveGifts={state.ActiveGifts.Count}"
             );
         }
+
+        private MapGiftSpawnPoints GetActiveGiftSpawns(GameRoom room)
+        {
+            if (room == null || serverMapController == null || !serverMapController.IsMapReady)
+                return null;
+
+            if (serverMapController.ActiveMapId != room.SelectedMapId)
+            {
+                Debug.LogError(
+                    $"[GIFT SPAWN] Map mismatch. " +
+                    $"Room={room.SelectedMapId}, " +
+                    $"Active={serverMapController.ActiveMapId}"
+                );
+                return null;
+            }
+
+            return serverMapController.ActiveGiftSpawnPoints;
+        }
+        private void HandlePlayersSpawned(GameRoom room)
+        {
+            if (room == null || room.RoomState != RoomState.IN_MATCH)
+                return;
+
+            StartRoomSpawning(room);
+        }
+
     }
 
 

@@ -25,7 +25,7 @@ namespace TrollArena.Server.Room
         public string MatchSessionId { get; private set; }
         public System.DateTime MatchStartUtc { get; private set; }
         public System.DateTime MatchEndUtc { get; private set; }
-        
+        public MapId SelectedMapId { get; private set; } = MapId.Winter;
 
         public IReadOnlyDictionary<ulong, RoomPlayer> Players => players;
 
@@ -120,7 +120,7 @@ namespace TrollArena.Server.Room
                 RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam, player.AvatarId, player.Phase);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
-            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime);
+            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime, SelectedMapId);
         }
 
         public bool TryStart(
@@ -183,6 +183,38 @@ namespace TrollArena.Server.Room
             }
             return true;
         }
+
+        public bool TryChangeMap(ulong clientId, MapId newMapId)
+        {
+            if (roomState != RoomState.LOBBY)
+                return false;
+
+            if (!players.TryGetValue(clientId, out RoomPlayer player))
+                return false;
+
+            if (!IsHost(clientId))
+                return false;
+
+            if (player.Phase != RoomPlayerPhase.IN_LOBBY)
+                return false;
+
+            if (newMapId != MapId.Winter &&
+                newMapId != MapId.Arena)
+                return false;
+
+            if (SelectedMapId == newMapId)
+                return false;
+
+            SelectedMapId = newMapId;
+
+            Debug.Log(
+                $"[ROOM MAP] Room={RoomId} | " +
+                $"Host={clientId} | Map={SelectedMapId}"
+            );
+
+            return true;
+        }
+
 
         public bool TryEnterMatch(double matchDuration)
         {

@@ -26,6 +26,7 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.SetPlayerReadyRequested += HandleSetPlayerReady;
             NetworkRoomClient.StartGameRequested += HandleStartGame;
             NetworkRoomClient.ChangeGameModeRequested += HandleGameModeChange;
+            NetworkRoomClient.ChangeMapRequested += HandleMapChange;
             roomManager.RoomStateChanged += HandleRoomStateChange;
             NetworkRoomClient.ReturnToLobbyRequested += HandleReturnToLobby;
             NetworkRoomClient.UpdateAvatarRequested += HandleUpdateAvatar;
@@ -41,6 +42,7 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.SetPlayerReadyRequested -= HandleSetPlayerReady;
             NetworkRoomClient.StartGameRequested -= HandleStartGame;    
             NetworkRoomClient.ChangeGameModeRequested -= HandleGameModeChange;
+            NetworkRoomClient.ChangeMapRequested -= HandleMapChange;
             NetworkRoomClient.ReturnToLobbyRequested -= HandleReturnToLobby;
             NetworkRoomClient.UpdateAvatarRequested -= HandleUpdateAvatar;
             playerSessionManager.PlayerSessionRemoved -= HandlePlayerDisconnected;
@@ -282,6 +284,42 @@ namespace TrollArena.Server.Room
             }
             BroadcastRoomState(room);
         }
+
+        private void HandleMapChange(
+            ulong clientId,
+            NetworkRoomClient networkRoomClient,
+            MapId mapId)
+        {
+            if (!playerSessionManager.TryGetSession(clientId, out _))
+            {
+                Debug.LogWarning(
+                    $"[MAP] Change map rejected. " +
+                    $"Session not found. ClientId={clientId}"
+                );
+                return;
+            }
+
+            bool mapChanged = roomManager.TryChangeMap(
+                clientId,
+                mapId,
+                out GameRoom room
+            );
+
+            if (!mapChanged)
+            {
+                Debug.LogWarning(
+                    $"[MAP] Change map rejected. " +
+                    $"ClientId={clientId}, MapId={mapId}"
+                );
+                return;
+            }
+
+            Debug.Log(
+                $"[MAP] Map changed successfully. " +
+                $"Room={room.RoomId}, MapId={room.SelectedMapId}"
+            );
+        }
+
 
         private void HandleRoomStateChange(
             GameRoom room)

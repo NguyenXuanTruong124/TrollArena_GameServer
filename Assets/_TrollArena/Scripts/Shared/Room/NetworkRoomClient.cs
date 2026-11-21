@@ -29,6 +29,7 @@ namespace TrollArena.Shared.Room
         public static event Action<ulong, NetworkRoomClient> StartGameRequested;
 
         public static event Action<ulong, NetworkRoomClient, GameMode> ChangeGameModeRequested;
+        public static event Action<ulong, NetworkRoomClient, MapId> ChangeMapRequested;
         public static event Action<ulong, NetworkRoomClient> ReturnToLobbyRequested;
         public static event Action<ulong, string> UpdateAvatarRequested;
         public static event Action ReturnToLobbyAccepted;
@@ -184,6 +185,22 @@ namespace TrollArena.Shared.Room
             );
             ChangeGameModeRequested?.Invoke(OwnerClientId, this, gameMode);
         }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void ChangeMapRpc(MapId mapId)
+        {
+            Debug.Log(
+                $"[MAP] Change map request received. " +
+                $"ClientId={OwnerClientId} | MapId={mapId}"
+            );
+
+            ChangeMapRequested?.Invoke(
+                OwnerClientId,
+                this,
+                mapId
+            );
+        }
+
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void ReturnToLobbyRpc()
         {
