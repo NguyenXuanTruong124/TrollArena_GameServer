@@ -44,7 +44,6 @@ GameObject:
   - component: {fileID: 2675126340332004926}
   - component: {fileID: 4240933415079214528}
   - component: {fileID: 7173655772871155187}
-  - component: {fileID: 2220020372155300256}
   m_Layer: 0
   m_Name: MagnetPickup
   m_TagString: Untagged
@@ -105,7 +104,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 4222143134746019488}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d581c2eb257cb6743b031ea91e1ac4c3, type: 3}
+  m_Script: {fileID: 11500000, guid: 7bd1b6771c4e4044da27567921ec9e2c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkWorldItem
   ShowTopMostFoldoutHeaderGroup: 1
@@ -131,21 +130,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3, y: 3, z: 3}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &2220020372155300256
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4222143134746019488}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cebca05fd7340904fa348850d9fca6ad, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Client.VFX.ClientNetworkObjectVFX
-  visualRoot: {fileID: 2340991533372218204}
-  activeVFX: {fileID: 8954104583882277962}
-  scaleDuration: 0.25
 --- !u!1 &8954104583882277962
 GameObject:
   m_ObjectHideFlags: 0

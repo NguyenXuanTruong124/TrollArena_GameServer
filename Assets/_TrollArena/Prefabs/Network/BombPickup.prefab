@@ -76,7 +76,6 @@ GameObject:
   - component: {fileID: 6123448579488528804}
   - component: {fileID: 5033759358735536055}
   - component: {fileID: 8450114557251701340}
-  - component: {fileID: 8141782937886645412}
   m_Layer: 0
   m_Name: BombPickup
   m_TagString: Untagged
@@ -146,7 +145,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8797549917444205730}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d581c2eb257cb6743b031ea91e1ac4c3, type: 3}
+  m_Script: {fileID: 11500000, guid: 7bd1b6771c4e4044da27567921ec9e2c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkWorldItem
   ShowTopMostFoldoutHeaderGroup: 1
@@ -172,21 +171,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: -0.1, z: 0}
---- !u!114 &8141782937886645412
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8797549917444205730}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cebca05fd7340904fa348850d9fca6ad, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Client.VFX.ClientNetworkObjectVFX
-  visualRoot: {fileID: 9206837715633751845}
-  activeVFX: {fileID: 4215892236105569396}
-  scaleDuration: 0.25
 --- !u!1 &9206837715633751845
 GameObject:
   m_ObjectHideFlags: 0

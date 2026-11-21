@@ -12,7 +12,6 @@ GameObject:
   - component: {fileID: 8181127534317949378}
   - component: {fileID: 404161795153551614}
   - component: {fileID: 3438176588601999205}
-  - component: {fileID: 2169523190469261900}
   m_Layer: 0
   m_Name: IceGunPickup
   m_TagString: Untagged
@@ -74,7 +73,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 328533703609294840}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d581c2eb257cb6743b031ea91e1ac4c3, type: 3}
+  m_Script: {fileID: 11500000, guid: 7bd1b6771c4e4044da27567921ec9e2c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkWorldItem
   ShowTopMostFoldoutHeaderGroup: 1
@@ -100,21 +99,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: -0.1, z: 0}
---- !u!114 &2169523190469261900
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 328533703609294840}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cebca05fd7340904fa348850d9fca6ad, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Client.Gift.ClientGiftVFX
-  visualRoot: {fileID: 7563741681921168097}
-  activeVFX: {fileID: 8737696235444412163}
-  scaleDuration: 0.25
 --- !u!1 &2258769617144481480
 GameObject:
   m_ObjectHideFlags: 0

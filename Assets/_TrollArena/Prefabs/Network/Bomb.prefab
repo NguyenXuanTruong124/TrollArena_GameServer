@@ -167,15 +167,14 @@ MonoBehaviour:
   m_GameObject: {fileID: 5788786574877202909}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 710b7c4fdf49c8c448a7cbe1fae1ff0e, type: 3}
+  m_Script: {fileID: 11500000, guid: 10102a64f93701340af068aaf63bc567, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Combat.NetworkBomb
   ShowTopMostFoldoutHeaderGroup: 1
-  fuseTime: 4
+  fuseTime: 2
   explosionRadius: 5
   explosionDamage: 30
-  visualRenderers:
-  - {fileID: 2248508981307604279}
+  visualRenderers: []
   maxShakeIntensity: 2.5
   minShakeIntensity: 0.4
   shakeDuration: 0.4
@@ -252,11 +251,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 61206e070edae4842b5f3be783066b65, type: 3}
---- !u!23 &2248508981307604279 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 489613827803049685, guid: 61206e070edae4842b5f3be783066b65, type: 3}
-  m_PrefabInstance: {fileID: 1873279946941305826}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &8562074875651768864 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8011239166162096578, guid: 61206e070edae4842b5f3be783066b65, type: 3}
