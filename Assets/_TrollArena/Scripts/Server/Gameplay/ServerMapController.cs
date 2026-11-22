@@ -27,6 +27,8 @@ namespace TrollArena.Server.Gameplay
 
         public bool ActivateMap(MapId mapId)
         {
+            mapId = ResolveCliMapOverride(mapId);
+
             if (IsMapReady && ActiveMapId == mapId)
             {
                 return true;
@@ -67,6 +69,7 @@ namespace TrollArena.Server.Gameplay
             }
             winterMap.SetActive(mapId == MapId.Winter);
             arenaMap.SetActive(mapId == MapId.Arena);
+            Physics.SyncTransforms();
 
             ActiveMapId = mapId;
             ActiveSpawnPoints = targetSpawnPoints;
@@ -74,6 +77,28 @@ namespace TrollArena.Server.Gameplay
             IsMapReady = true;
             Debug.Log($"[SERVER MAP] Activated {mapId}");
             return true;
+        }
+
+        private static MapId ResolveCliMapOverride(MapId requested)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length; i++)
+            {
+                string arg = args[i];
+                if (arg.Equals("-map=winter", System.StringComparison.OrdinalIgnoreCase) ||
+                    (arg.Equals("-map", System.StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length && args[i + 1].Equals("winter", System.StringComparison.OrdinalIgnoreCase)))
+                {
+                    return MapId.Winter;
+                }
+                if (arg.Equals("-map=fire", System.StringComparison.OrdinalIgnoreCase) ||
+                    arg.Equals("-map=arena", System.StringComparison.OrdinalIgnoreCase) ||
+                    (arg.Equals("-map", System.StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length &&
+                     (args[i + 1].Equals("fire", System.StringComparison.OrdinalIgnoreCase) || args[i + 1].Equals("arena", System.StringComparison.OrdinalIgnoreCase))))
+                {
+                    return MapId.Arena;
+                }
+            }
+            return requested;
         }
     }
 }

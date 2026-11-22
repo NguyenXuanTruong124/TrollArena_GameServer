@@ -222,7 +222,7 @@ namespace TrollArena.Server.Gift
                 CarriedGift gift = gifts[i];
                 float angle = i * Mathf.PI * 2f / Mathf.Max(1, gifts.Count);
                 Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.5f;
-                Vector3 dropPosition = deathPosition + offset;
+                Vector3 dropPosition = ResolveSafeDropPosition(deathPosition + offset, deathPosition, room);
                 if (!giftSpawnSystem.TrySpawnDroppedGift(room.RoomId, gift, dropPosition)) continue;
 
                 if (carryState.RemoveGift(gift.GiftId)) droppedCount++;
@@ -290,6 +290,85 @@ namespace TrollArena.Server.Gift
         {
             if (carryStates.TryGetValue(clientId, out PlayerCarryState state))
                 UpdatePlayerStamina(clientId, state.TotalWeight);
+        }
+
+        private static Vector3 ResolveSafeDropPosition(Vector3 desiredPosition, Vector3 origin, GameRoom room)
+        {
+            float minWalkableY = room != null && room.SelectedMapId == MapId.Arena ? 12.0f : -1.0f;
+
+            // 1. Try raycasting down from desired position onto solid non-hazard walkable ground
+            if (TryFindWalkableGround(desiredPosition, minWalkableY, out Vector3 safePos))
+                return safePos;
+
+            // 2. Try expanding radial ring around origin
+            float[] radii = { 2.0f, 3.5f, 5.5f };
+            for (int r = 0; r < radii.Length; r++)
+            {
+                for (int s = 0; s < 8; s++)
+                {
+                    float rad = s * Mathf.PI * 0.25f;
+                    Vector3 candidate = origin + new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad)) * radii[r];
+                    if (TryFindWalkableGround(candidate, minWalkableY, out safePos))
+                        return safePos;
+                }
+            }
+
+            // 3. Fallback: nearest active map gift anchor so dropped gifts never land in lava/lake/void
+            Gameplay.ServerMapController mapCtrl = UnityEngine.Object.FindFirstObjectByType<Gameplay.ServerMapController>();
+            if (mapCtrl != null && mapCtrl.ActiveGiftSpawnPoints != null)
+            {
+                Transform best = null;
+                float bestDistSq = float.MaxValue;
+                Transform[] pool = mapCtrl.ActiveGiftSpawnPoints.VillageGiftAnchors;
+                if (pool != null)
+                {
+                    for (int i = 0; i < pool.Length; i++)
+                    {
+                        if (pool[i] == null) continue;
+                        float d = (pool[i].position - origin).sqrMagnitude;
+                        if (d < bestDistSq)
+                        {
+                            bestDistSq = d;
+                            best = pool[i];
+                        }
+                    }
+                }
+                if (best != null) return best.position + Vector3.up * 0.15f;
+            }
+
+            return desiredPosition;
+        }
+
+        private static bool TryFindWalkableGround(Vector3 probe, float minWalkableY, out Vector3 groundPos)
+        {
+            groundPos = default;
+            Vector3 rayOrigin = new Vector3(probe.x, probe.y + 4.0f, probe.z);
+            RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, 14.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (hits == null || hits.Length == 0) return false;
+
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || col.CompareTag("Player")) continue;
+                if (col.GetComponentInParent<NetworkScoringGift>() != null) continue;
+
+                string n = col.name;
+                if (n.IndexOf("Lava", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Liquid", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Water", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("Hazard", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("OutOfBounds", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return false;
+
+                if (hits[i].point.y < minWalkableY) return false;
+                if (Vector3.Angle(hits[i].normal, Vector3.up) > 45f) return false;
+
+                groundPos = hits[i].point + Vector3.up * 0.15f;
+                return true;
+            }
+
+            return false;
         }
     }
 }
