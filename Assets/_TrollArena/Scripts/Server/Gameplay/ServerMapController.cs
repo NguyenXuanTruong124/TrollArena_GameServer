@@ -67,6 +67,7 @@ namespace TrollArena.Server.Gameplay
             }
             winterMap.SetActive(mapId == MapId.Winter);
             arenaMap.SetActive(mapId == MapId.Arena);
+            Physics.SyncTransforms();
 
             ActiveMapId = mapId;
             ActiveSpawnPoints = targetSpawnPoints;
