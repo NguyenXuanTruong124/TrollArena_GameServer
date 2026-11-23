@@ -1,3 +1,4 @@
+using TrollArena.Shared.Room;
 using UnityEngine;
 
 namespace TrollArena.Server.Gift
@@ -6,6 +7,8 @@ namespace TrollArena.Server.Gift
     {
         private int baseId;
         public int BaseId => baseId;
+        [SerializeField] private MapId mapId = MapId.Winter;
+        public MapId MapId => mapId;
         [SerializeField] private BoxCollider depositZone;
         [SerializeField] private float depositTolerance = 0.75f;
 
