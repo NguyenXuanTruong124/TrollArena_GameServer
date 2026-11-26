@@ -1,20 +1,35 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Connection;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Network;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Networking;
 
 public class PlayerSessionManager : MonoBehaviour
 {
     [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
+
+    [Header("Backend Sync")]
+    [SerializeField] private string backendUrl = "http://localhost:3000";
+    [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
 
     private readonly Dictionary<ulong, PlayerSession> sessions = new();
 
     private NetworkManager networkManager;
 
     public event Action<ulong> PlayerSessionRemoved;
+
+    private void Awake()
+    {
+        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_MANAGER_URL");
+        if (!string.IsNullOrEmpty(envUrl)) backendUrl = envUrl.TrimEnd('/');
+        var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
+        if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
+    }
+
     public void Initialize(NetworkManager manager)
     {
         networkManager = manager;
@@ -76,6 +91,37 @@ public class PlayerSessionManager : MonoBehaviour
                 $"PlayerId={session.PlayerId}"
             );
         PlayerSessionRemoved?.Invoke(clientId);
+
+        // Tự động thông báo sang Backend giải phóng cờ is_in_match khi người chơi rớt mạng / tắt ngang
+        if (!string.IsNullOrEmpty(session.UserId))
+        {
+            StartCoroutine(NotifyBackendClearPlayer(session.UserId));
+        }
+    }
+
+    private IEnumerator NotifyBackendClearPlayer(string userId)
+    {
+        string url = $"{backendUrl.TrimEnd('/')}/api/matches/clear";
+        string json = $"{{\"userIds\":[\"{userId}\"]}}";
+
+        using var request = new UnityWebRequest(url, "POST");
+        byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(json);
+        request.uploadHandler = new UploadHandlerRaw(bodyRaw);
+        request.downloadHandler = new DownloadHandlerBuffer();
+        request.SetRequestHeader("Content-Type", "application/json");
+        request.SetRequestHeader("x-server-token", serverToken);
+        request.timeout = 5;
+
+        yield return request.SendWebRequest();
+
+        if (request.result == UnityWebRequest.Result.Success)
+        {
+            Debug.Log($"[SESSION DISCONNECT] 🏁 Đã giải phóng is_in_match = false cho UserId={userId} trên Backend!");
+        }
+        else
+        {
+            Debug.LogWarning($"[SESSION DISCONNECT] ⚠️ Không thể giải phóng is_in_match cho UserId={userId}: {request.error}");
+        }
     }
 
     private void OnDestroy()
