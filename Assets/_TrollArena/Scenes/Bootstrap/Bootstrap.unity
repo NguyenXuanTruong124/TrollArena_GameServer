@@ -1254,6 +1254,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
   connectionApprovalHandler: {fileID: 1994253826}
+  backendUrl: http://localhost:3000
+  serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &249351656
 Transform:
   m_ObjectHideFlags: 0
@@ -3139,7 +3141,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
   countdownDuration: 5
-  matchDuration: 70
+  matchDuration: 180
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
