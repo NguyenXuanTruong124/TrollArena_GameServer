@@ -22,6 +22,7 @@ namespace TrollArena.Server.Editor
     {
         private const string BootstrapScenePath = "Assets/_TrollArena/Scenes/Bootstrap/Bootstrap.unity";
         private const string FireMapPrefabPath = "Assets/_TrollArena/Prefabs/Fire_Map.prefab";
+        private const string WinterMapPrefabPath = "Assets/_TrollArena/Prefabs/Winter_Map.prefab";
         private const string PedestalPrefabPath = "Assets/ithappy/Inferno_World_Free/Prefabs/Decorations/Pedestal_001.prefab";
         private const string NetworkPlayerPrefabPath = "Assets/_TrollArena/Prefabs/Network/NetworkPlayer.prefab";
         private const string ReportRelativePath = "Temp/server_map_sync_report.txt";
@@ -38,12 +39,13 @@ namespace TrollArena.Server.Editor
             new Vector3(135.59f, 21.90f, 5.58f),
         };
 
+        // Winter player spawns raised +1.0m above snow surface (absolute target coordinates, idempotent).
         private static readonly (string Name, Vector3 Pos)[] WinterPlayerSpawns =
         {
-            ("Spawn_P1", new Vector3(-2.000f, 0.464f, -15.000f)),
-            ("Spawn_P2", new Vector3( 2.000f, 0.464f, -15.000f)),
-            ("Spawn_P3", new Vector3(-2.000f, 0.337f, -18.000f)),
-            ("Spawn_P4", new Vector3( 2.000f, 0.336f, -18.000f)),
+            ("Spawn_P1", new Vector3(-2.000f, 1.464f, -15.000f)),
+            ("Spawn_P2", new Vector3( 2.000f, 1.464f, -15.000f)),
+            ("Spawn_P3", new Vector3(-2.000f, 1.337f, -18.000f)),
+            ("Spawn_P4", new Vector3( 2.000f, 1.336f, -18.000f)),
         };
 
         private static readonly (string Name, Vector3 Pos)[] FirePlayerSpawns =
@@ -54,31 +56,39 @@ namespace TrollArena.Server.Editor
             ("PlayerSpawn_04", new Vector3(151.000f, 14.765f, -27.000f)),
         };
 
+        // Winter gift anchors raised +1.0m above snow/ice surface (absolute target coordinates, idempotent).
         private static readonly (string Name, Vector3 Pos)[] WinterCommonAnchors =
         {
-            ("GS_LAKE_C_01",  new Vector3( 16.500f, -0.170f, 35.800f)),
-            ("GS_LAKE_C_02",  new Vector3( 23.500f, -0.150f, 38.600f)),
-            ("GS_SHORE_C_01", new Vector3( 42.000f,  0.350f, 56.000f)),
-            ("GS_SHORE_C_02", new Vector3( 43.500f, -0.010f, 72.000f)),
-            ("GS_WEST_C_01",  new Vector3(-22.300f,  0.500f, 32.300f)),
-            ("GS_WEST_C_02",  new Vector3(-30.500f,  0.660f, 41.500f)),
-            ("GS_WEST_C_03",  new Vector3(-16.500f,  0.510f, 43.500f)),
-            ("GS_WEST_C_04",  new Vector3(-23.600f,  0.530f, 53.300f)),
-            ("GS_WEST_C_05",  new Vector3(-29.500f,  0.390f, 60.000f)),
-            ("GS_WEST_C_06",  new Vector3(-18.800f,  0.190f, 57.200f)),
+            ("GS_LAKE_C_01",  new Vector3( 16.500f, 0.830f, 35.800f)),
+            ("GS_LAKE_C_02",  new Vector3( 23.500f, 0.850f, 38.600f)),
+            ("GS_SHORE_C_01", new Vector3( 42.000f, 1.350f, 56.000f)),
+            ("GS_SHORE_C_02", new Vector3( 43.500f, 0.990f, 72.000f)),
+            ("GS_WEST_C_01",  new Vector3(-22.300f, 1.500f, 32.300f)),
+            ("GS_WEST_C_02",  new Vector3(-30.500f, 1.660f, 41.500f)),
+            ("GS_WEST_C_03",  new Vector3(-16.500f, 1.510f, 43.500f)),
+            ("GS_WEST_C_04",  new Vector3(-23.600f, 1.530f, 53.300f)),
+            ("GS_WEST_C_05",  new Vector3(-29.500f, 1.390f, 60.000f)),
+            ("GS_WEST_C_06",  new Vector3(-18.800f, 1.190f, 57.200f)),
         };
 
         private static readonly (string Name, Vector3 Pos)[] WinterValuableAnchors =
         {
-            ("GS_ICE_V_01",   new Vector3( 11.200f, -0.060f, 61.400f)),
-            ("GS_ICE_V_02",   new Vector3( 18.900f, -0.060f, 72.000f)),
-            ("GS_LAKE_V_01",  new Vector3( 29.500f, -0.160f, 43.200f)),
-            ("GS_WEST_V_01",  new Vector3(-43.000f,  0.640f, 48.000f)),
-            ("GS_WEST_V_02",  new Vector3(-29.500f,  0.500f, 68.000f)),
+            ("GS_ICE_V_01",   new Vector3( 11.200f, 0.940f, 61.400f)),
+            ("GS_ICE_V_02",   new Vector3( 18.900f, 0.940f, 72.000f)),
+            ("GS_LAKE_V_01",  new Vector3( 29.500f, 0.840f, 43.200f)),
+            ("GS_WEST_V_01",  new Vector3(-43.000f, 1.640f, 48.000f)),
+            ("GS_WEST_V_02",  new Vector3(-29.500f, 1.500f, 68.000f)),
         };
 
         private static readonly (string Name, Vector3 Pos) WinterSpecialAnchor =
-            ("GS_LAKE_SPECIAL_01", new Vector3(18.860f, -0.090f, 65.000f));
+            ("GS_LAKE_SPECIAL_01", new Vector3(18.860f, 0.910f, 65.000f));
+
+        private static IEnumerable<(string Name, Vector3 Pos)> AllWinterGiftAnchors()
+        {
+            foreach (var item in WinterCommonAnchors) yield return item;
+            foreach (var item in WinterValuableAnchors) yield return item;
+            yield return WinterSpecialAnchor;
+        }
 
         // Exact absolute target coordinates from client Fire_Map_Final.prefab @ 5da1f58114cad3f80bf4ea8c1c7043ea6bbf59d0 (+1m Y applied).
         private static readonly (string Name, Vector3 Pos)[] FireCommonAnchors =
@@ -109,6 +119,58 @@ namespace TrollArena.Server.Editor
             foreach (var item in FireCommonAnchors) yield return item;
             foreach (var item in FireValuableAnchors) yield return item;
             yield return FireSpecialAnchor;
+        }
+
+        [MenuItem("TrollArena/Server Map Sync/Sync Fire Colliders & Winter Spawns +1m & Validate")]
+        public static void SyncFireAndWinterHotfix()
+        {
+            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* + 3 Statue_JumpStep_01..03 with MeshCollider + BoxCollider)
+            SyncFireMapPrefab();
+
+            // 2. Sync Winter_Map.prefab (4 Spawn_P1..P4 + 16 GS_* raised +1.0m absolute)
+            SyncWinterMapPrefab();
+
+            // 3. Open Bootstrap.unity and sync Fire + Winter anchors & spawns cleanly in-place
+            var scene = EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single);
+            var mapCtrl = UnityEngine.Object.FindFirstObjectByType<ServerMapController>(FindObjectsInactive.Include);
+            if (mapCtrl == null)
+                throw new InvalidOperationException("ServerMapController not found in Bootstrap.unity.");
+
+            var mapSo = new SerializedObject(mapCtrl);
+            var winterMap = mapSo.FindProperty("winterMap").objectReferenceValue as GameObject;
+            var fireMap = mapSo.FindProperty("arenaMap").objectReferenceValue as GameObject;
+            var winterSpawns = mapSo.FindProperty("winterSpawnPoints").objectReferenceValue as MapSpawnPoints;
+            var fireSpawns = mapSo.FindProperty("arenaSpawnPoints").objectReferenceValue as MapSpawnPoints;
+            var winterGifts = mapSo.FindProperty("winterGiftSpawnPoints").objectReferenceValue as MapGiftSpawnPoints;
+            var fireGifts = mapSo.FindProperty("arenaGiftSpawnPoints").objectReferenceValue as MapGiftSpawnPoints;
+
+            if (winterMap == null || fireMap == null || winterSpawns == null || fireSpawns == null || winterGifts == null || fireGifts == null)
+                throw new InvalidOperationException("One or more ServerMapController serialized references are null.");
+
+            RevertWinterSpawnPrefabOverrides(winterMap);
+            SyncWinterPlayerSpawns(winterSpawns);
+            SyncGiftAnchorsInPlace(winterGifts, "Authoritative_Winter_GiftAnchors", WinterCommonAnchors, WinterValuableAnchors, WinterSpecialAnchor);
+
+            RevertFireGiftSpawnPrefabOverrides(fireMap);
+            SyncFireGiftAnchorsInPlace(fireGifts);
+            EnsureFireSantaBase(fireMap);
+
+            winterMap.SetActive(false);
+            fireMap.SetActive(false);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            bool allPassed = RunValidation(mapCtrl, winterMap, fireMap, winterSpawns, fireSpawns, winterGifts, fireGifts);
+
+            winterMap.SetActive(false);
+            fireMap.SetActive(false);
+            EditorSceneManager.SaveScene(scene);
+
+            if (!allPassed)
+            {
+                throw new Exception("ServerMapSyncTool Fire+Winter validation FAILED. See " + ReportRelativePath);
+            }
         }
 
         [MenuItem("TrollArena/Server Map Sync/Sync Fire Map Only & Validate")]
@@ -164,6 +226,7 @@ namespace TrollArena.Server.Editor
         public static void ApplyAndValidate()
         {
             SyncFireMapPrefab();
+            SyncWinterMapPrefab();
 
             var scene = EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single);
             var mapCtrl = UnityEngine.Object.FindFirstObjectByType<ServerMapController>(FindObjectsInactive.Include);
@@ -181,14 +244,15 @@ namespace TrollArena.Server.Editor
             if (winterMap == null || fireMap == null || winterSpawns == null || fireSpawns == null || winterGifts == null || fireGifts == null)
                 throw new InvalidOperationException("One or more ServerMapController serialized references are null.");
 
-            // 1. Align Winter 4 player spawns (exact match to SPAWN_COORDINATES.csv)
+            // 1. Align Winter 4 player spawns (+1.0m Y above snow)
+            RevertWinterSpawnPrefabOverrides(winterMap);
             SyncWinterPlayerSpawns(winterSpawns);
 
             // 2. Align Fire 4 player spawns (exact match to SPAWN_COORDINATES.csv, TeamA=P1/P2, TeamB=P3/P4)
             SyncFirePlayerSpawns(fireSpawns);
 
-            // 3. Align Winter 16 Gift anchors (10 Common + 5 Valuable + 1 Special GS_LAKE_SPECIAL_01)
-            WireGiftSpawnPoints(winterGifts, "Authoritative_Winter_GiftAnchors", WinterCommonAnchors, WinterValuableAnchors, WinterSpecialAnchor);
+            // 3. Align Winter 16 Gift anchors (+1.0m Y above snow/ice)
+            SyncGiftAnchorsInPlace(winterGifts, "Authoritative_Winter_GiftAnchors", WinterCommonAnchors, WinterValuableAnchors, WinterSpecialAnchor);
 
             // 4. Align Fire 13 Gift anchors & clear stale prefab overrides
             RevertFireGiftSpawnPrefabOverrides(fireMap);
@@ -290,7 +354,26 @@ namespace TrollArena.Server.Editor
                     step.localRotation = rotation;
                     step.localScale = scale;
                     step.localPosition = top - rotation * Vector3.Scale(topOffset, scale);
+
+                    // Ensure explicit solid BoxCollider matching rockBounds alongside Pedestal_001's MeshCollider
+                    // so standalone Windows/Linux builds always have bulletproof flat-top collision.
+                    BoxCollider boxCol = step.GetComponent<BoxCollider>();
+                    if (boxCol == null)
+                        boxCol = step.gameObject.AddComponent<BoxCollider>();
+                    boxCol.enabled = true;
+                    boxCol.isTrigger = false;
+                    boxCol.center = rockBounds.center;
+                    boxCol.size = rockBounds.size;
+
+                    MeshCollider meshCol = step.GetComponent<MeshCollider>();
+                    if (meshCol != null)
+                    {
+                        meshCol.enabled = true;
+                        meshCol.isTrigger = false;
+                    }
+
                     PrefabUtility.RecordPrefabInstancePropertyModifications(step);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(boxCol);
                 }
 
                 PrefabUtility.SaveAsPrefabAsset(root, FireMapPrefabPath);
@@ -301,6 +384,62 @@ namespace TrollArena.Server.Editor
             }
 
             AssetDatabase.SaveAssets();
+        }
+
+        private static void SyncWinterMapPrefab()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(WinterMapPrefabPath);
+            try
+            {
+                // 1. Set 4 Winter player spawns (Spawn_P1..P4) to exact absolute world positions (+1.0m Y)
+                var playerTargetMap = WinterPlayerSpawns.ToDictionary(x => x.Name, x => x.Pos, StringComparer.Ordinal);
+                var playerFound = root.GetComponentsInChildren<Transform>(true)
+                    .Where(t => playerTargetMap.ContainsKey(t.name))
+                    .ToDictionary(t => t.name, t => t, StringComparer.Ordinal);
+
+                foreach (var kv in playerTargetMap)
+                {
+                    if (!playerFound.TryGetValue(kv.Key, out Transform spawn))
+                        throw new InvalidOperationException($"Winter_Map.prefab missing required player spawn: {kv.Key}");
+                    spawn.position = kv.Value;
+                }
+
+                // 2. Set any matching Winter gift spawns (GS_*) inside Winter_Map.prefab to exact absolute world positions (+1.0m Y)
+                var giftTargetMap = AllWinterGiftAnchors().ToDictionary(x => x.Name, x => x.Pos, StringComparer.Ordinal);
+                var giftFound = root.GetComponentsInChildren<Transform>(true)
+                    .Where(t => giftTargetMap.ContainsKey(t.name))
+                    .GroupBy(t => t.name, StringComparer.Ordinal)
+                    .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+                foreach (var kv in giftTargetMap)
+                {
+                    if (giftFound.TryGetValue(kv.Key, out Transform spawn))
+                        spawn.position = kv.Value;
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, WinterMapPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void RevertWinterSpawnPrefabOverrides(GameObject winterMapInstance)
+        {
+            var targetNames = new HashSet<string>(
+                WinterPlayerSpawns.Select(x => x.Name).Concat(AllWinterGiftAnchors().Select(x => x.Name)),
+                StringComparer.Ordinal);
+            foreach (Transform tr in winterMapInstance.GetComponentsInChildren<Transform>(true))
+            {
+                if (!targetNames.Contains(tr.name)) continue;
+                if (PrefabUtility.IsPartOfPrefabInstance(tr))
+                {
+                    PrefabUtility.RevertObjectOverride(tr, InteractionMode.AutomatedAction);
+                }
+            }
         }
 
         private static void RevertFireGiftSpawnPrefabOverrides(GameObject fireMapInstance)
@@ -321,10 +460,20 @@ namespace TrollArena.Server.Editor
 
         private static void SyncFireGiftAnchorsInPlace(MapGiftSpawnPoints fireGifts)
         {
-            Transform container = fireGifts.transform.Find("Authoritative_Fire_GiftAnchors");
+            SyncGiftAnchorsInPlace(fireGifts, "Authoritative_Fire_GiftAnchors", FireCommonAnchors, FireValuableAnchors, FireSpecialAnchor);
+        }
+
+        private static void SyncGiftAnchorsInPlace(
+            MapGiftSpawnPoints target,
+            string containerName,
+            (string Name, Vector3 Pos)[] common,
+            (string Name, Vector3 Pos)[] valuable,
+            (string Name, Vector3 Pos) special)
+        {
+            Transform container = target.transform.Find(containerName);
             if (container == null)
             {
-                WireGiftSpawnPoints(fireGifts, "Authoritative_Fire_GiftAnchors", FireCommonAnchors, FireValuableAnchors, FireSpecialAnchor);
+                WireGiftSpawnPoints(target, containerName, common, valuable, special);
                 return;
             }
 
@@ -345,16 +494,16 @@ namespace TrollArena.Server.Editor
                 return tr;
             }
 
-            Transform[] p1 = FireCommonAnchors.Select(a => GetOrUpdate(a.Name, a.Pos)).ToArray();
-            Transform[] p2 = FireValuableAnchors.Select(a => GetOrUpdate(a.Name, a.Pos)).ToArray();
-            Transform sp = GetOrUpdate(FireSpecialAnchor.Name, FireSpecialAnchor.Pos);
+            Transform[] p1 = common.Select(a => GetOrUpdate(a.Name, a.Pos)).ToArray();
+            Transform[] p2 = valuable.Select(a => GetOrUpdate(a.Name, a.Pos)).ToArray();
+            Transform sp = GetOrUpdate(special.Name, special.Pos);
 
-            var so = new SerializedObject(fireGifts);
+            var so = new SerializedObject(target);
             SetTransformArray(so.FindProperty("villageGiftAnchors"), p1);
             SetTransformArray(so.FindProperty("lakeGiftAnchors"), p2);
             so.FindProperty("caveSpecialGiftAnchor").objectReferenceValue = sp;
             so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(fireGifts);
+            EditorUtility.SetDirty(target);
         }
 
         private static void SyncWinterPlayerSpawns(MapSpawnPoints winterSpawns)
@@ -601,16 +750,16 @@ namespace TrollArena.Server.Editor
             int winterColliders = winterMap.GetComponentsInChildren<Collider>(true).Length;
             Check("Winter Collision Geometry", winterColliders > 50, $"Colliders={winterColliders}");
 
-            int wPlayerOk = ValidatePoints("WinterPlayer", winterSpawns.FfaSpawnPoints, WinterPlayerSpawns, sb, checkGround: true);
-            Check("Winter Player Spawns (4/4)", wPlayerOk == 4 && winterSpawns.TeamASpawnPoints.Length == 2 && winterSpawns.TeamBSpawnPoints.Length == 2,
+            int wPlayerOk = ValidatePoints("WinterPlayer", winterSpawns.FfaSpawnPoints, WinterPlayerSpawns, sb, checkGround: true, minClearance: 0.95f);
+            Check("Winter Player Spawns (4/4, +1m above snow)", wPlayerOk == 4 && winterSpawns.TeamASpawnPoints.Length == 2 && winterSpawns.TeamBSpawnPoints.Length == 2,
                 $"Matched={wPlayerOk}/4, TeamA={winterSpawns.TeamASpawnPoints.Length}, TeamB={winterSpawns.TeamBSpawnPoints.Length}");
 
-            int wCommonOk = ValidatePoints("WinterCommon", winterGifts.VillageGiftAnchors, WinterCommonAnchors, sb, checkGround: true);
-            int wValOk = ValidatePoints("WinterValuable", winterGifts.LakeGiftAnchors, WinterValuableAnchors, sb, checkGround: true);
+            int wCommonOk = ValidatePoints("WinterCommon", winterGifts.VillageGiftAnchors, WinterCommonAnchors, sb, checkGround: true, minClearance: 0.80f);
+            int wValOk = ValidatePoints("WinterValuable", winterGifts.LakeGiftAnchors, WinterValuableAnchors, sb, checkGround: true, minClearance: 0.80f);
             float wSpecErr = Vector3.Distance(winterGifts.CaveSpecialGiftAnchor.position, WinterSpecialAnchor.Pos);
-            bool wSpecGround = HasGroundBelow(winterGifts.CaveSpecialGiftAnchor.position);
-            Check("Winter Gift Anchors (16/16)", wCommonOk == 10 && wValOk == 5 && wSpecErr < 0.002f && wSpecGround,
-                $"Common={wCommonOk}/10, Valuable={wValOk}/5, Special={winterGifts.CaveSpecialGiftAnchor.name}@{winterGifts.CaveSpecialGiftAnchor.position:F3} (err={wSpecErr:F4}m, ground={wSpecGround})");
+            bool wSpecGround = TryGetGroundClearance(winterGifts.CaveSpecialGiftAnchor.position, out float wSpecClr) && wSpecClr >= 0.80f;
+            Check("Winter Gift Anchors (16/16, +1m above snow)", wCommonOk == 10 && wValOk == 5 && wSpecErr < 0.002f && wSpecGround,
+                $"Common={wCommonOk}/10, Valuable={wValOk}/5, Special={winterGifts.CaveSpecialGiftAnchor.name}@{winterGifts.CaveSpecialGiftAnchor.position:F3} (err={wSpecErr:F4}m, clr={wSpecClr:F3}m)");
 
             // Winter Hazards
             var wLake = FindChildByName(winterMap.transform, "Lake_Fall_Reset_Trigger");
@@ -756,30 +905,32 @@ namespace TrollArena.Server.Editor
                 }
 
                 MeshCollider mc = step.GetComponent<MeshCollider>();
-                if (mc == null || !mc.enabled || mc.isTrigger || mc.sharedMesh == null)
+                BoxCollider bc = step.GetComponent<BoxCollider>();
+                if (mc == null || !mc.enabled || mc.isTrigger || mc.sharedMesh == null ||
+                    bc == null || !bc.enabled || bc.isTrigger)
                 {
-                    sb.AppendLine($"  [MISMATCH] {stepName} MeshCollider invalid");
+                    sb.AppendLine($"  [MISMATCH] {stepName} colliders invalid (MeshCol={mc != null && mc.enabled && !mc.isTrigger}, BoxCol={bc != null && bc.enabled && !bc.isTrigger})");
                     allOk = false;
                     continue;
                 }
 
                 Vector3 expectedTop = FireStatueStepTops[i];
                 float rotDiff = Quaternion.Angle(step.rotation, expectedRot);
-                float topYErr = Mathf.Abs(mc.bounds.max.y - expectedTop.y);
+                float topYErr = Mathf.Abs(bc.bounds.max.y - expectedTop.y);
                 float xzErr = Vector2.Distance(
-                    new Vector2(mc.bounds.center.x, mc.bounds.center.z),
+                    new Vector2(bc.bounds.center.x, bc.bounds.center.z),
                     new Vector2(expectedTop.x, expectedTop.z));
                 bool rayHit = Physics.Raycast(expectedTop + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.0f, ~0, QueryTriggerInteraction.Ignore);
                 float hitYErr = rayHit ? Mathf.Abs(hit.point.y - expectedTop.y) : 999f;
 
-                if (rotDiff > 0.1f || topYErr > 0.005f || xzErr > 0.01f || !rayHit || hitYErr > 0.20f)
+                if (rotDiff > 0.1f || topYErr > 0.005f || xzErr > 0.01f || !rayHit || hitYErr > 0.01f)
                 {
-                    sb.AppendLine($"  [MISMATCH] {stepName}: pos={step.position:F4}, scl={step.lossyScale:F4}, rotDiff={rotDiff:F2}, boundsMaxY={mc.bounds.max.y:F3} (exp {expectedTop.y:F3}), xzErr={xzErr:F3}, rayHit={rayHit} (hitY={hit.point.y:F3})");
+                    sb.AppendLine($"  [MISMATCH] {stepName}: pos={step.position:F4}, scl={step.lossyScale:F4}, rotDiff={rotDiff:F2}, boundsMaxY={bc.bounds.max.y:F3} (exp {expectedTop.y:F3}), xzErr={xzErr:F3}, rayHit={rayHit} (hitY={hit.point.y:F3})");
                     allOk = false;
                 }
                 else
                 {
-                    sb.AppendLine($"  [OK] {stepName}: worldPos={step.position:F4}, scale={step.lossyScale:F4}, boundsMaxY={mc.bounds.max.y:F3} (exp {expectedTop.y:F3}), centerRayHitY={hit.point.y:F3}");
+                    sb.AppendLine($"  [OK] {stepName}: worldPos={step.position:F4}, scale={step.lossyScale:F4}, MeshCol+BoxCol OK, topHitY={hit.point.y:F3} (exp {expectedTop.y:F3})");
                 }
             }
             return allOk;
@@ -887,7 +1038,7 @@ namespace TrollArena.Server.Editor
             }
         }
 
-        private static int ValidatePoints(string group, Transform[] actual, (string Name, Vector3 Pos)[] expected, StringBuilder sb, bool checkGround)
+        private static int ValidatePoints(string group, Transform[] actual, (string Name, Vector3 Pos)[] expected, StringBuilder sb, bool checkGround, float minClearance = float.NegativeInfinity)
         {
             if (actual == null || actual.Length != expected.Length)
             {
@@ -899,22 +1050,34 @@ namespace TrollArena.Server.Editor
             {
                 if (actual[i] == null) continue;
                 float err = Vector3.Distance(actual[i].position, expected[i].Pos);
-                bool ground = !checkGround || HasGroundBelow(actual[i].position);
+                float clr = float.NaN;
+                bool ground = !checkGround || (TryGetGroundClearance(actual[i].position, out clr) && clr >= minClearance);
                 if (err < 0.002f && ground)
                 {
                     okCount++;
                 }
                 else
                 {
-                    sb.AppendLine($"  [MISMATCH] {group}[{i}] {expected[i].Name}: actual={actual[i].position:F3}, expected={expected[i].Pos:F3}, err={err:F4}m, ground={ground}");
+                    sb.AppendLine($"  [MISMATCH] {group}[{i}] {expected[i].Name}: actual={actual[i].position:F3}, expected={expected[i].Pos:F3}, err={err:F4}m, ground={ground}, clr={clr:F3}m (min={minClearance:F2}m)");
                 }
             }
             return okCount;
         }
 
+        private static bool TryGetGroundClearance(Vector3 pos, out float clearance)
+        {
+            if (Physics.Raycast(pos + Vector3.up * 2.0f, Vector3.down, out RaycastHit hit, 10.0f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                clearance = pos.y - hit.point.y;
+                return true;
+            }
+            clearance = float.NaN;
+            return false;
+        }
+
         private static bool HasGroundBelow(Vector3 pos)
         {
-            return Physics.Raycast(pos + Vector3.up * 2.0f, Vector3.down, out _, 10.0f, ~0, QueryTriggerInteraction.Ignore);
+            return TryGetGroundClearance(pos, out _);
         }
 
         private static bool ValidateHazard(Transform tr, Vector3 expectedPos, Vector3 expectedSafeRespawn)
