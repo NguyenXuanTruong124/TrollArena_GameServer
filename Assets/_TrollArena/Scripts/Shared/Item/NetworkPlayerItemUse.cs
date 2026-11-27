@@ -1,6 +1,7 @@
 ﻿
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Item;
 using TrollArena.Shared.Combat;
@@ -38,7 +39,7 @@ namespace TrollArena.Shared.Item
 
         [Header("Boxing Glove")]
         [SerializeField] private float gloveRange = 2f;
-        [SerializeField] private float gloveRadius = 0.8f;
+        [SerializeField] private float gloveRadius = 10f;
         [SerializeField] private float gloveOriginHeight = 1f;
         [SerializeField] private LayerMask gloveHitMask = ~0;
 
@@ -938,7 +939,7 @@ namespace TrollArena.Shared.Item
                 CombatVfxNetwork.Instance?.ServerPlayGloveHit(closestTarget.NetworkObjectId, targetPosition);
             }
         }
-
+        
         private void ServerUseThunder()
         {
             if (!ServerValidateItemUse()) return;

@@ -246,7 +246,8 @@ namespace TrollArena.Server.Gift
             foreach (RoomPlayer player in room.Players.Values)
             {
                 if(player == null || player.PlayerTeam != team) continue;
-                if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
+                playerScores.TryGetValue(player.ClientId, out int playerScore);
+                //if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
                 total += playerScore;
 
                 if (total > int.MaxValue) return false;
