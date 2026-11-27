@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using TrollArena.Server.Gameplay;
 using TrollArena.Server.Gift;
@@ -13,14 +14,29 @@ using UnityEngine;
 namespace TrollArena.Server.Editor
 {
     /// <summary>
-    /// Synchronizes Bootstrap.unity on TrollArena_GameServer with the approved
+    /// Synchronizes Bootstrap.unity and Fire_Map.prefab on TrollArena_GameServer with the approved
     /// Winter (MapId.Winter=1) and Fire (MapId.Arena=2) map spawns, 16+13 Gift anchors,
-    /// hazards, safe respawn points, and Fire SantaBase, then runs validation checks.
+    /// hazards, safe respawn points, Fire statue jump pedestals, and Fire SantaBase, then runs validation checks.
     /// </summary>
     public static class ServerMapSyncTool
     {
         private const string BootstrapScenePath = "Assets/_TrollArena/Scenes/Bootstrap/Bootstrap.unity";
+        private const string FireMapPrefabPath = "Assets/_TrollArena/Prefabs/Fire_Map.prefab";
+        private const string PedestalPrefabPath = "Assets/ithappy/Inferno_World_Free/Prefabs/Decorations/Pedestal_001.prefab";
+        private const string NetworkPlayerPrefabPath = "Assets/_TrollArena/Prefabs/Network/NetworkPlayer.prefab";
         private const string ReportRelativePath = "Temp/server_map_sync_report.txt";
+
+        private static readonly Vector3 FireDepositOrigin = new Vector3(137.54f, 23.46f, 15.84f);
+        private static readonly Vector3 FireDepositBoxSize = new Vector3(6.0f, 3.0f, 6.0f);
+        private static readonly Vector3 FireDepositBoxCenter = new Vector3(0.0f, 1.5f, 0.0f);
+
+        // Landing centers along the right edge of the plaza, from the floor to the statue (exact match to client Fire_Map_Final.prefab).
+        private static readonly Vector3[] FireStatueStepTops =
+        {
+            new Vector3(131.40f, 19.00f, 2.29f),
+            new Vector3(133.50f, 20.45f, 3.94f),
+            new Vector3(135.59f, 21.90f, 5.58f),
+        };
 
         private static readonly (string Name, Vector3 Pos)[] WinterPlayerSpawns =
         {
@@ -64,32 +80,91 @@ namespace TrollArena.Server.Editor
         private static readonly (string Name, Vector3 Pos) WinterSpecialAnchor =
             ("GS_LAKE_SPECIAL_01", new Vector3(18.860f, -0.090f, 65.000f));
 
+        // Exact absolute target coordinates from client Fire_Map_Final.prefab @ 5da1f58114cad3f80bf4ea8c1c7043ea6bbf59d0 (+1m Y applied).
         private static readonly (string Name, Vector3 Pos)[] FireCommonAnchors =
         {
-            ("GS_FIRE_ALT_C_01",      new Vector3( 84.000f, 15.108f,   6.000f)),
-            ("GS_FIRE_ALT_C_02",      new Vector3( 98.000f, 12.065f,  44.000f)),
-            ("GS_FIRE_CONFLICT_C_01", new Vector3(114.000f, 14.415f,   0.000f)),
-            ("GS_FIRE_CONFLICT_C_02", new Vector3(138.000f, 14.415f, -12.000f)),
-            ("GS_FIRE_SAFE_C_01",     new Vector3( 96.000f, 14.815f,   6.000f)),
-            ("GS_FIRE_SAFE_C_02",     new Vector3(108.000f, 14.415f,  30.000f)),
-            ("GS_FIRE_SAFE_C_03",     new Vector3(126.000f, 14.415f, -18.000f)),
-            ("GS_FIRE_SAFE_C_04",     new Vector3(150.000f, 14.815f, -30.000f)),
+            ("GS_FIRE_ALT_C_01",      new Vector3( 84.000010f, 16.108084f,   5.999999f)),
+            ("GS_FIRE_ALT_C_02",      new Vector3( 97.999985f, 13.065233f,  44.000000f)),
+            ("GS_FIRE_CONFLICT_C_01", new Vector3(114.000015f, 15.415223f,   0.000011f)),
+            ("GS_FIRE_CONFLICT_C_02", new Vector3(138.000020f, 15.415223f, -11.999986f)),
+            ("GS_FIRE_SAFE_C_01",     new Vector3( 96.000000f, 15.815428f,   6.000018f)),
+            ("GS_FIRE_SAFE_C_02",     new Vector3(108.000010f, 15.415225f,  30.000020f)),
+            ("GS_FIRE_SAFE_C_03",     new Vector3(126.000015f, 15.415223f, -17.999983f)),
+            ("GS_FIRE_SAFE_C_04",     new Vector3(150.000020f, 15.815424f, -29.999977f)),
         };
 
         private static readonly (string Name, Vector3 Pos)[] FireValuableAnchors =
         {
-            ("GS_FIRE_ALT_V_01",      new Vector3(156.000f, 14.815f, -48.000f)),
-            ("GS_FIRE_CONFLICT_V_01", new Vector3(150.000f, 17.633f,   6.000f)),
-            ("GS_FIRE_RISK_V_01",     new Vector3(119.000f, 17.633f,  20.000f)),
-            ("GS_FIRE_RISK_V_02",     new Vector3(132.000f, 17.633f,  42.000f)),
+            ("GS_FIRE_ALT_V_01",      new Vector3(156.000020f, 15.815421f, -47.999985f)),
+            ("GS_FIRE_CONFLICT_V_01", new Vector3(149.999970f, 18.633188f,   6.000003f)),
+            ("GS_FIRE_RISK_V_01",     new Vector3(119.000000f, 18.633000f,  20.000000f)),
+            ("GS_FIRE_RISK_V_02",     new Vector3(131.999970f, 18.633186f,  42.000008f)),
         };
 
         private static readonly (string Name, Vector3 Pos) FireSpecialAnchor =
-            ("GS_FIRE_SPECIAL_01", new Vector3(130.812f, 17.571f, 11.542f));
+            ("GS_FIRE_SPECIAL_01", new Vector3(130.812130f, 18.570744f, 11.542112f));
+
+        private static IEnumerable<(string Name, Vector3 Pos)> AllFireGiftAnchors()
+        {
+            foreach (var item in FireCommonAnchors) yield return item;
+            foreach (var item in FireValuableAnchors) yield return item;
+            yield return FireSpecialAnchor;
+        }
+
+        [MenuItem("TrollArena/Server Map Sync/Sync Fire Map Only & Validate")]
+        public static void SyncFireMapOnly()
+        {
+            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* absolute positions + 3 Statue_JumpSteps Pedestal_001 instances)
+            SyncFireMapPrefab();
+
+            // 2. Open Bootstrap.unity and sync ONLY Fire Map gift anchors, stale prefab overrides, and Fire_DepositZone
+            //    leaving Winter map, PlayerSpawn, hazards, and safe respawn untouched.
+            var scene = EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single);
+            var mapCtrl = UnityEngine.Object.FindFirstObjectByType<ServerMapController>(FindObjectsInactive.Include);
+            if (mapCtrl == null)
+                throw new InvalidOperationException("ServerMapController not found in Bootstrap.unity.");
+
+            var mapSo = new SerializedObject(mapCtrl);
+            var winterMap = mapSo.FindProperty("winterMap").objectReferenceValue as GameObject;
+            var fireMap = mapSo.FindProperty("arenaMap").objectReferenceValue as GameObject;
+            var winterSpawns = mapSo.FindProperty("winterSpawnPoints").objectReferenceValue as MapSpawnPoints;
+            var fireSpawns = mapSo.FindProperty("arenaSpawnPoints").objectReferenceValue as MapSpawnPoints;
+            var winterGifts = mapSo.FindProperty("winterGiftSpawnPoints").objectReferenceValue as MapGiftSpawnPoints;
+            var fireGifts = mapSo.FindProperty("arenaGiftSpawnPoints").objectReferenceValue as MapGiftSpawnPoints;
+
+            if (winterMap == null || fireMap == null || winterSpawns == null || fireSpawns == null || winterGifts == null || fireGifts == null)
+                throw new InvalidOperationException("One or more ServerMapController serialized references are null.");
+
+            RevertFireGiftSpawnPrefabOverrides(fireMap);
+            SyncFireGiftAnchorsInPlace(fireGifts);
+            EnsureFireSantaBase(fireMap);
+
+            // Restore default server boot state (both maps inactive until ActivateMap)
+            winterMap.SetActive(false);
+            fireMap.SetActive(false);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            // 3. Run full validation suite (including 4-jump statue simulation & Winter map switching)
+            bool allPassed = RunValidation(mapCtrl, winterMap, fireMap, winterSpawns, fireSpawns, winterGifts, fireGifts);
+
+            // Restore inactive state after validation
+            winterMap.SetActive(false);
+            fireMap.SetActive(false);
+            EditorSceneManager.SaveScene(scene);
+
+            if (!allPassed)
+            {
+                throw new Exception("ServerMapSyncTool Fire Map validation FAILED. See " + ReportRelativePath);
+            }
+        }
 
         [MenuItem("TrollArena/Server Map Sync/Apply 2Map Sync & Validate")]
         public static void ApplyAndValidate()
         {
+            SyncFireMapPrefab();
+
             var scene = EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single);
             var mapCtrl = UnityEngine.Object.FindFirstObjectByType<ServerMapController>(FindObjectsInactive.Include);
             if (mapCtrl == null)
@@ -115,8 +190,9 @@ namespace TrollArena.Server.Editor
             // 3. Align Winter 16 Gift anchors (10 Common + 5 Valuable + 1 Special GS_LAKE_SPECIAL_01)
             WireGiftSpawnPoints(winterGifts, "Authoritative_Winter_GiftAnchors", WinterCommonAnchors, WinterValuableAnchors, WinterSpecialAnchor);
 
-            // 4. Align Fire 13 Gift anchors (8 Common + 4 Valuable incl. relocated GS_FIRE_RISK_V_01 + 1 Special GS_FIRE_SPECIAL_01)
-            WireGiftSpawnPoints(fireGifts, "Authoritative_Fire_GiftAnchors", FireCommonAnchors, FireValuableAnchors, FireSpecialAnchor);
+            // 4. Align Fire 13 Gift anchors & clear stale prefab overrides
+            RevertFireGiftSpawnPrefabOverrides(fireMap);
+            SyncFireGiftAnchorsInPlace(fireGifts);
 
             // 5. Ensure Winter hazard triggers (Lake_Fall_Reset_Trigger + World_OutOfBounds_Trigger) have FallRespawnZone -> Spawn_P1
             Transform winterSafeRespawn = winterSpawns.FfaSpawnPoints[0];
@@ -148,6 +224,137 @@ namespace TrollArena.Server.Editor
             {
                 throw new Exception("ServerMapSyncTool validation FAILED. See " + ReportRelativePath);
             }
+        }
+
+        private static void SyncFireMapPrefab()
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(FireMapPrefabPath);
+            try
+            {
+                // 1. Set all 13 GS_FIRE_* transforms to exact absolute target positions (idempotent)
+                var targetMap = AllFireGiftAnchors().ToDictionary(x => x.Name, x => x.Pos, StringComparer.Ordinal);
+                var found = root.GetComponentsInChildren<Transform>(true)
+                    .Where(t => targetMap.ContainsKey(t.name))
+                    .ToDictionary(t => t.name, t => t, StringComparer.Ordinal);
+
+                foreach (var kv in targetMap)
+                {
+                    if (!found.TryGetValue(kv.Key, out Transform spawn))
+                        throw new InvalidOperationException($"Fire_Map.prefab missing required gift spawn: {kv.Key}");
+
+                    spawn.localPosition = kv.Value;
+                }
+
+                // 2. Configure 3 jump pedestals (Statue_JumpStep_01..03) using Pedestal_001.prefab
+                Transform gameplay = FindChildByName(root.transform, "_GAMEPLAY") ?? root.transform;
+                Transform steps = gameplay.Find("Statue_JumpSteps");
+                if (steps == null)
+                {
+                    var stepsGo = new GameObject("Statue_JumpSteps");
+                    stepsGo.transform.SetParent(gameplay, false);
+                    steps = stepsGo.transform;
+                }
+                steps.localPosition = Vector3.zero;
+                steps.localRotation = Quaternion.identity;
+                steps.localScale = Vector3.one;
+
+                GameObject pedestalSource = AssetDatabase.LoadAssetAtPath<GameObject>(PedestalPrefabPath);
+                if (pedestalSource == null)
+                    throw new InvalidOperationException($"Missing pedestal prefab: {PedestalPrefabPath}");
+
+                MeshFilter mf = pedestalSource.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null)
+                    throw new InvalidOperationException($"Pedestal prefab missing MeshFilter/sharedMesh: {PedestalPrefabPath}");
+
+                Bounds rockBounds = mf.sharedMesh.bounds;
+                Quaternion rotation = Quaternion.Euler(0f, -128f, 0f);
+
+                for (int index = 0; index < FireStatueStepTops.Length; index++)
+                {
+                    string stepName = $"Statue_JumpStep_{index + 1:00}";
+                    Transform step = steps.Find(stepName);
+                    if (step == null)
+                    {
+                        var instance = (GameObject)PrefabUtility.InstantiatePrefab(pedestalSource, steps);
+                        instance.name = stepName;
+                        step = instance.transform;
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(instance);
+                    }
+
+                    Vector3 top = FireStatueStepTops[index];
+                    Vector3 scale = new Vector3(
+                        2.55f / rockBounds.size.x,
+                        (top.y - 17.25f) / rockBounds.size.y,
+                        2.35f / rockBounds.size.z);
+                    Vector3 topOffset = new Vector3(rockBounds.center.x, rockBounds.max.y, rockBounds.center.z);
+                    step.localRotation = rotation;
+                    step.localScale = scale;
+                    step.localPosition = top - rotation * Vector3.Scale(topOffset, scale);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(step);
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(root, FireMapPrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void RevertFireGiftSpawnPrefabOverrides(GameObject fireMapInstance)
+        {
+            var targetNames = new HashSet<string>(AllFireGiftAnchors().Select(x => x.Name), StringComparer.Ordinal);
+            Transform gameplay = FindChildByName(fireMapInstance.transform, "_GAMEPLAY");
+            if (gameplay == null) return;
+
+            foreach (Transform tr in gameplay.GetComponentsInChildren<Transform>(true))
+            {
+                if (!targetNames.Contains(tr.name)) continue;
+                if (PrefabUtility.IsPartOfPrefabInstance(tr))
+                {
+                    PrefabUtility.RevertObjectOverride(tr, InteractionMode.AutomatedAction);
+                }
+            }
+        }
+
+        private static void SyncFireGiftAnchorsInPlace(MapGiftSpawnPoints fireGifts)
+        {
+            Transform container = fireGifts.transform.Find("Authoritative_Fire_GiftAnchors");
+            if (container == null)
+            {
+                WireGiftSpawnPoints(fireGifts, "Authoritative_Fire_GiftAnchors", FireCommonAnchors, FireValuableAnchors, FireSpecialAnchor);
+                return;
+            }
+
+            Transform GetOrUpdate(string name, Vector3 worldPos)
+            {
+                Transform tr = container.Find(name);
+                if (tr == null)
+                {
+                    tr = CreateAnchor(container, name, worldPos);
+                }
+                else
+                {
+                    tr.position = worldPos;
+                    tr.localRotation = Quaternion.identity;
+                    tr.localScale = Vector3.one;
+                    EditorUtility.SetDirty(tr);
+                }
+                return tr;
+            }
+
+            Transform[] p1 = FireCommonAnchors.Select(a => GetOrUpdate(a.Name, a.Pos)).ToArray();
+            Transform[] p2 = FireValuableAnchors.Select(a => GetOrUpdate(a.Name, a.Pos)).ToArray();
+            Transform sp = GetOrUpdate(FireSpecialAnchor.Name, FireSpecialAnchor.Pos);
+
+            var so = new SerializedObject(fireGifts);
+            SetTransformArray(so.FindProperty("villageGiftAnchors"), p1);
+            SetTransformArray(so.FindProperty("lakeGiftAnchors"), p2);
+            so.FindProperty("caveSpecialGiftAnchor").objectReferenceValue = sp;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(fireGifts);
         }
 
         private static void SyncWinterPlayerSpawns(MapSpawnPoints winterSpawns)
@@ -294,21 +501,36 @@ namespace TrollArena.Server.Editor
         private static void EnsureFireSantaBase(GameObject fireMap)
         {
             Transform existing = fireMap.transform.Find("Fire_DepositZone");
-            if (existing != null) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+            GameObject go;
+            if (existing != null)
+            {
+                go = existing.gameObject;
+            }
+            else
+            {
+                go = new GameObject("Fire_DepositZone");
+                go.transform.SetParent(fireMap.transform, false);
+            }
 
-            var go = new GameObject("Fire_DepositZone");
-            go.transform.SetParent(fireMap.transform, false);
-            go.transform.position = new Vector3(126.0f, 17.6f, 6.0f);
+            go.SetActive(true);
+            go.transform.position = FireDepositOrigin;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one;
+            EditorUtility.SetDirty(go.transform);
 
-            var box = go.AddComponent<BoxCollider>();
+            var box = go.GetComponent<BoxCollider>() ?? go.AddComponent<BoxCollider>();
+            box.enabled = true;
             box.isTrigger = true;
-            box.size = new Vector3(9.0f, 6.0f, 9.0f);
+            box.center = FireDepositBoxCenter;
+            box.size = FireDepositBoxSize;
+            EditorUtility.SetDirty(box);
 
-            var santaBase = go.AddComponent<SantaBase>();
+            var santaBase = go.GetComponent<SantaBase>() ?? go.AddComponent<SantaBase>();
             var bso = new SerializedObject(santaBase);
             bso.FindProperty("mapId").intValue = (int)MapId.Arena;
             bso.FindProperty("depositZone").objectReferenceValue = box;
             bso.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(santaBase);
 
             var sbs = UnityEngine.Object.FindFirstObjectByType<SantaBaseSystem>(FindObjectsInactive.Include);
             if (sbs != null)
@@ -417,6 +639,16 @@ namespace TrollArena.Server.Editor
             Check("Fire Gift Anchors (13/13)", fCommonOk == 8 && fValOk == 4 && fSpecErr < 0.002f && fSpecGround,
                 $"Common={fCommonOk}/8, Valuable={fValOk}/4, Special={fireGifts.CaveSpecialGiftAnchor.name}@{fireGifts.CaveSpecialGiftAnchor.position:F3} (err={fSpecErr:F4}m, ground={fSpecGround})");
 
+            // Fire Prefab GS_FIRE_* world positions (no stale scene overrides)
+            int fPrefabSpawnsOk = ValidateFirePrefabSpawnsInScene(fireMap, sb);
+            Check("Fire Prefab GS_FIRE_* World Coords (13/13)", fPrefabSpawnsOk == 13,
+                $"Matched={fPrefabSpawnsOk}/13");
+
+            // Fire Statue Jump Pedestals (geometry, scale, MeshCollider, top surfaces)
+            bool fStepsOk = ValidateFireStatueSteps(fireMap, sb);
+            Check("Fire Statue Jump Pedestals (3/3)", fStepsOk,
+                $"Validated={fStepsOk}");
+
             // Fire Hazards
             var fLava = FindChildByName(fireMap.transform, "Lava_Hazard_Trigger");
             var fOob = FindChildByName(fireMap.transform, "World_OutOfBounds_Trigger");
@@ -425,19 +657,234 @@ namespace TrollArena.Server.Editor
             Check("Fire Hazards & SafeRespawn", fHazOk,
                 $"LavaFound={fLava != null}, OOBFound={fOob != null}");
 
-            // SantaBase isolation
+            // Fire SantaBase config & statue deposit check
             var sbs = UnityEngine.Object.FindFirstObjectByType<SantaBaseSystem>(FindObjectsInactive.Include);
-            bool fireDep = sbs != null && sbs.TryFindBase(new Vector3(126.0f, 17.6f, 6.0f), out _);
+            var fireDepositTr = fireMap.transform.Find("Fire_DepositZone");
+            var fireDepositBox = fireDepositTr != null ? fireDepositTr.GetComponent<BoxCollider>() : null;
+            var fireDepositBase = fireDepositTr != null ? fireDepositTr.GetComponent<SantaBase>() : null;
+            bool fireDepCfgOk = fireDepositTr != null && fireDepositBox != null && fireDepositBase != null &&
+                                Vector3.Distance(fireDepositTr.position, FireDepositOrigin) < 0.002f &&
+                                fireDepositBox.isTrigger &&
+                                Vector3.Distance(fireDepositBox.size, FireDepositBoxSize) < 0.002f &&
+                                Vector3.Distance(fireDepositBox.center, FireDepositBoxCenter) < 0.002f &&
+                                fireDepositBase.MapId == MapId.Arena;
+            bool fireDepFind = sbs != null &&
+                               sbs.TryFindBase(FireDepositOrigin + Vector3.up, out var foundFireBase) &&
+                               foundFireBase == fireDepositBase;
+            Check("Fire SantaBase Config & Deposit", fireDepCfgOk && fireDepFind,
+                $"ConfigOk={fireDepCfgOk}, TryFindBase={fireDepFind}, Pos={(fireDepositTr != null ? fireDepositTr.position.ToString("F3") : "null")}");
+
+            // Fire 4-jump ascent -> statue deposit -> descent simulation
+            bool fJumpSimOk = ValidateFireStatueJumpAndDepositSimulation(fireMap, sbs, fireDepositBase, sb);
+            Check("Fire 4-Jump Ascent, Deposit & Descent", fJumpSimOk,
+                $"SimulationPassed={fJumpSimOk}");
+
+            // Switch back to Winter & verify Winter spawns + SantaBase isolation
             mapCtrl.ActivateMap(MapId.Winter);
-            bool winterDep = sbs != null && sbs.TryFindBase(new Vector3(13.67f, 20.81f, 128.30f), out _);
-            Check("SantaBase Winter & Fire", winterDep && fireDep,
-                $"WinterDeposit={winterDep}, FireDeposit={fireDep}");
+            bool winterSwitchOk = mapCtrl.ActiveMapId == MapId.Winter &&
+                                  mapCtrl.ActiveSpawnPoints == winterSpawns &&
+                                  mapCtrl.ActiveGiftSpawnPoints == winterGifts;
+            bool winterDep = sbs != null && sbs.TryFindBase(new Vector3(13.67f, 20.81f, 128.30f), out var foundWinterBase) &&
+                             foundWinterBase != null && foundWinterBase.MapId == MapId.Winter;
+            bool fireRejectedInWinter = sbs != null && !sbs.TryFindBase(FireDepositOrigin + Vector3.up, out _);
+            Check("Winter Switch & SantaBase Isolation", winterSwitchOk && winterDep && fireRejectedInWinter,
+                $"SwitchOk={winterSwitchOk}, WinterDeposit={winterDep}, FireRejectedInWinter={fireRejectedInWinter}");
 
             sb.Insert(0, $"=== TROLL ARENA SERVER 2MAP SYNC VALIDATION ===\nSummary: {passed}/{passed + failed} PASSED (Failed={failed})\n\n");
             Directory.CreateDirectory(Path.GetDirectoryName(ReportRelativePath));
             File.WriteAllText(ReportRelativePath, sb.ToString());
             Debug.Log(sb.ToString());
             return failed == 0;
+        }
+
+        private static int ValidateFirePrefabSpawnsInScene(GameObject fireMap, StringBuilder sb)
+        {
+            Transform gameplay = FindChildByName(fireMap.transform, "_GAMEPLAY");
+            if (gameplay == null)
+            {
+                sb.AppendLine("  [MISMATCH] Fire_Map missing _GAMEPLAY");
+                return 0;
+            }
+
+            var targetMap = AllFireGiftAnchors().ToDictionary(x => x.Name, x => x.Pos, StringComparer.Ordinal);
+            var sceneTransforms = gameplay.GetComponentsInChildren<Transform>(true)
+                .Where(t => targetMap.ContainsKey(t.name))
+                .ToDictionary(t => t.name, t => t, StringComparer.Ordinal);
+
+            int ok = 0;
+            foreach (var kv in targetMap)
+            {
+                if (!sceneTransforms.TryGetValue(kv.Key, out Transform tr))
+                {
+                    sb.AppendLine($"  [MISMATCH] Fire_Map._GAMEPLAY missing {kv.Key}");
+                    continue;
+                }
+                float err = Vector3.Distance(tr.position, kv.Value);
+                if (err < 0.002f)
+                {
+                    ok++;
+                }
+                else
+                {
+                    sb.AppendLine($"  [MISMATCH] Fire_Map._GAMEPLAY/{kv.Key}: world={tr.position:F4}, expected={kv.Value:F4}, err={err:F4}m");
+                }
+            }
+            return ok;
+        }
+
+        private static bool ValidateFireStatueSteps(GameObject fireMap, StringBuilder sb)
+        {
+            Transform gameplay = FindChildByName(fireMap.transform, "_GAMEPLAY");
+            Transform steps = gameplay != null ? gameplay.Find("Statue_JumpSteps") : null;
+            if (steps == null)
+            {
+                sb.AppendLine("  [MISMATCH] Fire_Map._GAMEPLAY missing Statue_JumpSteps");
+                return false;
+            }
+
+            bool allOk = true;
+            Quaternion expectedRot = Quaternion.Euler(0f, -128f, 0f);
+            for (int i = 0; i < FireStatueStepTops.Length; i++)
+            {
+                string stepName = $"Statue_JumpStep_{i + 1:00}";
+                Transform step = steps.Find(stepName);
+                if (step == null)
+                {
+                    sb.AppendLine($"  [MISMATCH] Missing {stepName}");
+                    allOk = false;
+                    continue;
+                }
+
+                MeshCollider mc = step.GetComponent<MeshCollider>();
+                if (mc == null || !mc.enabled || mc.isTrigger || mc.sharedMesh == null)
+                {
+                    sb.AppendLine($"  [MISMATCH] {stepName} MeshCollider invalid");
+                    allOk = false;
+                    continue;
+                }
+
+                Vector3 expectedTop = FireStatueStepTops[i];
+                float rotDiff = Quaternion.Angle(step.rotation, expectedRot);
+                float topYErr = Mathf.Abs(mc.bounds.max.y - expectedTop.y);
+                float xzErr = Vector2.Distance(
+                    new Vector2(mc.bounds.center.x, mc.bounds.center.z),
+                    new Vector2(expectedTop.x, expectedTop.z));
+                bool rayHit = Physics.Raycast(expectedTop + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.0f, ~0, QueryTriggerInteraction.Ignore);
+                float hitYErr = rayHit ? Mathf.Abs(hit.point.y - expectedTop.y) : 999f;
+
+                if (rotDiff > 0.1f || topYErr > 0.005f || xzErr > 0.01f || !rayHit || hitYErr > 0.20f)
+                {
+                    sb.AppendLine($"  [MISMATCH] {stepName}: pos={step.position:F4}, scl={step.lossyScale:F4}, rotDiff={rotDiff:F2}, boundsMaxY={mc.bounds.max.y:F3} (exp {expectedTop.y:F3}), xzErr={xzErr:F3}, rayHit={rayHit} (hitY={hit.point.y:F3})");
+                    allOk = false;
+                }
+                else
+                {
+                    sb.AppendLine($"  [OK] {stepName}: worldPos={step.position:F4}, scale={step.lossyScale:F4}, boundsMaxY={mc.bounds.max.y:F3} (exp {expectedTop.y:F3}), centerRayHitY={hit.point.y:F3}");
+                }
+            }
+            return allOk;
+        }
+
+        private static bool ValidateFireStatueJumpAndDepositSimulation(
+            GameObject fireMap,
+            SantaBaseSystem sbs,
+            SantaBase expectedArenaBase,
+            StringBuilder sb)
+        {
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(NetworkPlayerPrefabPath);
+            if (playerPrefab == null)
+            {
+                sb.AppendLine($"  [FAIL] Missing NetworkPlayer prefab at {NetworkPlayerPrefabPath}");
+                return false;
+            }
+
+            var probe = new GameObject("ServerStatueJumpProbe") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var controller = probe.AddComponent<CharacterController>();
+                var movement = probe.AddComponent<PlayerMovementSimulation>();
+                EditorUtility.CopySerialized(playerPrefab.GetComponent<CharacterController>(), controller);
+                EditorUtility.CopySerialized(playerPrefab.GetComponent<PlayerMovementSimulation>(), movement);
+                typeof(PlayerMovementSimulation).GetMethod("Awake",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(movement, null);
+
+                probe.transform.position = new Vector3(129.30f, 19.15f, 0.64f);
+                Physics.SyncTransforms();
+
+                const float tick = MovementConstants.TickDeltaTime;
+                for (int frame = 0; frame < 45; frame++)
+                    movement.Simulate(Vector2.zero, tick);
+
+                if (!movement.IsGrounded)
+                {
+                    sb.AppendLine("  [FAIL] Statue jump probe failed to ground on plaza.");
+                    return false;
+                }
+
+                Vector3 FeetPosition() => probe.transform.position - Vector3.up * (controller.height / 2f);
+                Vector3 plaza = FeetPosition();
+
+                void MoveTo(Vector3 target, int frames, bool jump = false)
+                {
+                    for (int frame = 0; frame < frames; frame++)
+                    {
+                        Vector3 delta = target - probe.transform.position;
+                        Vector2 direction = new Vector2(delta.x, delta.z) / (5f * tick);
+                        movement.Simulate(Vector2.ClampMagnitude(direction, 1f), tick, 1f, jump && frame == 0);
+                    }
+                }
+
+                var landings = FireStatueStepTops.Concat(new[] { new Vector3(138.12f, 23.35f, 7.56f) }).ToArray();
+                for (int i = 0; i < landings.Length; i++)
+                {
+                    Vector3 landing = landings[i];
+                    MoveTo(landing, 90, jump: true);
+                    Vector3 feet = FeetPosition();
+                    if (!movement.IsGrounded || Mathf.Abs(feet.y - landing.y) > 0.25f ||
+                        Vector2.Distance(new Vector2(feet.x, feet.z), new Vector2(landing.x, landing.z)) > 0.45f)
+                    {
+                        sb.AppendLine($"  [FAIL] Jump {i + 1} missed {landing:F2}, feet={feet:F2}, grounded={movement.IsGrounded}");
+                        return false;
+                    }
+                    sb.AppendLine($"  [OK] Jump {i + 1} landed at {feet:F2}");
+                }
+
+                Vector3[] walkPoints =
+                {
+                    new Vector3(138.85f, 23.35f, 8.20f),
+                    new Vector3(135.3f, 23.35f, 13.9f),
+                    FireDepositOrigin,
+                };
+                foreach (Vector3 waypoint in walkPoints)
+                    MoveTo(waypoint, 140);
+
+                var depositZone = fireMap.transform.Find("Fire_DepositZone");
+                var depositBox = depositZone != null ? depositZone.GetComponent<BoxCollider>() : null;
+                bool insideBounds = depositBox != null && depositBox.bounds.Contains(probe.transform.position);
+                bool foundBase = sbs != null && sbs.TryFindBase(probe.transform.position, out var arenaBase) && arenaBase == expectedArenaBase;
+                if (!movement.IsGrounded || !insideBounds || !foundBase)
+                {
+                    sb.AppendLine($"  [FAIL] Deposit walk check failed at {probe.transform.position:F2} (grounded={movement.IsGrounded}, inBounds={insideBounds}, foundBase={foundBase})");
+                    return false;
+                }
+                sb.AppendLine($"  [OK] Reached Fire_DepositZone at {probe.transform.position:F2} (inBounds={insideBounds}, TryFindBase={foundBase})");
+
+                foreach (Vector3 waypoint in walkPoints.Take(2).Reverse().Concat(landings.Reverse()).Append(plaza))
+                    MoveTo(waypoint, 140);
+
+                Vector3 returnFeet = FeetPosition();
+                if (!movement.IsGrounded || Vector3.Distance(returnFeet, plaza) > 0.4f)
+                {
+                    sb.AppendLine($"  [FAIL] Could not descend to plaza: returnFeet={returnFeet:F2}, plaza={plaza:F2}");
+                    return false;
+                }
+                sb.AppendLine($"  [OK] Descended back to plaza at {returnFeet:F2}");
+                return true;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(probe);
+            }
         }
 
         private static int ValidatePoints(string group, Transform[] actual, (string Name, Vector3 Pos)[] expected, StringBuilder sb, bool checkGround)
