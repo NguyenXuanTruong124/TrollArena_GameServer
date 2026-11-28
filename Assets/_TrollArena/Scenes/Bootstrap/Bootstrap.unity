@@ -7305,6 +7305,7 @@ GameObject:
   - component: {fileID: 1505277788}
   - component: {fileID: 1505277790}
   - component: {fileID: 1505277789}
+  - component: {fileID: 1505277791}
   m_Layer: 0
   m_Name: Fire_DepositZone
   m_TagString: Untagged
@@ -7363,6 +7364,20 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 6, y: 3, z: 6}
   m_Center: {x: 0, y: 1.5, z: 0}
+--- !u!114 &1505277791
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1505277787}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc510c5e2634dbe4f8c7433775aac517, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Gift.SantaBaseSystem
+  santaBaseList:
+  - {fileID: 1505277789}
 --- !u!43 &1510872537
 Mesh:
   m_ObjectHideFlags: 0
