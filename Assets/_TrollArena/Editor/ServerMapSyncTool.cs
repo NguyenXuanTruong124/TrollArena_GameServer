@@ -16,14 +16,14 @@ namespace TrollArena.Server.Editor
     /// <summary>
     /// Synchronizes Bootstrap.unity and Fire_Map.prefab on TrollArena_GameServer with the approved
     /// Winter (MapId.Winter=1) and Fire (MapId.Arena=2) map spawns, 16+13 Gift anchors,
-    /// hazards, safe respawn points, Fire statue jump pedestals, and Fire SantaBase, then runs validation checks.
+    /// hazards, safe respawn points, Fire statue platforms, and Fire SantaBase, then runs validation checks.
     /// </summary>
     public static class ServerMapSyncTool
     {
         private const string BootstrapScenePath = "Assets/_TrollArena/Scenes/Bootstrap/Bootstrap.unity";
         private const string FireMapPrefabPath = "Assets/_TrollArena/Prefabs/Fire_Map.prefab";
         private const string WinterMapPrefabPath = "Assets/_TrollArena/Prefabs/Winter_Map.prefab";
-        private const string PedestalPrefabPath = "Assets/ithappy/Inferno_World_Free/Prefabs/Decorations/Pedestal_001.prefab";
+        private const string PlatformsPrefabPath = "Assets/_TrollArena/Prefabs/FirePlatformReview/FireJumpPlatforms.prefab";
         private const string NetworkPlayerPrefabPath = "Assets/_TrollArena/Prefabs/Network/NetworkPlayer.prefab";
         private const string ReportRelativePath = "Temp/server_map_sync_report.txt";
 
@@ -34,9 +34,10 @@ namespace TrollArena.Server.Editor
         // Landing centers along the right edge of the plaza, from the floor to the statue (exact match to client Fire_Map_Final.prefab).
         private static readonly Vector3[] FireStatueStepTops =
         {
-            new Vector3(131.40f, 19.00f, 2.29f),
-            new Vector3(133.50f, 20.45f, 3.94f),
-            new Vector3(135.59f, 21.90f, 5.58f),
+            new Vector3(124.61f, 19.15f, 17.33f),
+            new Vector3(126.85f, 20.17f, 13.38f),
+            new Vector3(129.91f, 21.12f, 10.01f),
+            new Vector3(132.85f, 22.10f, 6.55f),
         };
 
         // Winter player spawns raised +1.0m above snow surface (absolute target coordinates, idempotent).
@@ -124,7 +125,7 @@ namespace TrollArena.Server.Editor
         [MenuItem("TrollArena/Server Map Sync/Sync Fire Colliders & Winter Spawns +1m & Validate")]
         public static void SyncFireAndWinterHotfix()
         {
-            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* + 3 Statue_JumpStep_01..03 with MeshCollider + BoxCollider)
+            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* + the solid statue platforms)
             SyncFireMapPrefab();
 
             // 2. Sync Winter_Map.prefab (4 Spawn_P1..P4 + 16 GS_* raised +1.0m absolute)
@@ -176,7 +177,7 @@ namespace TrollArena.Server.Editor
         [MenuItem("TrollArena/Server Map Sync/Sync Fire Map Only & Validate")]
         public static void SyncFireMapOnly()
         {
-            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* absolute positions + 3 Statue_JumpSteps Pedestal_001 instances)
+            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* absolute positions + the statue platforms)
             SyncFireMapPrefab();
 
             // 2. Open Bootstrap.unity and sync ONLY Fire Map gift anchors, stale prefab overrides, and Fire_DepositZone
@@ -309,7 +310,7 @@ namespace TrollArena.Server.Editor
                     spawn.localPosition = kv.Value;
                 }
 
-                // 2. Configure 3 jump pedestals (Statue_JumpStep_01..03) using Pedestal_001.prefab
+                // 2. Configure the jump platforms around the statue
                 Transform gameplay = FindChildByName(root.transform, "_GAMEPLAY") ?? root.transform;
                 Transform steps = gameplay.Find("Statue_JumpSteps");
                 if (steps == null)
@@ -322,59 +323,19 @@ namespace TrollArena.Server.Editor
                 steps.localRotation = Quaternion.identity;
                 steps.localScale = Vector3.one;
 
-                GameObject pedestalSource = AssetDatabase.LoadAssetAtPath<GameObject>(PedestalPrefabPath);
-                if (pedestalSource == null)
-                    throw new InvalidOperationException($"Missing pedestal prefab: {PedestalPrefabPath}");
-
-                MeshFilter mf = pedestalSource.GetComponent<MeshFilter>();
-                if (mf == null || mf.sharedMesh == null)
-                    throw new InvalidOperationException($"Pedestal prefab missing MeshFilter/sharedMesh: {PedestalPrefabPath}");
-
-                Bounds rockBounds = mf.sharedMesh.bounds;
-                Quaternion rotation = Quaternion.Euler(0f, -128f, 0f);
-
-                for (int index = 0; index < FireStatueStepTops.Length; index++)
+                foreach (Transform child in steps.Cast<Transform>().ToArray())
                 {
-                    string stepName = $"Statue_JumpStep_{index + 1:00}";
-                    Transform step = steps.Find(stepName);
-                    if (step == null)
+                    if (child.name == "StatueBasaltShelf" || child.name.StartsWith("Statue_JumpStep_", StringComparison.Ordinal))
                     {
-                        var instance = (GameObject)PrefabUtility.InstantiatePrefab(pedestalSource, steps);
-                        instance.name = stepName;
-                        step = instance.transform;
-                        PrefabUtility.RecordPrefabInstancePropertyModifications(instance);
+                        UnityEngine.Object.DestroyImmediate(child.gameObject);
                     }
-
-                    Vector3 top = FireStatueStepTops[index];
-                    Vector3 scale = new Vector3(
-                        2.55f / rockBounds.size.x,
-                        (top.y - 17.25f) / rockBounds.size.y,
-                        2.35f / rockBounds.size.z);
-                    Vector3 topOffset = new Vector3(rockBounds.center.x, rockBounds.max.y, rockBounds.center.z);
-                    step.localRotation = rotation;
-                    step.localScale = scale;
-                    step.localPosition = top - rotation * Vector3.Scale(topOffset, scale);
-
-                    // Ensure explicit solid BoxCollider matching rockBounds alongside Pedestal_001's MeshCollider
-                    // so standalone Windows/Linux builds always have bulletproof flat-top collision.
-                    BoxCollider boxCol = step.GetComponent<BoxCollider>();
-                    if (boxCol == null)
-                        boxCol = step.gameObject.AddComponent<BoxCollider>();
-                    boxCol.enabled = true;
-                    boxCol.isTrigger = false;
-                    boxCol.center = rockBounds.center;
-                    boxCol.size = rockBounds.size;
-
-                    MeshCollider meshCol = step.GetComponent<MeshCollider>();
-                    if (meshCol != null)
-                    {
-                        meshCol.enabled = true;
-                        meshCol.isTrigger = false;
-                    }
-
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(step);
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(boxCol);
                 }
+
+                var platforms = AssetDatabase.LoadAssetAtPath<GameObject>(PlatformsPrefabPath);
+                if (platforms == null)
+                    throw new InvalidOperationException($"Missing statue platforms: {PlatformsPrefabPath}");
+                if (steps.Find(platforms.name) == null)
+                    PrefabUtility.InstantiatePrefab(platforms, steps);
 
                 PrefabUtility.SaveAsPrefabAsset(root, FireMapPrefabPath);
             }
@@ -793,9 +754,9 @@ namespace TrollArena.Server.Editor
             Check("Fire Prefab GS_FIRE_* World Coords (13/13)", fPrefabSpawnsOk == 13,
                 $"Matched={fPrefabSpawnsOk}/13");
 
-            // Fire Statue Jump Pedestals (geometry, scale, MeshCollider, top surfaces)
+            // Fire statue platform and landing surfaces
             bool fStepsOk = ValidateFireStatueSteps(fireMap, sb);
-            Check("Fire Statue Jump Pedestals (3/3)", fStepsOk,
+            Check("Fire statue platform landings", fStepsOk,
                 $"Validated={fStepsOk}");
 
             // Fire Hazards
@@ -891,49 +852,25 @@ namespace TrollArena.Server.Editor
                 return false;
             }
 
-            bool allOk = true;
-            Quaternion expectedRot = Quaternion.Euler(0f, -128f, 0f);
-            for (int i = 0; i < FireStatueStepTops.Length; i++)
+            Transform platforms = steps.Find("FireJumpPlatforms");
+            if (platforms == null || platforms.childCount != 16)
+                return false;
+
+            foreach (Transform platform in platforms)
             {
-                string stepName = $"Statue_JumpStep_{i + 1:00}";
-                Transform step = steps.Find(stepName);
-                if (step == null)
+                var surface = platform.GetComponent<MeshCollider>();
+                if (surface == null || !surface.enabled || surface.isTrigger || surface.sharedMesh == null)
+                    return false;
+                Vector3 landing = platform.position;
+                var ray = new Ray(landing + Vector3.up, Vector3.down);
+                if (!surface.Raycast(ray, out RaycastHit hit, 2f) ||
+                    Mathf.Abs(hit.point.y - landing.y) > 0.25f || hit.normal.y < 0.85f)
                 {
-                    sb.AppendLine($"  [MISMATCH] Missing {stepName}");
-                    allOk = false;
-                    continue;
-                }
-
-                MeshCollider mc = step.GetComponent<MeshCollider>();
-                BoxCollider bc = step.GetComponent<BoxCollider>();
-                if (mc == null || !mc.enabled || mc.isTrigger || mc.sharedMesh == null ||
-                    bc == null || !bc.enabled || bc.isTrigger)
-                {
-                    sb.AppendLine($"  [MISMATCH] {stepName} colliders invalid (MeshCol={mc != null && mc.enabled && !mc.isTrigger}, BoxCol={bc != null && bc.enabled && !bc.isTrigger})");
-                    allOk = false;
-                    continue;
-                }
-
-                Vector3 expectedTop = FireStatueStepTops[i];
-                float rotDiff = Quaternion.Angle(step.rotation, expectedRot);
-                float topYErr = Mathf.Abs(bc.bounds.max.y - expectedTop.y);
-                float xzErr = Vector2.Distance(
-                    new Vector2(bc.bounds.center.x, bc.bounds.center.z),
-                    new Vector2(expectedTop.x, expectedTop.z));
-                bool rayHit = Physics.Raycast(expectedTop + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.0f, ~0, QueryTriggerInteraction.Ignore);
-                float hitYErr = rayHit ? Mathf.Abs(hit.point.y - expectedTop.y) : 999f;
-
-                if (rotDiff > 0.1f || topYErr > 0.005f || xzErr > 0.01f || !rayHit || hitYErr > 0.01f)
-                {
-                    sb.AppendLine($"  [MISMATCH] {stepName}: pos={step.position:F4}, scl={step.lossyScale:F4}, rotDiff={rotDiff:F2}, boundsMaxY={bc.bounds.max.y:F3} (exp {expectedTop.y:F3}), xzErr={xzErr:F3}, rayHit={rayHit} (hitY={hit.point.y:F3})");
-                    allOk = false;
-                }
-                else
-                {
-                    sb.AppendLine($"  [OK] {stepName}: worldPos={step.position:F4}, scale={step.lossyScale:F4}, MeshCol+BoxCol OK, topHitY={hit.point.y:F3} (exp {expectedTop.y:F3})");
+                    sb.AppendLine($"  [MISMATCH] Unusable platform landing at {landing:F2}");
+                    return false;
                 }
             }
-            return allOk;
+            return true;
         }
 
         private static bool ValidateFireStatueJumpAndDepositSimulation(
@@ -959,7 +896,7 @@ namespace TrollArena.Server.Editor
                 typeof(PlayerMovementSimulation).GetMethod("Awake",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(movement, null);
 
-                probe.transform.position = new Vector3(129.30f, 19.15f, 0.64f);
+                probe.transform.position = new Vector3(122.69f, 20.00f, 15.96f);
                 Physics.SyncTransforms();
 
                 const float tick = MovementConstants.TickDeltaTime;
@@ -985,7 +922,7 @@ namespace TrollArena.Server.Editor
                     }
                 }
 
-                var landings = FireStatueStepTops.Concat(new[] { new Vector3(138.12f, 23.35f, 7.56f) }).ToArray();
+                var landings = FireStatueStepTops.Concat(new[] { new Vector3(136.15f, 22.93f, 8.89f) }).ToArray();
                 for (int i = 0; i < landings.Length; i++)
                 {
                     Vector3 landing = landings[i];
