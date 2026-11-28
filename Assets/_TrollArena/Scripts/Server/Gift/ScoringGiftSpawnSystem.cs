@@ -415,6 +415,9 @@ namespace TrollArena.Server.Gift
 
             if (prefab == null) return false;
 
+            if (state.Room.SelectedMapId == MapId.Winter)
+                spawnPosition += Vector3.up;
+
             NetworkObject giftObject = Instantiate(
                 prefab,
                 spawnPosition,
