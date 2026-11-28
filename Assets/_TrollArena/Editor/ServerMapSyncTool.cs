@@ -334,8 +334,16 @@ namespace TrollArena.Server.Editor
                 var platforms = AssetDatabase.LoadAssetAtPath<GameObject>(PlatformsPrefabPath);
                 if (platforms == null)
                     throw new InvalidOperationException($"Missing statue platforms: {PlatformsPrefabPath}");
-                if (steps.Find(platforms.name) == null)
-                    PrefabUtility.InstantiatePrefab(platforms, steps);
+                Transform platformInstance = steps.Find(platforms.name);
+                if (platformInstance == null)
+                    platformInstance = ((GameObject)PrefabUtility.InstantiatePrefab(platforms, steps)).transform;
+
+                // Landing positions are already authored in map coordinates. Existing instances
+                // can retain overrides from the old shelf prefab, so normalize on every sync.
+                platformInstance.localPosition = Vector3.zero;
+                platformInstance.localRotation = Quaternion.identity;
+                platformInstance.localScale = Vector3.one;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(platformInstance);
 
                 PrefabUtility.SaveAsPrefabAsset(root, FireMapPrefabPath);
             }
@@ -855,6 +863,15 @@ namespace TrollArena.Server.Editor
             Transform platforms = steps.Find("FireJumpPlatforms");
             if (platforms == null || platforms.childCount != 16)
                 return false;
+
+            if (platforms.localPosition.sqrMagnitude > 0.000001f ||
+                Quaternion.Angle(platforms.localRotation, Quaternion.identity) > 0.01f ||
+                (platforms.localScale - Vector3.one).sqrMagnitude > 0.000001f)
+            {
+                sb.AppendLine($"  [MISMATCH] FireJumpPlatforms must use identity local transform, " +
+                    $"position={platforms.localPosition:F3}, scale={platforms.localScale:F3}");
+                return false;
+            }
 
             foreach (Transform platform in platforms)
             {
