@@ -16,14 +16,14 @@ namespace TrollArena.Server.Editor
     /// <summary>
     /// Synchronizes Bootstrap.unity and Fire_Map.prefab on TrollArena_GameServer with the approved
     /// Winter (MapId.Winter=1) and Fire (MapId.Arena=2) map spawns, 16+13 Gift anchors,
-    /// hazards, safe respawn points, Fire statue rock shelf, and Fire SantaBase, then runs validation checks.
+    /// hazards, safe respawn points, Fire statue platforms, and Fire SantaBase, then runs validation checks.
     /// </summary>
     public static class ServerMapSyncTool
     {
         private const string BootstrapScenePath = "Assets/_TrollArena/Scenes/Bootstrap/Bootstrap.unity";
         private const string FireMapPrefabPath = "Assets/_TrollArena/Prefabs/Fire_Map.prefab";
         private const string WinterMapPrefabPath = "Assets/_TrollArena/Prefabs/Winter_Map.prefab";
-        private const string ShelfPrefabPath = "Assets/_TrollArena/Prefabs/StatueBasaltShelf.prefab";
+        private const string PlatformsPrefabPath = "Assets/_TrollArena/Prefabs/FirePlatformReview/FireJumpPlatforms.prefab";
         private const string NetworkPlayerPrefabPath = "Assets/_TrollArena/Prefabs/Network/NetworkPlayer.prefab";
         private const string ReportRelativePath = "Temp/server_map_sync_report.txt";
 
@@ -34,9 +34,10 @@ namespace TrollArena.Server.Editor
         // Landing centers along the right edge of the plaza, from the floor to the statue (exact match to client Fire_Map_Final.prefab).
         private static readonly Vector3[] FireStatueStepTops =
         {
-            new Vector3(131.40f, 19.00f, 2.29f),
-            new Vector3(133.50f, 20.45f, 3.94f),
-            new Vector3(135.59f, 21.90f, 5.58f),
+            new Vector3(124.61f, 19.15f, 17.33f),
+            new Vector3(126.85f, 20.17f, 13.38f),
+            new Vector3(129.91f, 21.12f, 10.01f),
+            new Vector3(132.85f, 22.10f, 6.55f),
         };
 
         // Winter player spawns raised +1.0m above snow surface (absolute target coordinates, idempotent).
@@ -124,7 +125,7 @@ namespace TrollArena.Server.Editor
         [MenuItem("TrollArena/Server Map Sync/Sync Fire Colliders & Winter Spawns +1m & Validate")]
         public static void SyncFireAndWinterHotfix()
         {
-            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* + the solid statue rock shelf)
+            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* + the solid statue platforms)
             SyncFireMapPrefab();
 
             // 2. Sync Winter_Map.prefab (4 Spawn_P1..P4 + 16 GS_* raised +1.0m absolute)
@@ -176,7 +177,7 @@ namespace TrollArena.Server.Editor
         [MenuItem("TrollArena/Server Map Sync/Sync Fire Map Only & Validate")]
         public static void SyncFireMapOnly()
         {
-            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* absolute positions + the statue rock shelf)
+            // 1. Sync Fire_Map.prefab (13 GS_FIRE_* absolute positions + the statue platforms)
             SyncFireMapPrefab();
 
             // 2. Open Bootstrap.unity and sync ONLY Fire Map gift anchors, stale prefab overrides, and Fire_DepositZone
@@ -309,7 +310,7 @@ namespace TrollArena.Server.Editor
                     spawn.localPosition = kv.Value;
                 }
 
-                // 2. Configure the continuous basalt shelf below the statue
+                // 2. Configure the jump platforms around the statue
                 Transform gameplay = FindChildByName(root.transform, "_GAMEPLAY") ?? root.transform;
                 Transform steps = gameplay.Find("Statue_JumpSteps");
                 if (steps == null)
@@ -324,17 +325,17 @@ namespace TrollArena.Server.Editor
 
                 foreach (Transform child in steps.Cast<Transform>().ToArray())
                 {
-                    if (child.name.StartsWith("Statue_JumpStep_", StringComparison.Ordinal))
+                    if (child.name == "StatueBasaltShelf" || child.name.StartsWith("Statue_JumpStep_", StringComparison.Ordinal))
                     {
                         UnityEngine.Object.DestroyImmediate(child.gameObject);
                     }
                 }
 
-                var shelf = AssetDatabase.LoadAssetAtPath<GameObject>(ShelfPrefabPath);
-                if (shelf == null)
-                    throw new InvalidOperationException($"Missing statue shelf: {ShelfPrefabPath}");
-                if (steps.Find(shelf.name) == null)
-                    PrefabUtility.InstantiatePrefab(shelf, steps);
+                var platforms = AssetDatabase.LoadAssetAtPath<GameObject>(PlatformsPrefabPath);
+                if (platforms == null)
+                    throw new InvalidOperationException($"Missing statue platforms: {PlatformsPrefabPath}");
+                if (steps.Find(platforms.name) == null)
+                    PrefabUtility.InstantiatePrefab(platforms, steps);
 
                 PrefabUtility.SaveAsPrefabAsset(root, FireMapPrefabPath);
             }
@@ -753,9 +754,9 @@ namespace TrollArena.Server.Editor
             Check("Fire Prefab GS_FIRE_* World Coords (13/13)", fPrefabSpawnsOk == 13,
                 $"Matched={fPrefabSpawnsOk}/13");
 
-            // Fire statue shelf and landing surfaces
+            // Fire statue platform and landing surfaces
             bool fStepsOk = ValidateFireStatueSteps(fireMap, sb);
-            Check("Fire statue shelf landings", fStepsOk,
+            Check("Fire statue platform landings", fStepsOk,
                 $"Validated={fStepsOk}");
 
             // Fire Hazards
@@ -851,18 +852,21 @@ namespace TrollArena.Server.Editor
                 return false;
             }
 
-            Transform shelf = steps.Find("StatueBasaltShelf");
-            MeshCollider surface = shelf != null ? shelf.GetComponent<MeshCollider>() : null;
-            if (surface == null || !surface.enabled || surface.isTrigger || surface.sharedMesh == null)
+            Transform platforms = steps.Find("FireJumpPlatforms");
+            if (platforms == null || platforms.childCount != 16)
                 return false;
 
-            foreach (Vector3 landing in FireStatueStepTops)
+            foreach (Transform platform in platforms)
             {
+                var surface = platform.GetComponent<MeshCollider>();
+                if (surface == null || !surface.enabled || surface.isTrigger || surface.sharedMesh == null)
+                    return false;
+                Vector3 landing = platform.position;
                 var ray = new Ray(landing + Vector3.up, Vector3.down);
                 if (!surface.Raycast(ray, out RaycastHit hit, 2f) ||
                     Mathf.Abs(hit.point.y - landing.y) > 0.25f || hit.normal.y < 0.85f)
                 {
-                    sb.AppendLine($"  [MISMATCH] Unusable rock shelf landing at {landing:F2}");
+                    sb.AppendLine($"  [MISMATCH] Unusable platform landing at {landing:F2}");
                     return false;
                 }
             }
@@ -892,7 +896,7 @@ namespace TrollArena.Server.Editor
                 typeof(PlayerMovementSimulation).GetMethod("Awake",
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.Invoke(movement, null);
 
-                probe.transform.position = new Vector3(129.30f, 19.15f, 0.64f);
+                probe.transform.position = new Vector3(122.69f, 20.00f, 15.96f);
                 Physics.SyncTransforms();
 
                 const float tick = MovementConstants.TickDeltaTime;
@@ -918,7 +922,7 @@ namespace TrollArena.Server.Editor
                     }
                 }
 
-                var landings = FireStatueStepTops.Concat(new[] { new Vector3(138.12f, 23.35f, 7.56f) }).ToArray();
+                var landings = FireStatueStepTops.Concat(new[] { new Vector3(136.15f, 22.93f, 8.89f) }).ToArray();
                 for (int i = 0; i < landings.Length; i++)
                 {
                     Vector3 landing = landings[i];
