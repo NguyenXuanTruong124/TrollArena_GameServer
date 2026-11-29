@@ -415,8 +415,8 @@ namespace TrollArena.Server.Gift
 
             if (prefab == null) return false;
 
-            if (state.Room.SelectedMapId == MapId.Winter)
-                spawnPosition += Vector3.up;
+            // Map anchors already include their authored surface clearance.
+            // Adding another metre here makes Winter gifts float twice as high.
 
             NetworkObject giftObject = Instantiate(
                 prefab,

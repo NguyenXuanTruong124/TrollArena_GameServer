@@ -374,6 +374,12 @@ namespace TrollArena.Server.Editor
                 }
 
                 // 2. Set any matching Winter gift spawns (GS_*) inside Winter_Map.prefab to exact absolute world positions (+1.0m Y)
+                Transform legacySpecial = root.GetComponentsInChildren<Transform>(true)
+                    .FirstOrDefault(t => t.name == "GS_CAVE_SPECIAL_01");
+                if (legacySpecial != null && !root.GetComponentsInChildren<Transform>(true)
+                    .Any(t => t.name == WinterSpecialAnchor.Name))
+                    legacySpecial.name = WinterSpecialAnchor.Name;
+
                 var giftTargetMap = AllWinterGiftAnchors().ToDictionary(x => x.Name, x => x.Pos, StringComparer.Ordinal);
                 var giftFound = root.GetComponentsInChildren<Transform>(true)
                     .Where(t => giftTargetMap.ContainsKey(t.name))
