@@ -37,6 +37,14 @@ namespace TrollArena.Shared.Item
         [SerializeField] private NetworkObject bananaTrapPrefab;
         [SerializeField] private float bananaPlacementDistance = 2f;
 
+        // Return the actual placed prefab so the local ghost keeps its exact mesh and scale.
+        public GameObject GetPlacedItemPrefab(ItemType type)
+        {
+            NetworkObject prefab = type == ItemType.Trap ? trapPrefab :
+                type == ItemType.Banana ? bananaTrapPrefab : null;
+            return prefab != null ? prefab.gameObject : null;
+        }
+
         // Ground query shared by authoritative placement and the local preview.
         // It reads serialized distances without spawning or consuming an item.
         public bool TryGetPlacementGroundHit(ItemType type, Vector3 aimPoint, out RaycastHit hit)
