@@ -806,140 +806,332 @@ namespace TrollArena.Shared.Item
             audio?.ServerPlaySound(CombatSoundType.BananaPlace, hit.point);
         }
 
+        //private void ServerUseBoxingGlove()
+        //{
+        //    if (!ServerValidateItemUse())
+        //        return;
+
+        //    if (!inventory.ServerHasEquippedItem(ItemType.BoxingGlove))
+        //        return;
+
+        //    NetworkPlayerState attackerState =
+        //        GetComponent<NetworkPlayerState>();
+
+        //    if (attackerState == null ||
+        //        !attackerState.IsAlive.Value ||
+        //        attackerState.IsActionDisabled ||
+        //        attackerState.IsInForcedMovement)
+        //        return;
+
+        //    Vector3 forward = transform.forward;
+        //    forward.y = 0f;
+
+        //    if (forward.sqrMagnitude < 0.001f)
+        //        return;
+
+        //    forward.Normalize();
+
+        //    if (!inventory.ServerTryConsumeEquippedItem(ItemType.BoxingGlove))
+        //        return;
+
+        //    Vector3 origin = transform.position + Vector3.up * gloveOriginHeight;
+
+        //    Vector3 hitCenter = origin + forward * gloveRange;
+        //    NetworkPlayerCombatAnimation attackerAnimation = GetComponent<NetworkPlayerCombatAnimation>();
+        //    attackerAnimation?.ServerPlayPunch();
+        //    Collider[] hits = Physics.OverlapSphere(
+        //        hitCenter,
+        //        gloveRadius,
+        //        gloveHitMask,
+        //        QueryTriggerInteraction.Ignore
+        //    );
+
+        //    NetworkPlayerState closestTarget = null;
+        //    float closestDistance = float.MaxValue;
+
+        //    foreach (Collider hit in hits)
+        //    {
+        //        NetworkPlayerState target = hit.GetComponentInParent<NetworkPlayerState>();
+
+        //        if (target == null ||
+        //            target == attackerState ||
+        //            !target.IsSpawned ||
+        //            !target.IsAlive.Value)
+        //            continue;
+
+        //        Vector3 direction =
+        //            target.transform.position - transform.position;
+
+        //        direction.y = 0f;
+
+        //        float distance = direction.magnitude;
+
+        //        if (distance < 0.001f)
+        //            continue;
+
+        //        // Chỉ đánh Player nằm phía trước.
+        //        float dot = Vector3.Dot(forward, direction.normalized);
+
+        //        if (dot <= 0.5f)
+        //            continue;
+
+        //        if (distance < closestDistance)
+        //        {
+        //            closestDistance = distance;
+        //            closestTarget = target;
+        //        }
+        //    }
+
+        //    if (closestTarget == null)
+        //    {
+        //        audio?.ServerPlaySound(CombatSoundType.GloveMiss, transform.position);
+        //        return;
+        //    }
+        //    if (closestTarget.IsShieldActive.Value)
+        //    {
+        //        audio?.ServerPlaySound(CombatSoundType.ShieldImpact62, closestTarget.transform.position);
+        //        audio?.ServerPlaySound(CombatSoundType.GloveMissLaugh, transform.position);
+        //        return;
+        //    }
+        //    Vector3 knockbackDirection = closestTarget.transform.position - transform.position;
+
+        //    knockbackDirection.y = 0f;
+        //    knockbackDirection.Normalize();
+
+        //    IKnockbackReceiver receiver = null;
+
+        //    foreach (MonoBehaviour component in
+        //             closestTarget.GetComponents<MonoBehaviour>())
+        //    {
+        //        if (component is IKnockbackReceiver candidate)
+        //        {
+        //            receiver = candidate;
+        //            break;
+        //        }
+        //    }
+
+        //    if (receiver == null)
+        //    {
+        //        Debug.LogWarning("[GLOVE] Knockback receiver not found.");
+        //        return;
+        //    }
+
+        //    bool applied = receiver.ServerApplyKnockback(knockbackDirection);
+
+        //    if (applied)
+        //    {
+        //        NetworkPlayerCombatAnimation targetAnimation = closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
+
+        //        targetAnimation?.ServerPlayHit();
+        //        GiftNetworkHandler depositHandler = FindFirstObjectByType<GiftNetworkHandler>();
+
+        //        if (depositHandler != null)
+        //        {
+        //            depositHandler.ServerInterruptDeposit(
+        //                closestTarget.OwnerClientId,
+        //                "Glove"
+        //            );
+        //        }
+        //        NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
+        //        Vector3 targetPosition = closestTarget.transform.position;
+        //        audio?.ServerPlaySound(CombatSoundType.GlovePunch, targetPosition);
+        //        audio?.ServerPlaySound(CombatSoundType.GloveHitScream, targetPosition);
+        //        CombatVfxNetwork.Instance?.ServerPlayGloveHit(closestTarget.NetworkObjectId, targetPosition);
+        //    }
+        //}
         private void ServerUseBoxingGlove()
         {
+            Debug.Log($"[GLOVE] Request | Owner={OwnerClientId}");
+
             if (!ServerValidateItemUse())
+            {
+                Debug.LogWarning("[GLOVE] Item use validation failed.");
                 return;
+            }
 
             if (!inventory.ServerHasEquippedItem(ItemType.BoxingGlove))
+            {
+                Debug.LogWarning("[GLOVE] Glove is not equipped.");
                 return;
-
-            NetworkPlayerState attackerState =
-                GetComponent<NetworkPlayerState>();
-
-            if (attackerState == null ||
-                !attackerState.IsAlive.Value ||
-                attackerState.IsActionDisabled ||
-                attackerState.IsInForcedMovement)
-                return;
-
-            Vector3 forward = transform.forward;
-            forward.y = 0f;
-
-            if (forward.sqrMagnitude < 0.001f)
-                return;
-
-            forward.Normalize();
+            }
 
             if (!inventory.ServerTryConsumeEquippedItem(ItemType.BoxingGlove))
+            {
+                Debug.LogWarning("[GLOVE] Cannot consume item.");
                 return;
+            }
 
-            Vector3 origin = transform.position + Vector3.up * gloveOriginHeight;
+            Vector3 origin = transform.position;
+            float radius = Mathf.Max(0f, gloveRadius);
+            float radiusSqr = radius * radius;
 
-            Vector3 hitCenter = origin + forward * gloveRange;
-            NetworkPlayerCombatAnimation attackerAnimation = GetComponent<NetworkPlayerCombatAnimation>();
+            // Animation người sử dụng Glove.
+            NetworkPlayerCombatAnimation attackerAnimation =
+                GetComponent<NetworkPlayerCombatAnimation>();
+
             attackerAnimation?.ServerPlayPunch();
-            Collider[] hits = Physics.OverlapSphere(
-                hitCenter,
-                gloveRadius,
-                gloveHitMask,
-                QueryTriggerInteraction.Ignore
+
+            NetworkCombatAudio combatAudio =
+                GetComponent<NetworkCombatAudio>();
+
+            GiftNetworkHandler depositHandler =
+                FindFirstObjectByType<GiftNetworkHandler>();
+
+            int affectedCount = 0;
+            int shieldedCount = 0;
+
+            Debug.Log(
+                $"[GLOVE AOE] Origin={origin} | Radius={radius}"
             );
 
-            NetworkPlayerState closestTarget = null;
-            float closestDistance = float.MaxValue;
-
-            foreach (Collider hit in hits)
+            // Duyệt tất cả NetworkObject đã spawn trên Server.
+            foreach (var spawnedObject in
+                     NetworkManager.SpawnManager.SpawnedObjectsList)
             {
-                NetworkPlayerState target = hit.GetComponentInParent<NetworkPlayerState>();
-
-                if (target == null ||
-                    target == attackerState ||
-                    !target.IsSpawned ||
-                    !target.IsAlive.Value)
+                if (spawnedObject == null ||
+                    !spawnedObject.IsSpawned)
                     continue;
 
-                Vector3 direction =
-                    target.transform.position - transform.position;
-
-                direction.y = 0f;
-
-                float distance = direction.magnitude;
-
-                if (distance < 0.001f)
+                // Không đánh trúng bản thân.
+                if (spawnedObject == NetworkObject)
                     continue;
 
-                // Chỉ đánh Player nằm phía trước.
-                float dot = Vector3.Dot(forward, direction.normalized);
+                NetworkPlayerState target =
+                    spawnedObject.GetComponent<NetworkPlayerState>();
 
-                if (dot <= 0.5f)
+                // Chỉ xử lý Player còn sống.
+                if (target == null || !target.IsAlive.Value)
                     continue;
 
-                if (distance < closestDistance)
+                Vector3 offset = target.transform.position - origin;
+
+                float distance = offset.magnitude;
+
+                Debug.Log(
+                    $"[GLOVE TARGET] Client={target.OwnerClientId} | " +
+                    $"Distance={distance:F2} | Radius={radius}"
+                );
+
+                // Bỏ qua Player ngoài bán kính.
+                if (offset.sqrMagnitude > radiusSqr)
+                    continue;
+
+                // Tính hướng đánh văng trên mặt phẳng XZ.
+                Vector3 knockbackDirection = offset;
+                knockbackDirection.y = 0f;
+
+                // Xử lý khi hai Player đứng trùng vị trí.
+                if (knockbackDirection.sqrMagnitude < 0.001f)
                 {
-                    closestDistance = distance;
-                    closestTarget = target;
+                    knockbackDirection = transform.forward;
+                    knockbackDirection.y = 0f;
+
+                    if (knockbackDirection.sqrMagnitude < 0.001f)
+                        knockbackDirection = Vector3.forward;
                 }
-            }
 
-            if (closestTarget == null)
-            {
-                audio?.ServerPlaySound(CombatSoundType.GloveMiss, transform.position);
-                return;
-            }
-            if (closestTarget.IsShieldActive.Value)
-            {
-                audio?.ServerPlaySound(CombatSoundType.ShieldImpact62, closestTarget.transform.position);
-                audio?.ServerPlaySound(CombatSoundType.GloveMissLaugh, transform.position);
-                return;
-            }
-            Vector3 knockbackDirection = closestTarget.transform.position - transform.position;
+                knockbackDirection.Normalize();
 
-            knockbackDirection.y = 0f;
-            knockbackDirection.Normalize();
-
-            IKnockbackReceiver receiver = null;
-
-            foreach (MonoBehaviour component in
-                     closestTarget.GetComponents<MonoBehaviour>())
-            {
-                if (component is IKnockbackReceiver candidate)
+                // Shield chỉ bảo vệ Player đang có Shield.
+                if (target.IsShieldActive.Value)
                 {
-                    receiver = candidate;
-                    break;
+                    combatAudio?.ServerPlaySound(
+                        CombatSoundType.ShieldImpact62,
+                        target.transform.position
+                    );
+
+                    shieldedCount++;
+                    continue;
                 }
-            }
 
-            if (receiver == null)
-            {
-                Debug.LogWarning("[GLOVE] Knockback receiver not found.");
-                return;
-            }
+                // Tìm component xử lý Knockback.
+                IKnockbackReceiver receiver = null;
 
-            bool applied = receiver.ServerApplyKnockback(knockbackDirection);
+                foreach (MonoBehaviour component in
+                         target.GetComponents<MonoBehaviour>())
+                {
+                    if (component is IKnockbackReceiver candidate)
+                    {
+                        receiver = candidate;
+                        break;
+                    }
+                }
 
-            if (applied)
-            {
-                NetworkPlayerCombatAnimation targetAnimation = closestTarget.GetComponent<NetworkPlayerCombatAnimation>();
+                if (receiver == null)
+                {
+                    Debug.LogWarning(
+                        $"[GLOVE] Knockback receiver not found. " +
+                        $"Target={target.OwnerClientId}"
+                    );
+
+                    continue;
+                }
+
+                // Đánh văng Player ra xa người sử dụng.
+                bool applied = receiver.ServerApplyKnockback(
+                    knockbackDirection
+                );
+
+                Debug.Log(
+                    $"[GLOVE KNOCKBACK] Target={target.OwnerClientId} | " +
+                    $"Applied={applied} | Direction={knockbackDirection}"
+                );
+
+                if (!applied)
+                    continue;
+
+                // Animation Player bị đánh.
+                NetworkPlayerCombatAnimation targetAnimation =
+                    target.GetComponent<NetworkPlayerCombatAnimation>();
 
                 targetAnimation?.ServerPlayHit();
-                GiftNetworkHandler depositHandler = FindFirstObjectByType<GiftNetworkHandler>();
 
-                if (depositHandler != null)
-                {
-                    depositHandler.ServerInterruptDeposit(
-                        closestTarget.OwnerClientId,
-                        "Glove"
-                    );
-                }
-                NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
-                Vector3 targetPosition = closestTarget.transform.position;
-                audio?.ServerPlaySound(CombatSoundType.GlovePunch, targetPosition);
-                audio?.ServerPlaySound(CombatSoundType.GloveHitScream, targetPosition);
-                CombatVfxNetwork.Instance?.ServerPlayGloveHit(closestTarget.NetworkObjectId, targetPosition);
+                // Ngắt quá trình trả quà.
+                depositHandler?.ServerInterruptDeposit(
+                    target.OwnerClientId,
+                    "Glove"
+                );
+
+                Vector3 targetPosition = target.transform.position;
+
+                // Audio.
+                combatAudio?.ServerPlaySound(
+                    CombatSoundType.GlovePunch,
+                    targetPosition
+                );
+
+                combatAudio?.ServerPlaySound(
+                    CombatSoundType.GloveHitScream,
+                    targetPosition
+                );
+
+                // VFX trên từng Player bị đánh.
+                CombatVfxNetwork.Instance?.ServerPlayGloveHit(
+                    target.NetworkObjectId,
+                    targetPosition
+                );
+
+                affectedCount++;
             }
+
+            // Xử lý âm thanh khi không đánh văng được ai.
+            if (affectedCount == 0)
+            {
+                combatAudio?.ServerPlaySound(
+                    shieldedCount > 0
+                        ? CombatSoundType.GloveMissLaugh
+                        : CombatSoundType.GloveMiss,
+                    origin
+                );
+            }
+
+            Debug.Log(
+                $"[GLOVE AOE RESULT] Owner={OwnerClientId} | " +
+                $"Radius={radius} | " +
+                $"Affected={affectedCount} | " +
+                $"Shielded={shieldedCount}"
+            );
         }
-        
         private void ServerUseThunder()
         {
             if (!ServerValidateItemUse()) return;
