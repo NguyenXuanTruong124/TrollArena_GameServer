@@ -37,6 +37,35 @@ namespace TrollArena.Shared.Item
         [SerializeField] private NetworkObject bananaTrapPrefab;
         [SerializeField] private float bananaPlacementDistance = 2f;
 
+        // Return the actual placed prefab so the local ghost keeps its exact mesh and scale.
+        public GameObject GetPlacedItemPrefab(ItemType type)
+        {
+            NetworkObject prefab = type == ItemType.Trap ? trapPrefab :
+                type == ItemType.Banana ? bananaTrapPrefab : null;
+            return prefab != null ? prefab.gameObject : null;
+        }
+
+        // Ground query shared by authoritative placement and the local preview.
+        // It reads serialized distances without spawning or consuming an item.
+        public bool TryGetPlacementGroundHit(ItemType type, Vector3 aimPoint, out RaycastHit hit)
+        {
+            hit = default;
+            if (type != ItemType.Trap && type != ItemType.Banana)
+                return false;
+
+            Vector3 direction = aimPoint - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f)
+                direction = transform.forward;
+            direction.Normalize();
+
+            float distance = type == ItemType.Trap ? trapPlacementDistance : bananaPlacementDistance;
+            Vector3 origin = transform.position + direction * distance + Vector3.up * trapRaycastHeight;
+            return Physics.Raycast(origin, Vector3.down, out hit, trapRaycastDistance,
+                ~0, QueryTriggerInteraction.Ignore);
+        }
+
+
         [Header("Boxing Glove")]
         [SerializeField] private float gloveRange = 2f;
         [SerializeField] private float gloveRadius = 10f;
@@ -652,35 +681,10 @@ namespace TrollArena.Shared.Item
                 return;
             }
 
-            Vector3 direction = aimPoint - transform.position;
-
-            direction.y = 0f;
-
-            if (direction.sqrMagnitude < 0.001f)
-            {
-                direction = transform.forward;
-            }
-
-            direction.Normalize();
-
-            Vector3 desiredPosition =
-                transform.position +
-                direction * trapPlacementDistance;
-
-            Vector3 rayOrigin =
-                desiredPosition +
-                Vector3.up * trapRaycastHeight;
-
-            if (!Physics.Raycast(
-                    rayOrigin,
-                    Vector3.down,
-                    out RaycastHit hit,
-                    trapRaycastDistance,
-                    ~0,
-                    QueryTriggerInteraction.Ignore))
+            if (!TryGetPlacementGroundHit(ItemType.Trap, aimPoint, out RaycastHit hit))
             {
                 Debug.LogWarning(
-                    $"[TRAP] No ground found at {desiredPosition}."
+                    $"[TRAP] No ground found for aim {aimPoint}."
                 );
 
                 return;
@@ -739,29 +743,7 @@ namespace TrollArena.Shared.Item
                 return;
             if (!inventory.ServerTryBeginEquippedAction(ItemType.Banana, out NetworkPlayerInventory.ServerItemAction action)) return;
 
-            Vector3 direction = aimPoint - transform.position;
-            direction.y = 0f;
-
-            if (direction.sqrMagnitude < 0.001f)
-                direction = transform.forward;
-
-            direction.Normalize();
-
-            Vector3 desiredPosition =
-                transform.position +
-                direction * bananaPlacementDistance;
-
-            Vector3 rayOrigin =
-                desiredPosition +
-                Vector3.up * trapRaycastHeight;
-
-            if (!Physics.Raycast(
-                rayOrigin,
-                Vector3.down,
-                out RaycastHit hit,
-                trapRaycastDistance,
-                ~0,
-                QueryTriggerInteraction.Ignore))
+            if (!TryGetPlacementGroundHit(ItemType.Banana, aimPoint, out RaycastHit hit))
             {
                 Debug.LogWarning("[BANANA] No ground found.");
                 inventory.ServerTryCancelAction(action);

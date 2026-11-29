@@ -616472,7 +616472,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8904389969647336999}
   m_Layer: 0
-  m_Name: GS_CAVE_SPECIAL_01
+  m_Name: GS_LAKE_SPECIAL_01
   m_TagString: Untagged
   m_Icon: {fileID: -1412012063857583412, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
@@ -616487,7 +616487,7 @@ Transform:
   m_GameObject: {fileID: 8345322399935481911}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 10.5, y: 1.0319759, z: 92.4}
+  m_LocalPosition: {x: 18.86, y: 0.91, z: 65}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
