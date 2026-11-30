@@ -15,6 +15,7 @@ namespace TrollArena.Server.Gameplay
         public MapId SelectedMapId { get; }
         public readonly HashSet<ulong> PlayerIds = new();
         public readonly Dictionary<ulong, string> PlayerIdsByClient = new();
+        public readonly Dictionary<ulong, string> UserIdsByClient = new();
         public readonly Dictionary<ulong, string> PlayerAvatars = new();
         public readonly Dictionary<ulong, PlayerTeam> PlayerTeams = new();
         public readonly HashSet<NetworkObject> SpawnedItems = new();
@@ -32,6 +33,7 @@ namespace TrollArena.Server.Gameplay
 
                 PlayerIds.Add(player.ClientId);
                 PlayerIdsByClient[player.ClientId] = player.PlayerId;
+                UserIdsByClient[player.ClientId] = !string.IsNullOrEmpty(player.UserId) ? player.UserId : player.PlayerId;
                 PlayerAvatars[player.ClientId] = player.AvatarId;
                 PlayerTeams[player.ClientId] = player.PlayerTeam;
             }

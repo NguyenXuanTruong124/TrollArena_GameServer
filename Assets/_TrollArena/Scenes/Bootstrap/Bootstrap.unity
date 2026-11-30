@@ -4771,6 +4771,7 @@ MonoBehaviour:
   - {fileID: 1001654384}
   respawnDelay: 5
   ackTimeout: 5
+  spawnClearanceRadius: 2
 --- !u!1 &1033698015
 GameObject:
   m_ObjectHideFlags: 0
@@ -6389,7 +6390,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Result.MatchResultNetworkHandler
   roomManager: {fileID: 778569098}
   matchResultSystem: {fileID: 1485595397}
-  backendUrl: https://api-capstone-mini.kaelvercula.me/
+  backendUrl: http://localhost:3000
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &1328205855
 Transform:
