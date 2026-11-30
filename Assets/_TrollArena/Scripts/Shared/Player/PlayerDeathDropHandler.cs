@@ -22,9 +22,10 @@ public class PlayerDeathDropHandler : MonoBehaviour
 
         Vector3 deathPosition = session.PlayerObject.transform.position;
 
+        giftNetworkHandler?.CancelDeposit(clientId);
         int count = carrySystem.DropAllGifts(clientId, deathPosition, giftSpawnSystem);
-        GiftNetworkBridge giftNetworkBridge = session.PlayerObject.GetComponent<GiftNetworkBridge>();
-        giftNetworkHandler.SyncPlayerCarryAfterDeath(clientId, giftNetworkBridge);
+        //GiftNetworkBridge giftNetworkBridge = session.PlayerObject.GetComponent<GiftNetworkBridge>();
+        giftNetworkHandler?.SyncPlayerCarryAfterDeath(clientId);
 
         Debug.Log(
             $"[DEATH DROP] Client={clientId}, Dropped={count}"

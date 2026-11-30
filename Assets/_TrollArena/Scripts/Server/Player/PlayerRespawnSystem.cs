@@ -21,6 +21,7 @@ public class PlayerRespawnSystem : MonoBehaviour
     [Header("Respawn Settings")]
     [SerializeField] private float respawnDelay = 5f;
     [SerializeField] private float ackTimeout = 5f;
+    [SerializeField] private float spawnClearanceRadius = 2f;
 
     private readonly Dictionary<ulong, Coroutine> pendingRespawns = new();
 
@@ -126,7 +127,97 @@ public class PlayerRespawnSystem : MonoBehaviour
 
         pendingRespawns.Remove(clientId);
     }
+    private float GetNearestPlayerDistance(
+    Vector3 position,
+    ulong clientId)
+    {
+        float nearestDistance = float.PositiveInfinity;
 
+        NetworkManager manager = NetworkManager.Singleton;
+
+        if (manager == null || !manager.IsServer)
+            return 0f;
+
+        foreach (NetworkObject obj in
+            manager.SpawnManager.SpawnedObjectsList)
+        {
+            if (obj == null || !obj.IsSpawned)
+                continue;
+
+            NetworkPlayerState state =
+                obj.GetComponent<NetworkPlayerState>();
+
+            if (state == null)
+                continue;
+
+            if (obj.OwnerClientId == clientId)
+                continue;
+
+            float distance = Vector3.Distance(
+                position,
+                obj.transform.position
+            );
+
+            nearestDistance = Mathf.Min(
+                nearestDistance,
+                distance
+            );
+        }
+
+        return nearestDistance;
+    }
+    private Transform SelectSafeSpawnPoint(
+    Transform[] spawnPoints,
+    Vector3 worldOffset,
+    ulong clientId)
+    {
+        if (spawnPoints == null || spawnPoints.Length == 0)
+            return null;
+
+        List<Transform> safePoints = new();
+
+        Transform bestFallback = null;
+        float bestDistance = -1f;
+
+        foreach (Transform point in spawnPoints)
+        {
+            if (point == null)
+                continue;
+
+            Vector3 position = point.position + worldOffset;
+
+            float distance = GetNearestPlayerDistance(
+                position,
+                clientId
+            );
+
+            if (distance >= spawnClearanceRadius)
+            {
+                safePoints.Add(point);
+            }
+
+            if (distance > bestDistance)
+            {
+                bestDistance = distance;
+                bestFallback = point;
+            }
+        }
+
+        if (safePoints.Count > 0)
+        {
+            return safePoints[
+                Random.Range(0, safePoints.Count)
+            ];
+        }
+
+        Debug.LogWarning(
+            $"[RESPAWN] No free spawn point | " +
+            $"Client={clientId} | " +
+            $"BestDistance={bestDistance:F2}"
+        );
+
+        return bestFallback;
+    }
     private bool TryGetRespawnContext(
         ulong clientId,
         out NetworkObject playerObject,
@@ -158,20 +249,6 @@ public class PlayerRespawnSystem : MonoBehaviour
 
         if (playerObject == null || !playerObject.IsSpawned)
             return false;
-
-        //Transform[] spawnPoints = null;
-
-        //if (room.GameMode == GameMode.FFA)
-        //{
-        //    spawnPoints = ffaSpawnPoints;
-        //}
-        //else if (room.GameMode == GameMode.TEAM_2V2)
-        //{
-        //    if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
-        //        spawnPoints = teamASpawnPoints;
-        //    else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
-        //        spawnPoints = teamBSpawnPoints;
-        //}
 
         if (serverMapController == null)
         {
@@ -217,28 +294,57 @@ public class PlayerRespawnSystem : MonoBehaviour
                 spawnPoints = mapSpawns.TeamBSpawnPoints;
             }
         }
+        spawnPoint = SelectSafeSpawnPoint(spawnPoints, worldOffset, clientId);
+        return spawnPoint != null;
+        //if (spawnPoints == null || spawnPoints.Length == 0)
+        //    return false;
 
-        if (spawnPoints == null || spawnPoints.Length == 0)
-            return false;
+        //List<Transform> validPoints = new();
 
-        List<Transform> validPoints = new();
+        //foreach (Transform point in spawnPoints)
+        //{
+        //    if (point != null)
+        //        validPoints.Add(point);
+        //}
 
-        foreach (Transform point in spawnPoints)
+        //if (validPoints.Count == 0)
+        //    return false;
+
+        //spawnPoint = validPoints[
+        //    Random.Range(0, validPoints.Count)
+        //];
+
+        //return true;
+
+    }
+    public bool TryGetSafeRespawnPose(
+    ulong clientId,
+    out Vector3 position,
+    out Quaternion rotation)
+    {
+        position = Vector3.zero;
+        rotation = Quaternion.identity;
+
+        if (!TryGetRespawnContext(
+                clientId,
+                out _,
+                out Transform spawnPoint,
+                out Vector3 worldOffset))
         {
-            if (point != null)
-                validPoints.Add(point);
+            return false;
         }
 
-        if (validPoints.Count == 0)
-            return false;
+        position = spawnPoint.position + worldOffset;
+        rotation = spawnPoint.rotation;
 
-        spawnPoint = validPoints[
-            Random.Range(0, validPoints.Count)
-        ];
+        Debug.Log(
+            $"[SAFE RESPAWN] Client={clientId} | " +
+            $"Point={spawnPoint.name} | " +
+            $"Position={position}"
+        );
 
         return true;
     }
-
     private void OnDisable()
     {
         foreach (Coroutine coroutine in pendingRespawns.Values)

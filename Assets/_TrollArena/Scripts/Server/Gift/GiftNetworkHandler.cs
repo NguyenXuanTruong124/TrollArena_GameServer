@@ -309,9 +309,8 @@ namespace TrollArena.Server.Gift
 
             if (!wasDepositing || !IsServerReady())
                 return;
-
-            GiftNetworkBridge bridge =
-                GetActiveGiftBridge();
+            if (!NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
+            GiftNetworkBridge bridge = GetActiveGiftBridge();
 
             if (bridge != null)
             {
@@ -345,12 +344,17 @@ namespace TrollArena.Server.Gift
         }
 
         public void SyncPlayerCarryAfterDeath(
-            ulong clientId,
-            GiftNetworkBridge bridge)
+            ulong clientId)
         {
-            if (bridge == null || playerCarrySystem == null) return;
+            if (!IsServerReady()) return;
+
             CancelDeposit(clientId);
 
+            if (playerCarrySystem == null) return;
+            GiftNetworkBridge bridge = GetActiveGiftBridge();
+            if (bridge == null) return;
+
+            if (!NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
             if (!playerCarrySystem.TryCreateSnapshot(clientId, out PlayerCarrySnapshot snapshot)) return;
 
             bridge.SyncCarrySnapshotRpc(snapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));

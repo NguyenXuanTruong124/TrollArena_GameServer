@@ -37,6 +37,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 
     private float remoteSnapshotAccumulator;
     private double movementSimulationBudget;
+    private PlayerRespawnSystem respawnSystem;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
@@ -53,6 +54,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 
         if (IsServer && networkMovement != null)
         {
+            respawnSystem = FindFirstObjectByType<PlayerRespawnSystem>();
             initialSpawnPosition = transform.position;
             initialSpawnRotation = transform.rotation;
             networkMovement.RespawnAcknowledged += HandleRespawnAck;
@@ -329,7 +331,16 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         phaseRemainingTime = 0f;
         playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
         playerState.ServerClearForcedMovementTimer();
+        if (respawnSystem == null)
+        {
+            respawnSystem = FindFirstObjectByType<PlayerRespawnSystem>();
+        }
 
+        if (respawnSystem != null && respawnSystem.TryGetSafeRespawnPose(OwnerClientId, out Vector3 position, out Quaternion rotation))
+        {
+            ServerTeleportForRespawn(position, rotation);
+            return;
+        }
         ServerTeleportForRespawn(
             safePoint != null ? safePoint.position : initialSpawnPosition,
             safePoint != null ? safePoint.rotation : initialSpawnRotation);
@@ -338,7 +349,15 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     public void ServerTeleportForRespawn(Vector3 position, Quaternion rotation)
     {
         if (!IsServer || !IsSpawned) return;
+        simulation.StopSlip();
+        simulation.StopKnockback();
 
+        slipPhase = SlipPhase.None;
+        phaseRemainingTime = 0f;
+
+        playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
+
+        playerState.ServerClearForcedMovementTimer();
         networkMovement.ServerPrepareRespawn();
         movementSimulationBudget = 0d;
 

@@ -256,14 +256,19 @@ namespace TrollArena.Server.Gift
                 && room.Players.ContainsKey(clientId);
         }
 
-        // No stamina/network callbacks until carry and score have both committed.
+        
         public bool TryRemoveGiftForDeposit(ulong clientId, CarriedGift gift, Func<bool> commitScore,
             GiftScoreSystem.DepositScoreCommit scoreCommit)
         {
             if (gift == null || commitScore == null || scoreCommit == null || scoreCommit.IsCommitted
                 || !carryStates.TryGetValue(clientId, out PlayerCarryState state)
                 || !state.TryGetGift(gift.GiftId, out CarriedGift current)
-                || !ReferenceEquals(current, gift) || !state.RemoveGift(gift.GiftId)) return false;
+                || !ReferenceEquals(current, gift)) return false;
+            int originalIndex = state.GetGiftIndex(gift.GiftId);
+
+            if (originalIndex < 0) return false;
+
+            if (!state.RemoveGift(gift.GiftId)) return false;
 
             bool committed = false;
             try
@@ -282,7 +287,16 @@ namespace TrollArena.Server.Gift
             }
             finally
             {
-                if (!committed) state.AddGift(gift);
+                //if (!committed) state.AddGift(gift);
+                if (!committed)
+                {
+                    if (!state.InsertGift(gift, originalIndex))
+                    {
+                        Debug.LogError(
+                            $"[DEPOSIT ROLLBACK] Restore failed | " +
+                            $"Client={clientId} | Gift={gift.GiftId}");
+                    }
+                }
             }
         }
 
