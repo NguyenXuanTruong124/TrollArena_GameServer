@@ -1,4 +1,4 @@
-﻿using TrollArena.Server.Player;
+using TrollArena.Server.Player;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -64,6 +64,13 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     $"Position={transform.position}"
 );
         }
+    }
+
+    public void ServerResetInputSequence()
+    {
+        lastProcessedInputSequence = 0;
+        movementSimulationBudget = 0d;
+        remoteSnapshotAccumulator = 0f;
     }
 
     public override void OnNetworkDespawn()
