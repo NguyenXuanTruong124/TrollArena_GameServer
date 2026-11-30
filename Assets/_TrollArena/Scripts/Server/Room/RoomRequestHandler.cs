@@ -142,6 +142,16 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}, " +
                 $"Players={room.Players.Count}/{room.MaxPlayers}"
             );
+
+            if (room.RoomState == RoomState.IN_MATCH && session.PlayerObject != null && session.PlayerObject.IsSpawned)
+            {
+                if (session.PlayerObject.OwnerClientId != clientId)
+                {
+                    session.PlayerObject.ChangeOwnership(clientId);
+                    Debug.Log($"[ROOM] Transferred PlayerObject ownership to new ClientId={clientId}");
+                }
+            }
+
             networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             BroadcastRoomState(room);
         }

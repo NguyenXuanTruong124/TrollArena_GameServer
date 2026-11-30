@@ -43,6 +43,12 @@ namespace TrollArena.Server.Room
         {
             this.avatarId = string.IsNullOrEmpty(newAvatarId) ? "avatar_01" : newAvatarId;
         }
+
+        public void UpdateClientId(ulong newClientId)
+        {
+            this.clientId = newClientId;
+        }
+
         public void ReturnToLobby()
         {
             Phase = RoomPlayerPhase.IN_LOBBY;
