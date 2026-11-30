@@ -24,6 +24,7 @@ namespace TrollArena.Server.Result
         public string sessionId;
         public string roomId;
         public string gameMode;
+        public int mapId;
         public string startTime;
         public string endTime;
         public int durationSeconds;
@@ -132,6 +133,7 @@ namespace TrollArena.Server.Result
                 sessionId = sessionId,
                 roomId = room.RoomId,
                 gameMode = room.GameMode == GameMode.TEAM_2V2 ? "2V2" : "FFA",
+                mapId = (int)room.SelectedMapId,
                 startTime = startUtc.ToString("o"),
                 endTime = endUtc.ToString("o"),
                 durationSeconds = matchDurationSeconds,
@@ -172,7 +174,7 @@ namespace TrollArena.Server.Result
 
             if (request.result == UnityWebRequest.Result.Success)
             {
-                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu và phát thưởng thành công! MatchSession: {sessionId}");
+                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu (MapId: {dto.mapId}) và phát thưởng thành công! MatchSession: {sessionId}");
             }
             else
             {
