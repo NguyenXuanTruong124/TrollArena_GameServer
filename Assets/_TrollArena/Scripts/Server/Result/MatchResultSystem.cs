@@ -14,6 +14,16 @@ namespace TrollArena.Server.Result
         [SerializeField] private GiftScoreSystem giftScoreSystem;
         [SerializeField] private ServerMatchManager serverMatchManager;
 
+        public bool TryGetMatchContext(string roomId, out MatchContext context)
+        {
+            if (serverMatchManager != null)
+            {
+                return serverMatchManager.TryGetMatch(roomId, out context);
+            }
+            context = null;
+            return false;
+        }
+
         public bool TryBuildMatchResult(GameRoom room, out MatchResultSnapshot matchResultSnapshot)
         {
             matchResultSnapshot = default;
