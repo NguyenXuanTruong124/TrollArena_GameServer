@@ -1,6 +1,11 @@
 
 using System.Collections.Generic;
+using TrollArena.Server.Gameplay;
+using TrollArena.Server.Gift;
 using TrollArena.Server.Session;
+using TrollArena.Shared.Gift;
+using TrollArena.Shared.Item;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
@@ -12,6 +17,9 @@ namespace TrollArena.Server.Room
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private PlayerSessionManager playerSessionManager;
         [SerializeField] private RoomNetworkBridge roomNetworkBridge;
+        [SerializeField] private GiftScoreSystem giftScoreSystem;
+        [SerializeField] private ServerMatchManager serverMatchManager;
+        [SerializeField] private GiftNetworkBridge giftNetworkBridge;
 
         private void Awake()
         {
@@ -142,6 +150,152 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}, " +
                 $"Players={room.Players.Count}/{room.MaxPlayers}"
             );
+
+            if (room.RoomState == RoomState.IN_MATCH || room.RoomState == RoomState.STARTING)
+            {
+                var playerStates = UnityEngine.Object.FindObjectsByType<NetworkPlayerState>(UnityEngine.FindObjectsSortMode.None);
+                NetworkObject targetPlayerObject = session.PlayerObject;
+
+                if (targetPlayerObject == null || !targetPlayerObject.IsSpawned)
+                {
+                    foreach (var ps in playerStates)
+                    {
+                        if (ps != null && ps.IsSpawned && ps.PlayerId.Value.ToString() == session.PlayerId)
+                        {
+                            targetPlayerObject = ps.NetworkObject;
+                            session.PlayerObject = targetPlayerObject;
+                            break;
+                        }
+                    }
+                }
+
+                if (targetPlayerObject != null && targetPlayerObject.IsSpawned)
+                {
+                    // 1. Show player's character to the rejoining client
+                    if (!targetPlayerObject.IsNetworkVisibleTo(clientId))
+                    {
+                        targetPlayerObject.NetworkShow(clientId);
+                        Debug.Log($"[ROOM] NetworkShow targetPlayerObject to rejoining ClientId={clientId}");
+                    }
+
+                    // 2. Transfer ownership to rejoining client
+                    if (targetPlayerObject.OwnerClientId != clientId)
+                    {
+                        targetPlayerObject.ChangeOwnership(clientId);
+                        Debug.Log($"[ROOM] Transferred PlayerObject ownership to new ClientId={clientId}");
+                    }
+
+                    // Reset input sequence so server immediately accepts new client movement without lag/rejection
+                    targetPlayerObject.GetComponent<NetworkPlayerMovement>()?.ServerResetInputSequence();
+                    targetPlayerObject.GetComponent<ServerPlayerMovement>()?.ServerResetInputSequence();
+
+                    // 3. Ensure visible to all other players in the room
+                    foreach (var rp in room.Players.Values)
+                    {
+                        if (!targetPlayerObject.IsNetworkVisibleTo(rp.ClientId))
+                        {
+                            targetPlayerObject.NetworkShow(rp.ClientId);
+                        }
+                    }
+                }
+                else
+                {
+                    Debug.LogWarning($"[ROOM] Rejoining player {session.PlayerId} (ClientId={clientId}) but PlayerObject was not found on server. Attempting fallback spawn...");
+                    var spawnSystem = UnityEngine.Object.FindFirstObjectByType<PlayerSpawnSystem>();
+                    if (spawnSystem != null && room.Players.TryGetValue(clientId, out RoomPlayer roomPlayer))
+                    {
+                        targetPlayerObject = spawnSystem.SpawnPlayerForRejoin(room, roomPlayer, session);
+                    }
+                }
+
+                // 4. Show all other players in this room to the rejoining client
+                foreach (var ps in playerStates)
+                {
+                    if (ps != null && ps.IsSpawned && ps.NetworkObject != null && ps.NetworkObject != targetPlayerObject)
+                    {
+                        bool isMemberOfRoom = room.Players.ContainsKey(ps.NetworkObject.OwnerClientId);
+                        if (!isMemberOfRoom)
+                        {
+                            foreach (var rp in room.Players.Values)
+                            {
+                                if (rp.PlayerId == ps.PlayerId.Value.ToString())
+                                {
+                                    isMemberOfRoom = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (isMemberOfRoom && !ps.NetworkObject.IsNetworkVisibleTo(clientId))
+                        {
+                            ps.NetworkObject.NetworkShow(clientId);
+                            Debug.Log($"[ROOM] NetworkShow other player ({ps.PlayerId.Value}) to rejoining ClientId={clientId}");
+                        }
+                    }
+                }
+
+                // 5. Hiển thị lại tất cả vật phẩm và quà tặng trong sàn đấu cho người chơi vừa Rejoin
+                var allWorldItems = UnityEngine.Object.FindObjectsByType<NetworkWorldItem>(UnityEngine.FindObjectsSortMode.None);
+                foreach (var item in allWorldItems)
+                {
+                    if (item != null && item.NetworkObject != null && item.NetworkObject.IsSpawned)
+                    {
+                        if (!item.NetworkObject.IsNetworkVisibleTo(clientId))
+                        {
+                            item.NetworkObject.NetworkShow(clientId);
+                        }
+                    }
+                }
+
+                var allGifts = UnityEngine.Object.FindObjectsByType<NetworkScoringGift>(UnityEngine.FindObjectsSortMode.None);
+                foreach (var gift in allGifts)
+                {
+                    if (gift != null && gift.NetworkObject != null && gift.NetworkObject.IsSpawned)
+                    {
+                        if (!gift.NetworkObject.IsNetworkVisibleTo(clientId))
+                        {
+                            gift.NetworkObject.NetworkShow(clientId);
+                        }
+                    }
+                }
+
+                // 6. Chuyển giao điểm số và MatchContext từ oldClientId sang newClientId nếu người chơi Rejoin
+                if (room.Players.TryGetValue(clientId, out RoomPlayer rejoiningPlayer))
+                {
+                    ulong oldClientId = rejoiningPlayer.PreviousClientId;
+                    if (oldClientId != 0 && oldClientId != clientId)
+                    {
+                        if (giftScoreSystem == null) giftScoreSystem = UnityEngine.Object.FindFirstObjectByType<GiftScoreSystem>();
+                        if (serverMatchManager == null) serverMatchManager = UnityEngine.Object.FindFirstObjectByType<ServerMatchManager>();
+
+                        if (giftScoreSystem != null)
+                        {
+                            giftScoreSystem.TransferPlayerScore(oldClientId, clientId, out int transferredScore);
+                        }
+                        if (serverMatchManager != null)
+                        {
+                            serverMatchManager.UpdatePlayerClientId(room.RoomId, oldClientId, clientId, rejoiningPlayer);
+                        }
+                    }
+                }
+
+                // 7. Đồng bộ lại toàn bộ điểm số của tất cả người chơi cho toàn bộ Client trong phòng
+                if (giftNetworkBridge == null) giftNetworkBridge = UnityEngine.Object.FindFirstObjectByType<GiftNetworkBridge>();
+                if (giftScoreSystem == null) giftScoreSystem = UnityEngine.Object.FindFirstObjectByType<GiftScoreSystem>();
+                if (giftNetworkBridge != null && giftScoreSystem != null)
+                {
+                    List<ulong> roomClientList = new List<ulong>(room.Players.Keys);
+                    foreach (var p in room.Players.Values)
+                    {
+                        if (giftScoreSystem.TryGetPlayerScore(p.ClientId, out int pScore))
+                        {
+                            var scoreSnap = new PlayerScoreSnapshot(p.ClientId, pScore);
+                            giftNetworkBridge.SyncPlayerScoreRpc(scoreSnap, giftNetworkBridge.RpcTarget.Group(roomClientList, RpcTargetUse.Temp));
+                        }
+                    }
+                }
+            }
+
             networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             BroadcastRoomState(room);
         }
@@ -176,6 +330,45 @@ namespace TrollArena.Server.Room
                 $"RoomId={roomId}, " +
                 $"ClientId={clientId}"            
             );
+
+            // Khi rời phòng, ẩn toàn bộ nhân vật và vật thể của trận đấu đối với Client này
+            // để không bị hiển thị lơ lửng ở màn hình Menu
+            var playerStates = UnityEngine.Object.FindObjectsByType<NetworkPlayerState>(UnityEngine.FindObjectsSortMode.None);
+            foreach (var ps in playerStates)
+            {
+                if (ps != null && ps.IsSpawned && ps.NetworkObject != null)
+                {
+                    if (ps.NetworkObject.IsNetworkVisibleTo(clientId))
+                    {
+                        ps.NetworkObject.NetworkHide(clientId);
+                    }
+                }
+            }
+
+            var worldItems = UnityEngine.Object.FindObjectsByType<NetworkWorldItem>(UnityEngine.FindObjectsSortMode.None);
+            foreach (var item in worldItems)
+            {
+                if (item != null && item.NetworkObject != null && item.NetworkObject.IsSpawned)
+                {
+                    if (item.NetworkObject.IsNetworkVisibleTo(clientId))
+                    {
+                        item.NetworkObject.NetworkHide(clientId);
+                    }
+                }
+            }
+
+            var gifts = UnityEngine.Object.FindObjectsByType<NetworkScoringGift>(UnityEngine.FindObjectsSortMode.None);
+            foreach (var gift in gifts)
+            {
+                if (gift != null && gift.NetworkObject != null && gift.NetworkObject.IsSpawned)
+                {
+                    if (gift.NetworkObject.IsNetworkVisibleTo(clientId))
+                    {
+                        gift.NetworkObject.NetworkHide(clientId);
+                    }
+                }
+            }
+
             networkRoomClient.LeaveRoomResultRpc(networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             if(room == null)
             {

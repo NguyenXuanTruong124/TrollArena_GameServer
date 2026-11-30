@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -25,6 +25,7 @@ namespace TrollArena.Server.Gift
             GiftNetworkBridge.PickupGiftRequested += HandlePickupGift;
             GiftNetworkBridge.DepositRequested += HandleDepositGift;
             GiftNetworkBridge.DepositCancelRequested += HandleDepositCancelRequest;
+            GiftNetworkBridge.ScoreSyncRequested += HandleScoreSyncRequested;
             NetworkPlayerPickupController.ServerGiftPickupCompleted += HandleAnimatedGiftPickup;
             if (roomManager != null) roomManager.RoomStateChanged += HandleRoomStateChanged;
         }
@@ -34,6 +35,7 @@ namespace TrollArena.Server.Gift
             GiftNetworkBridge.PickupGiftRequested -= HandlePickupGift;
             GiftNetworkBridge.DepositRequested -= HandleDepositGift;
             GiftNetworkBridge.DepositCancelRequested -= HandleDepositCancelRequest;
+            GiftNetworkBridge.ScoreSyncRequested -= HandleScoreSyncRequested;
             NetworkPlayerPickupController.ServerGiftPickupCompleted -= HandleAnimatedGiftPickup;
             if (roomManager != null)
                 roomManager.RoomStateChanged -= HandleRoomStateChanged;
@@ -448,5 +450,33 @@ namespace TrollArena.Server.Gift
             );
         }
 
+        private void HandleScoreSyncRequested(ulong clientId, GiftNetworkBridge bridge)
+        {
+            if (bridge == null || giftScoreSystem == null || roomManager == null) return;
+            if (!roomManager.TryGetPlayerRoom(clientId, out GameRoom room)) return;
+
+            Debug.Log($"[SCORE] Handling ScoreSyncRequested for ClientId={clientId} in Room={room.RoomId}");
+
+            foreach (var p in room.Players.Values)
+            {
+                if (giftScoreSystem.TryGetPlayerScore(p.ClientId, out int pScore))
+                {
+                    var scoreSnap = new PlayerScoreSnapshot(p.ClientId, pScore);
+                    bridge.SyncPlayerScoreRpc(scoreSnap, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                }
+            }
+
+            if (room.GameMode == GameMode.TEAM_2V2)
+            {
+                if (giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_A, out int teamAScore))
+                {
+                    bridge.SyncTeamScoreRpc(new TeamScoreSnapshot(PlayerTeam.TEAM_A, teamAScore), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                }
+                if (giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_B, out int teamBScore))
+                {
+                    bridge.SyncTeamScoreRpc(new TeamScoreSnapshot(PlayerTeam.TEAM_B, teamBScore), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                }
+            }
+        }
     }
 }

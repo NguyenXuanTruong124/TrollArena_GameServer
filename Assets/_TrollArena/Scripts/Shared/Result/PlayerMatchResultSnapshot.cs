@@ -30,6 +30,11 @@ namespace TrollArena.Shared.Result
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
+            if (serializer.IsWriter)
+            {
+                if (playerId == null) playerId = "";
+                if (avatarId == null) avatarId = "avatar_01";
+            }
             serializer.SerializeValue(ref clientId);
             serializer.SerializeValue(ref score);
             serializer.SerializeValue(ref rank);

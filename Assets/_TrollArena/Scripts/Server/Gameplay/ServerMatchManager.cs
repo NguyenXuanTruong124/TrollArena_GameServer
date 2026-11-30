@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Room;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
@@ -148,6 +149,56 @@ namespace TrollArena.Server.Gameplay
             }
 
             return matches.TryGetValue(room.RoomId, out context);
+        }
+
+        public void UpdatePlayerClientId(string roomId, ulong oldClientId, ulong newClientId, RoomPlayer roomPlayer = null)
+        {
+            if (string.IsNullOrEmpty(roomId) || !matches.TryGetValue(roomId, out MatchContext context))
+                return;
+
+            if (context.PlayerIds.Contains(oldClientId))
+            {
+                context.PlayerIds.Remove(oldClientId);
+            }
+            if (!context.PlayerIds.Contains(newClientId))
+            {
+                context.PlayerIds.Add(newClientId);
+            }
+
+            string playerId = roomPlayer != null ? roomPlayer.PlayerId : "Player";
+            string userId = roomPlayer != null && !string.IsNullOrEmpty(roomPlayer.UserId) ? roomPlayer.UserId : playerId;
+            string avatarId = roomPlayer != null ? roomPlayer.AvatarId : "avatar_01";
+            PlayerTeam team = roomPlayer != null ? roomPlayer.PlayerTeam : PlayerTeam.NONE;
+
+            if (context.PlayerIdsByClient.TryGetValue(oldClientId, out string savedPlayerId))
+            {
+                playerId = savedPlayerId;
+                context.PlayerIdsByClient.Remove(oldClientId);
+            }
+            context.PlayerIdsByClient[newClientId] = playerId;
+
+            if (context.UserIdsByClient.TryGetValue(oldClientId, out string savedUserId))
+            {
+                userId = savedUserId;
+                context.UserIdsByClient.Remove(oldClientId);
+            }
+            context.UserIdsByClient[newClientId] = userId;
+
+            if (context.PlayerAvatars.TryGetValue(oldClientId, out string savedAvatar))
+            {
+                avatarId = savedAvatar;
+                context.PlayerAvatars.Remove(oldClientId);
+            }
+            context.PlayerAvatars[newClientId] = avatarId;
+
+            if (context.PlayerTeams.TryGetValue(oldClientId, out PlayerTeam savedTeam))
+            {
+                team = savedTeam;
+                context.PlayerTeams.Remove(oldClientId);
+            }
+            context.PlayerTeams[newClientId] = team;
+
+            Debug.Log($"[MATCH] Updated context info for Room={roomId}: ClientId {oldClientId} -> {newClientId} (PlayerId={playerId})");
         }
         [ContextMenu("Debug Active Matches")]
         private void DebugActiveMatches()

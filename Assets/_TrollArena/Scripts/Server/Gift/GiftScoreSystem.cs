@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Gift;
@@ -217,6 +217,36 @@ namespace TrollArena.Server.Gift
         {
             comboStates.Remove(clientId);
             return playerScores.Remove(clientId);
+        }
+
+        public bool TransferPlayerScore(ulong oldClientId, ulong newClientId, out int transferredScore)
+        {
+            transferredScore = 0;
+            if (oldClientId == newClientId)
+            {
+                playerScores.TryGetValue(newClientId, out transferredScore);
+                return true;
+            }
+
+            if (playerScores.TryGetValue(oldClientId, out int score))
+            {
+                playerScores.Remove(oldClientId);
+                playerScores[newClientId] = score;
+                transferredScore = score;
+                Debug.Log($"[SCORE] Transferred score={score} from ClientId={oldClientId} to ClientId={newClientId}");
+            }
+            else
+            {
+                playerScores.TryGetValue(newClientId, out transferredScore);
+            }
+
+            if (comboStates.TryGetValue(oldClientId, out ComboState combo))
+            {
+                comboStates.Remove(oldClientId);
+                comboStates[newClientId] = combo;
+            }
+
+            return true;
         }
 
         private void HandlePlayerSessionRemoved(ulong clientId)

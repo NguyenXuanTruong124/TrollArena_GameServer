@@ -17,6 +17,14 @@ namespace TrollArena.Shared.Gift
         public static event Action DepositCompleted;
         public static event Action DepositCancelled;
         public static event Action<ulong, GiftNetworkBridge> DepositCancelRequested;
+        public static event Action<ulong, GiftNetworkBridge> ScoreSyncRequested;
+
+        [Rpc(SendTo.Server)]
+        public void RequestScoreSyncRpc(RpcParams rpcParams = default)
+        {
+            ulong senderClientId = rpcParams.Receive.SenderClientId;
+            ScoreSyncRequested?.Invoke(senderClientId, this);
+        }
 
         [Rpc(SendTo.Server)]
         public void PickupGiftRequestRpc(

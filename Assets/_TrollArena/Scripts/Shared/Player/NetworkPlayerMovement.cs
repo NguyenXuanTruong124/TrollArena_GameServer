@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
@@ -175,6 +175,21 @@ namespace TrollArena.Shared.Player
 
             command = serverInputQueue.Dequeue();
             return true;
+        }
+
+        public void ServerResetInputSequence()
+        {
+            if (!IsServer) return;
+            serverInputQueue.Clear();
+            lastReceivedInputSequence = 0;
+            lastProcessedInputSequence = 0;
+            minimumAcceptedSequence = 0;
+            nextRejectionLogTime = 0f;
+            suppressedRejectionCount = 0;
+            waitingForRespawnAck = false;
+            forcedMovementLocked = false;
+            forcedMovementEndSent = false;
+            Debug.Log($"[MOVEMENT] ServerResetInputSequence for ClientId={OwnerClientId}");
         }
 
         public override void OnNetworkDespawn()

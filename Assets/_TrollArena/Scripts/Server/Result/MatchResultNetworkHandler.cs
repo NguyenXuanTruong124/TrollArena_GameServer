@@ -66,8 +66,18 @@ namespace TrollArena.Server.Result
 
             if (matchResultSystem == null)
             {
+                matchResultSystem = FindFirstObjectByType<MatchResultSystem>();
+            }
+
+            if (matchResultSystem == null)
+            {
                 Debug.LogError("[MATCH RESULT] MatchResultSystem is null.");
                 return;
+            }
+
+            if (bridge == null)
+            {
+                bridge = FindFirstObjectByType<MatchResultNetworkBridge>();
             }
 
             if (bridge == null || !bridge.IsSpawned)

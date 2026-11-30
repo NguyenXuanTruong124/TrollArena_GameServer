@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using TrollArena.Server.Gameplay;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Item;
 using TrollArena.Server.Room;
+using TrollArena.Server.Session;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
@@ -229,6 +230,7 @@ public class PlayerSpawnSystem : MonoBehaviour
                 return IsClientInRoom(clientId, roomId);
             };
 
+            playerInstance.DontDestroyWithOwner = true;
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
             ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
 
@@ -410,6 +412,64 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         PlayersSpawned?.Invoke(room);
     }
+    public NetworkObject SpawnPlayerForRejoin(GameRoom room, RoomPlayer roomPlayer, PlayerSession session)
+    {
+        if (room == null || playerPrefab == null || session == null) return null;
+
+        Transform spawnPoint = null;
+        var mapSpawns = serverMapController != null ? serverMapController.ActiveSpawnPoints : null;
+        if (mapSpawns != null)
+        {
+            if (mapSpawns.FfaSpawnPoints != null && mapSpawns.FfaSpawnPoints.Length > 0)
+            {
+                spawnPoint = mapSpawns.FfaSpawnPoints[0];
+            }
+            else if (mapSpawns.TeamASpawnPoints != null && mapSpawns.TeamASpawnPoints.Length > 0)
+            {
+                spawnPoint = mapSpawns.TeamASpawnPoints[0];
+            }
+        }
+        else if (ffaSpawnPoints != null && ffaSpawnPoints.Length > 0)
+        {
+            spawnPoint = ffaSpawnPoints[0];
+        }
+
+        Vector3 worldSpawnPosition = (spawnPoint != null ? spawnPoint.position : Vector3.zero) + room.WorldOffset;
+        Quaternion spawnRotation = spawnPoint != null ? spawnPoint.rotation : Quaternion.identity;
+
+        NetworkObject playerInstance = Instantiate(playerPrefab, worldSpawnPosition, spawnRotation);
+        playerInstance.DontDestroyWithOwner = true;
+
+        string roomId = room.RoomId;
+        playerInstance.CheckObjectVisibility = clientId => IsClientInRoom(clientId, roomId);
+        playerInstance.SpawnWithOwnership(session.ClientId);
+
+        NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
+        if (networkPlayerState != null)
+        {
+            networkPlayerState.PlayerId.Value = session.PlayerId;
+            networkPlayerState.IsAlive.Value = true;
+        }
+
+        ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
+        if (magnetSystem != null && giftSpawnSystem != null && giftPickupSystem != null && giftNetworkBridge != null)
+        {
+            magnetSystem.ServerInitialize(giftSpawnSystem, giftPickupSystem, giftNetworkBridge);
+        }
+
+        session.PlayerObject = playerInstance;
+
+        NetworkPlayerDeath playerDeath = playerInstance.GetComponent<NetworkPlayerDeath>();
+        if (playerDeath != null)
+        {
+            playerDeath.ServerPlayerDied -= HandlePlayerDied;
+            playerDeath.ServerPlayerDied += HandlePlayerDied;
+        }
+
+        Debug.Log($"[PLAYER SPAWN] Rejoined player spawned. ClientId={session.ClientId}, PlayerId={session.PlayerId}");
+        return playerInstance;
+    }
+
     private static bool HasValidSpawnPoints(
     Transform[] points,
     int required)
