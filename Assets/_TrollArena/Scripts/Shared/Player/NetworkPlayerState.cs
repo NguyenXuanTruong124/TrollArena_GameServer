@@ -110,6 +110,17 @@ namespace TrollArena.Shared.Player
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
+        public readonly NetworkVariable<double> MagnetEndTime = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
+
+        public readonly NetworkVariable<float> MagnetDuration = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
         public NetworkVariable<bool> IsShieldActive = new(
             false,
             NetworkVariableReadPermission.Everyone,
