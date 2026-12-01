@@ -89,7 +89,12 @@ namespace TrollArena.Server.Item
 
             isActive = false;
             remainingTime = 0f;
-            playerState.IsUsingMagnet.Value = false;
+            if (playerState != null && playerState.IsSpawned)
+            {
+                playerState.IsUsingMagnet.Value = false;
+                playerState.MagnetEndTime.Value = 0;
+                playerState.MagnetDuration.Value = 0;
+            }
             //IsMagnetActive.Value = false;
             ServerReleaseClaims();
             MagnetFinished?.Invoke();
@@ -127,9 +132,12 @@ namespace TrollArena.Server.Item
             {
                 return false;
             }
-            if (isActive) return false;
+            if (isActive || duration <= 0f) return false;
+            //if (isActive) return false;
             isActive = true;
             remainingTime = duration;
+            playerState.MagnetDuration.Value = duration;
+            playerState.MagnetEndTime.Value = networkManager.ServerTime.Time + duration;
             playerState.IsUsingMagnet.Value = true;
             //IsMagnetActive.Value = true;
             NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
@@ -246,8 +254,7 @@ namespace TrollArena.Server.Item
 
         private void CleanupMagnet()
         {
-            if (!isActive)
-                return;
+            if (!isActive) return;
 
             isActive = false;
             remainingTime = 0f;
@@ -255,6 +262,8 @@ namespace TrollArena.Server.Item
             if (IsServer && playerState != null && playerState.IsSpawned)
             {
                 playerState.IsUsingMagnet.Value = false;
+                playerState.MagnetEndTime.Value = 0;
+                playerState.MagnetDuration.Value = 0;
             }
 
             ServerReleaseClaims();

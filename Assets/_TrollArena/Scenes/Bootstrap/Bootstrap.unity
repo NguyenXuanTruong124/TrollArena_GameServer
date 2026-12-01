@@ -2993,6 +2993,9 @@ MonoBehaviour:
   roomManager: {fileID: 778569098}
   playerSessionManager: {fileID: 249351655}
   roomNetworkBridge: {fileID: 8312097539202268425, guid: a29a295a2d215c74bb693d2f4c4e6e17, type: 3}
+  giftScoreSystem: {fileID: 1545944906}
+  serverMatchManager: {fileID: 124403155}
+  giftNetworkBridge: {fileID: 2274611328994192754, guid: 25e20cc233fcd694bbfc35e9cb786582, type: 3}
 --- !u!114 &778569098
 MonoBehaviour:
   m_ObjectHideFlags: 0
