@@ -4,6 +4,7 @@ using TrollArena.Server.Gift;
 using TrollArena.Server.Item;
 using TrollArena.Server.Room;
 using TrollArena.Server.Session;
+using TrollArena.Server.Spawn;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
@@ -398,8 +399,7 @@ public class PlayerSpawnSystem : MonoBehaviour
 
     private void HandleMatchReady(GameRoom room)
     {
-        if (room == null || room.RoomState != RoomState.IN_MATCH)
-            return;
+        if (room == null || room.RoomState != RoomState.IN_MATCH) return;
 
         if (!SpawnPlayers(room))
         {
@@ -409,7 +409,6 @@ public class PlayerSpawnSystem : MonoBehaviour
             );
             return;
         }
-
         PlayersSpawned?.Invoke(room);
     }
     public NetworkObject SpawnPlayerForRejoin(GameRoom room, RoomPlayer roomPlayer, PlayerSession session)

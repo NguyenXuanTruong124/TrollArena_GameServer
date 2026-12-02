@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Room;
+using TrollArena.Server.Spawn;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -14,6 +15,7 @@ namespace TrollArena.Server.Gameplay
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private GiftScoreSystem giftScoreSystem;
         [SerializeField] private ServerMapController serverMapController;
+        [SerializeField] private ServerHotspotController hotspotController;
         public event Action<GameRoom> MatchReady;
 
         private readonly Dictionary<string, MatchContext> matches = new();
@@ -83,27 +85,34 @@ namespace TrollArena.Server.Gameplay
         {
             if (matches.ContainsKey(room.RoomId))
             {
-                Debug.LogError(
-            $"[MATCH] Cannot start new match. " +
-            $"Old context still exists: {room.RoomId}");
                 return;
             }
             if (serverMapController == null)
             {
-                Debug.LogError("[MATCH] ServerMapController missing.");
                 return;
             }
             if (!serverMapController.ActivateMap(room.SelectedMapId))
             {
-                Debug.LogError(
-                    $"[MATCH] Failed to activate map {room.SelectedMapId} " +
-                    $"for Room={room.RoomId}");
                 return;
             }
 
             MatchContext context = new MatchContext(room);
 
             matches.Add(room.RoomId, context);
+            if (hotspotController != null)
+            {
+                if (!hotspotController.InitializeMatch(room))
+                {
+                    Debug.LogWarning(
+                        $"[MATCH] Hotspot initialization failed. " +
+                        $"Room={room.RoomId}"
+                    );
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[MATCH] HotspotController missing.");
+            }
             MatchReady?.Invoke(room);
 
             Debug.Log(

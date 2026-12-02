@@ -43,7 +43,36 @@ namespace TrollArena.Shared.Player
         {
             playerState = GetComponent<NetworkPlayerState>();
         }
+        public bool IsGiftPickupPending(int giftInstanceId)
+        {
+            if (!IsServer || !IsSpawned || giftInstanceId <= 0)
+                return false;
 
+            bool isPending =
+                pendingType == PickupType.Gift &&
+                pendingGiftId == giftInstanceId;
+
+            bool isCompleting =
+                completingGift != null &&
+                completingGift.GiftInstanceId.Value == giftInstanceId;
+
+            return isPending || isCompleting;
+        }
+
+        public bool IsItemPickupPending(NetworkObject item)
+        {
+            if (!IsServer || !IsSpawned ||
+                item == null || !item.IsSpawned)
+            {
+                return false;
+            }
+
+            if (pendingType != PickupType.Item)
+                return false;
+
+            return pendingObject.TryGet(out NetworkObject target)
+                   && target == item;
+        }
         private bool CanPickup()
         {
             return playerState != null
