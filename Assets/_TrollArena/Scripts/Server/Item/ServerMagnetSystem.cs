@@ -28,20 +28,20 @@ namespace TrollArena.Server.Item
         public event Action MagnetFinished;
         private NetworkPlayerState playerState;
         private static readonly Dictionary<int, ServerMagnetSystem> giftClaims = new();
-
+        public static bool IsGiftClaimed(int giftInstanceId)
+        {
+            return giftClaims.ContainsKey(giftInstanceId);
+        }
         private bool isActive;
         private float remainingTime;
         private NetworkObject networkObject;
         private NetworkManager networkManager;
 
-        private bool IsServer =>
-            networkManager != null && networkManager.IsServer;
+        private bool IsServer => networkManager != null && networkManager.IsServer;
 
-        private bool IsSpawned =>
-            networkObject != null && networkObject.IsSpawned;
+        private bool IsSpawned => networkObject != null && networkObject.IsSpawned;
 
-        private ulong OwnerClientId =>
-            networkObject != null ? networkObject.OwnerClientId : 0;
+        private ulong OwnerClientId => networkObject != null ? networkObject.OwnerClientId : 0;
         public void ServerInitialize(
             ScoringGiftSpawnSystem spawnSystem,
             GiftPickupSystem pickupSystem,
@@ -226,8 +226,6 @@ namespace TrollArena.Server.Item
             if (!success) return;
 
             giftClaims.Remove(giftId);
-
-            // GiftPickupSystem owns publication and bounded recovery after commit.
 
             Debug.Log(
                 $"[MAGNET] Pickup success | " +

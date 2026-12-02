@@ -1,5 +1,6 @@
 
 using TrollArena.Server.Gift;
+using TrollArena.Server.Spawn;
 using TrollArena.Shared.Room;
 using UnityEngine;
 
@@ -17,7 +18,10 @@ namespace TrollArena.Server.Gameplay
         [Header("Gift Spawn Points")]
         [SerializeField] private MapGiftSpawnPoints winterGiftSpawnPoints;
         [SerializeField] private MapGiftSpawnPoints arenaGiftSpawnPoints;
+        [SerializeField] private MapSpawnRegions winterSpawnRegions;
+        [SerializeField] private MapSpawnRegions arenaSpawnRegions;
 
+        public MapSpawnRegions ActiveSpawnRegions { get; private set; }
         public MapGiftSpawnPoints ActiveGiftSpawnPoints { get; private set; }
         public MapId ActiveMapId { get; private set; }
 
@@ -34,18 +38,21 @@ namespace TrollArena.Server.Gameplay
             GameObject targetMap;
             MapSpawnPoints targetSpawnPoints;
             MapGiftSpawnPoints targetGiftSpawns;
+            MapSpawnRegions targetSpawnRegions;
             switch (mapId)
             {
                 case MapId.Winter:
                     targetMap = winterMap;
                     targetSpawnPoints = winterSpawnPoints;
                     targetGiftSpawns = winterGiftSpawnPoints;
+                    targetSpawnRegions = winterSpawnRegions;
                     break;
 
                 case MapId.Arena:
                     targetMap = arenaMap;
                     targetSpawnPoints = arenaSpawnPoints;
                     targetGiftSpawns = arenaGiftSpawnPoints;
+                    targetSpawnRegions = arenaSpawnRegions;
                     break;
 
                 default:
@@ -72,7 +79,28 @@ namespace TrollArena.Server.Gameplay
             ActiveMapId = mapId;
             ActiveSpawnPoints = targetSpawnPoints;
             ActiveGiftSpawnPoints = targetGiftSpawns;
+            if (targetSpawnRegions == null)
+            {
+                targetSpawnRegions = targetMap.GetComponentInChildren<MapSpawnRegions>(true);
+            }
+
+            ActiveSpawnRegions = targetSpawnRegions;
             IsMapReady = true;
+            if (ActiveSpawnRegions == null)
+            {
+                Debug.LogWarning(
+                    $"[SERVER MAP] Missing Spawn Regions for {mapId}"
+                );
+            }
+            else
+            {
+                Debug.Log(
+                    $"[MAP REGION] Map={mapId} | " +
+                    $"Provider={ActiveSpawnRegions.name} | " +
+                    $"Count={ActiveSpawnRegions.Regions?.Count ?? 0}"
+                );
+            }
+
             Debug.Log($"[SERVER MAP] Activated {mapId}");
             return true;
         }

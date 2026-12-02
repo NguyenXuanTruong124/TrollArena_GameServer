@@ -39,7 +39,10 @@ namespace TrollArena.Server.Gift
             public int Attempts;
             public float RetryAt;
         }
-
+        public bool IsGiftPickupBusy(int giftInstanceId)
+        {
+            return committingGiftIds.Contains(giftInstanceId) || pendingPublications.ContainsKey(giftInstanceId);
+        }
         public bool TryBeginPickup(int giftInstanceId, ulong clientId)
         {
             if (!TryGetPickupContext(giftInstanceId, clientId, pickupDistance, false,
