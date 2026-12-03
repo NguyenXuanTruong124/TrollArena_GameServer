@@ -1199,7 +1199,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
   connectionApprovalHandler: {fileID: 1994253826}
-  backendUrl: http://localhost:3000
+  backendUrl: https://api-capstone-mini.kaelvercula.me
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &249351656
 Transform:
@@ -20797,7 +20797,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Result.MatchResultNetworkHandler
   roomManager: {fileID: 778569098}
   matchResultSystem: {fileID: 1485595397}
-  backendUrl: http://localhost:3000
+  backendUrl: https://api-capstone-mini.kaelvercula.me
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &1328205855
 Transform:
@@ -24557,6 +24557,12 @@ MonoBehaviour:
   - {fileID: 455615969}
   - {fileID: 1033698016}
   minItemSpawnDistance: 1.5
+  enableItemMigration: 1
+  migrationDelay: 10
+  migrationCheckInterval: 5
+  migrationProtectionRadius: 10
+  migrationTargetRatio: 0.6
+  maxMigrationPerTick: 2
 --- !u!114 &2118084246
 MonoBehaviour:
   m_ObjectHideFlags: 0
