@@ -1199,7 +1199,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
   connectionApprovalHandler: {fileID: 1994253826}
-  backendUrl: http://localhost:3000
+  backendUrl: http://127.0.0.1:3000
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &249351656
 Transform:
@@ -20797,7 +20797,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Result.MatchResultNetworkHandler
   roomManager: {fileID: 778569098}
   matchResultSystem: {fileID: 1485595397}
-  backendUrl: http://localhost:3000
+  backendUrl: http://127.0.0.1:3000
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &1328205855
 Transform:

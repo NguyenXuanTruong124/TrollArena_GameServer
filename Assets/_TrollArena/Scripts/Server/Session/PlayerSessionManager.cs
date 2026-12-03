@@ -13,7 +13,7 @@ public class PlayerSessionManager : MonoBehaviour
     [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
 
     [Header("Backend Sync")]
-    [SerializeField] private string backendUrl = "http://localhost:3000";
+    [SerializeField] private string backendUrl = "http://127.0.0.1:3000";
     [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
 
     private readonly Dictionary<ulong, PlayerSession> sessions = new();
