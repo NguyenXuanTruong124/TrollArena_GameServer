@@ -25,11 +25,47 @@ namespace TrollArena.Server.Room
         public string MatchSessionId { get; private set; }
         public System.DateTime MatchStartUtc { get; private set; }
         public System.DateTime MatchEndUtc { get; private set; }
-        
+        public MapId SelectedMapId { get; private set; } = MapId.Winter;
 
         public IReadOnlyDictionary<ulong, RoomPlayer> Players => players;
 
         public readonly Dictionary<ulong, RoomPlayer> players = new();
+        private readonly Dictionary<string, RoomPlayer> matchParticipantsByUserId = new();
+
+        public bool IsOriginalPlayer(string userId)
+        {
+            if (string.IsNullOrEmpty(userId)) return false;
+            return matchParticipantsByUserId.ContainsKey(userId);
+        }
+
+        public bool TryGetOriginalPlayer(string userId, out RoomPlayer player)
+        {
+            player = null;
+            if (string.IsNullOrEmpty(userId)) return false;
+            return matchParticipantsByUserId.TryGetValue(userId, out player);
+        }
+
+        public bool TryRejoinPlayer(ulong newClientId, string playerId, string avatarId, string userId, out RoomPlayer rejoinedPlayer)
+        {
+            rejoinedPlayer = null;
+            if (!IsOriginalPlayer(userId)) return false;
+
+            if (matchParticipantsByUserId.TryGetValue(userId, out RoomPlayer originalPlayer))
+            {
+                ulong oldClientId = originalPlayer.ClientId;
+                if (oldClientId != newClientId)
+                {
+                    players.Remove(oldClientId);
+                    originalPlayer.UpdateClientId(newClientId);
+                }
+
+                players[newClientId] = originalPlayer;
+                rejoinedPlayer = originalPlayer;
+                return true;
+            }
+
+            return false;
+        }
 
         public GameRoom(string roomId, ulong hostClientId, int maxPlayers, GameMode gameMode)
         {
@@ -120,7 +156,7 @@ namespace TrollArena.Server.Room
                 RoomPlayerSnapshot roomPlayerSnapshot = new(player.ClientId, player.PlayerId, player.IsReady, player.PlayerTeam, player.AvatarId, player.Phase);
                 roomPlayerSnapshots.Add(roomPlayerSnapshot);
             }
-            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime);
+            return new RoomStateSnapshot(RoomId, HostClientId, roomPlayerSnapshots.ToArray(), roomState, gameMode, matchStartTime, matchEndTime, SelectedMapId);
         }
 
         public bool TryStart(
@@ -156,6 +192,15 @@ namespace TrollArena.Server.Room
             roomState = RoomState.STARTING;
             MatchSessionId = System.Guid.NewGuid().ToString();
             matchStartTime = countDownDuration + currentServerTime;
+
+            matchParticipantsByUserId.Clear();
+            foreach (RoomPlayer player in players.Values)
+            {
+                if (!string.IsNullOrEmpty(player.UserId))
+                {
+                    matchParticipantsByUserId[player.UserId] = player;
+                }
+            }
             return true;
         }
 
@@ -183,6 +228,38 @@ namespace TrollArena.Server.Room
             }
             return true;
         }
+
+        public bool TryChangeMap(ulong clientId, MapId newMapId)
+        {
+            if (roomState != RoomState.LOBBY)
+                return false;
+
+            if (!players.TryGetValue(clientId, out RoomPlayer player))
+                return false;
+
+            if (!IsHost(clientId))
+                return false;
+
+            if (player.Phase != RoomPlayerPhase.IN_LOBBY)
+                return false;
+
+            if (newMapId != MapId.Winter &&
+                newMapId != MapId.Arena)
+                return false;
+
+            if (SelectedMapId == newMapId)
+                return false;
+
+            SelectedMapId = newMapId;
+
+            Debug.Log(
+                $"[ROOM MAP] Room={RoomId} | " +
+                $"Host={clientId} | Map={SelectedMapId}"
+            );
+
+            return true;
+        }
+
 
         public bool TryEnterMatch(double matchDuration)
         {
@@ -225,6 +302,7 @@ namespace TrollArena.Server.Room
             MatchDuration = 0;
             MatchStartUtc = default;
             MatchEndUtc = default;
+            matchParticipantsByUserId.Clear();
 
             foreach (RoomPlayer player in players.Values)
             {

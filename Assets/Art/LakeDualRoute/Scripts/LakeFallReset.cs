@@ -15,6 +15,12 @@ namespace Capstone.Environment
             if (safePoint == null)
                 return;
 
+            // The network fall zone also synchronizes the teleport with the owner.
+            if (TryGetComponent<TrollArena.Shared.Player.FallRespawnZone>(out var zone) &&
+                zone.isActiveAndEnabled &&
+                other.GetComponentInParent<ServerPlayerMovement>() is { IsSpawned: true })
+                return;
+
             CharacterController controller = other.GetComponentInParent<CharacterController>();
             Rigidbody body = other.attachedRigidbody;
             bool isPlayer = other.CompareTag("Player") || controller != null;

@@ -14,6 +14,16 @@ namespace TrollArena.Server.Result
         [SerializeField] private GiftScoreSystem giftScoreSystem;
         [SerializeField] private ServerMatchManager serverMatchManager;
 
+        public bool TryGetMatchContext(string roomId, out MatchContext context)
+        {
+            if (serverMatchManager != null)
+            {
+                return serverMatchManager.TryGetMatch(roomId, out context);
+            }
+            context = null;
+            return false;
+        }
+
         public bool TryBuildMatchResult(GameRoom room, out MatchResultSnapshot matchResultSnapshot)
         {
             matchResultSnapshot = default;
@@ -81,14 +91,43 @@ namespace TrollArena.Server.Result
             {
                 ulong clientId = playerScores[i].clientId;
 
-                context.PlayerIdsByClient.TryGetValue(
-                    clientId, out string playerId);
+                string playerId = "";
+                string avatarId = "avatar_01";
+                PlayerTeam team = PlayerTeam.NONE;
 
-                context.PlayerAvatars.TryGetValue(
-                    clientId, out string avatarId);
+                if (context != null)
+                {
+                    context.PlayerIdsByClient.TryGetValue(clientId, out playerId);
+                    context.PlayerAvatars.TryGetValue(clientId, out avatarId);
+                    context.PlayerTeams.TryGetValue(clientId, out team);
+                }
 
-                context.PlayerTeams.TryGetValue(
-                    clientId, out PlayerTeam team);
+                if (string.IsNullOrEmpty(playerId) && room.Players != null)
+                {
+                    if (room.Players.TryGetValue(clientId, out RoomPlayer rp))
+                    {
+                        playerId = rp.PlayerId;
+                        avatarId = rp.AvatarId;
+                        team = rp.PlayerTeam;
+                    }
+                    else
+                    {
+                        foreach (var p in room.Players.Values)
+                        {
+                            if (p.ClientId == clientId)
+                            {
+                                playerId = p.PlayerId;
+                                avatarId = p.AvatarId;
+                                team = p.PlayerTeam;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Bảo vệ không bao giờ bị null để tránh lỗi serialization mạng
+                if (string.IsNullOrEmpty(playerId)) playerId = "Player";
+                if (string.IsNullOrEmpty(avatarId)) avatarId = "avatar_01";
 
                 playerResults[i] = new PlayerMatchResultSnapshot(
                     clientId,

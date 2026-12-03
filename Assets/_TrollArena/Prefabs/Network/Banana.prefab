@@ -46,6 +46,7 @@ GameObject:
   - component: {fileID: 9117319619168631663}
   - component: {fileID: 3203527755946069105}
   - component: {fileID: -3978014614192629665}
+  - component: {fileID: 8991535740089156925}
   m_Layer: 0
   m_Name: Banana
   m_TagString: Untagged
@@ -212,6 +213,18 @@ MonoBehaviour:
     m_InternalValue: 18446744073709551615
   slipDistance: 10
   slipDuration: 0.45
+--- !u!114 &8991535740089156925
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7692586333721687668}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee095d9b592d0de4c80e9a153c370371, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerBananaTrapHandler
 --- !u!1001 &5829495126838455537
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -346,7 +346,7 @@ MonoBehaviour:
   bananaTrapPrefab: {fileID: 9117319619168631663, guid: 05f7eeee114888741b91bf39992682d9, type: 3}
   bananaPlacementDistance: 2
   gloveRange: 2
-  gloveRadius: 0.8
+  gloveRadius: 10
   gloveOriginHeight: 1
   gloveHitMask:
     serializedVersion: 2

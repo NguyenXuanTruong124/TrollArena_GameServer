@@ -20,9 +20,11 @@ namespace TrollArena.Shared.Room
         public double MatchStartTime => matchStartTime;
         private double matchEndTime;
         public double MatchEndTime => matchEndTime;
+        private MapId selectedMapId = MapId.Winter;
+        public MapId SelectedMapId => selectedMapId;
 
         public RoomStateSnapshot() { }
-        public RoomStateSnapshot(string roomId, ulong hostClientId, RoomPlayerSnapshot[] players, RoomState roomState, GameMode gameMode, double matchStartTime, double matchEndTime) 
+        public RoomStateSnapshot(string roomId, ulong hostClientId, RoomPlayerSnapshot[] players, RoomState roomState, GameMode gameMode, double matchStartTime, double matchEndTime, MapId selectedMapId) 
         { 
             this.roomId = roomId;
             this.hostClientId = hostClientId;
@@ -31,6 +33,7 @@ namespace TrollArena.Shared.Room
             this.gameMode = gameMode;
             this.matchStartTime = matchStartTime;
             this.matchEndTime = matchEndTime;
+            this.selectedMapId = selectedMapId;
         }
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -42,6 +45,7 @@ namespace TrollArena.Shared.Room
             serializer.SerializeValue(ref gameMode);
             serializer.SerializeValue(ref matchStartTime);
             serializer.SerializeValue(ref matchEndTime);
+            serializer.SerializeValue(ref selectedMapId);
         }
     }
 }

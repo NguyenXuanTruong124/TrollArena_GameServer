@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using TrollArena.Server.Gameplay;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
@@ -16,6 +17,7 @@ namespace TrollArena.Server.Result
         public string team;
         public int score;
         public int rank;
+        public int rewardCoins;
     }
 
     [System.Serializable]
@@ -24,6 +26,7 @@ namespace TrollArena.Server.Result
         public string sessionId;
         public string roomId;
         public string gameMode;
+        public int mapId;
         public string startTime;
         public string endTime;
         public int durationSeconds;
@@ -63,8 +66,18 @@ namespace TrollArena.Server.Result
 
             if (matchResultSystem == null)
             {
+                matchResultSystem = FindFirstObjectByType<MatchResultSystem>();
+            }
+
+            if (matchResultSystem == null)
+            {
                 Debug.LogError("[MATCH RESULT] MatchResultSystem is null.");
                 return;
+            }
+
+            if (bridge == null)
+            {
+                bridge = FindFirstObjectByType<MatchResultNetworkBridge>();
             }
 
             if (bridge == null || !bridge.IsSpawned)
@@ -83,21 +96,19 @@ namespace TrollArena.Server.Result
 
             List<ulong> clientIds = new(room.Players.Keys);
 
-            if (clientIds.Count == 0)
+            if (clientIds.Count > 0)
             {
-                return;
+                // 1. Đồng bộ kết quả qua RPC cho tất cả client còn lại trong phòng để hiển thị UI
+                bridge.SyncMatchResultRpc(
+                    snapshot,
+                    bridge.RpcTarget.Group(
+                        clientIds,
+                        RpcTargetUse.Temp
+                    )
+                );
             }
 
-            // 1. Đồng bộ kết quả qua RPC cho tất cả client để hiển thị UI
-            bridge.SyncMatchResultRpc(
-                snapshot,
-                bridge.RpcTarget.Group(
-                    clientIds,
-                    RpcTargetUse.Temp
-                )
-            );
-
-            // 2. SERVER AUTHORITATIVE: Duy nhất Game Server gửi kết quả và phát thưởng nguyên tử lên Backend
+            // 2. SERVER AUTHORITATIVE: Luôn gửi kết quả đầy đủ lên Backend (kể cả khi các player đã out)
             StartCoroutine(SendMatchResultToBackendRoutine(room, snapshot));
         }
 
@@ -132,18 +143,32 @@ namespace TrollArena.Server.Result
                 sessionId = sessionId,
                 roomId = room.RoomId,
                 gameMode = room.GameMode == GameMode.TEAM_2V2 ? "2V2" : "FFA",
+                mapId = (int)room.SelectedMapId,
                 startTime = startUtc.ToString("o"),
                 endTime = endUtc.ToString("o"),
                 durationSeconds = matchDurationSeconds,
                 playerResults = new List<ServerRecordPlayerResultDto>()
             };
 
+            matchResultSystem.TryGetMatchContext(room.RoomId, out MatchContext matchContext);
+
             foreach (var p in snapshot.PlayerMatchResultSnapshots)
             {
+                // Kiểm tra xem người chơi này có còn ở lại trong phòng lúc hết trận không
+                bool isStillInRoom = room.Players.ContainsKey(p.ClientId);
+
                 string playerIdentifier = "";
                 if (room.Players.TryGetValue(p.ClientId, out RoomPlayer rp))
                 {
                     playerIdentifier = !string.IsNullOrEmpty(rp.UserId) ? rp.UserId : rp.PlayerId;
+                }
+                else if (matchContext != null && matchContext.UserIdsByClient.TryGetValue(p.ClientId, out string savedUserId))
+                {
+                    playerIdentifier = savedUserId;
+                }
+                else if (!string.IsNullOrEmpty(p.PlayerId))
+                {
+                    playerIdentifier = p.PlayerId;
                 }
 
                 if (string.IsNullOrEmpty(playerIdentifier))
@@ -151,12 +176,17 @@ namespace TrollArena.Server.Result
                     playerIdentifier = $"Player_{p.ClientId}";
                 }
 
+                // Nếu người chơi out ngang (không còn trong phòng) -> Thưởng 0 coin!
+                // Nếu người chơi ở lại đến hết trận -> rewardCoins = -1 (để Backend tự động tính thưởng theo Rank)
+                int playerRewardCoins = isStillInRoom ? -1 : 0;
+
                 dto.playerResults.Add(new ServerRecordPlayerResultDto
                 {
                     userId = playerIdentifier,
                     score = p.Score,
                     rank = p.Rank,
-                    team = "none"
+                    team = "none",
+                    rewardCoins = playerRewardCoins
                 });
             }
 
@@ -172,7 +202,7 @@ namespace TrollArena.Server.Result
 
             if (request.result == UnityWebRequest.Result.Success)
             {
-                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu và phát thưởng thành công! MatchSession: {sessionId}");
+                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu (MapId: {dto.mapId}) và phát thưởng thành công! MatchSession: {sessionId}");
             }
             else
             {

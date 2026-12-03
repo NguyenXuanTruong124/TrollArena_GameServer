@@ -1,4 +1,4 @@
-﻿using TrollArena.Server.Player;
+using TrollArena.Server.Player;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -24,6 +24,8 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     [SerializeField] private PlayerMovementSimulation simulation;
 
     private NetworkPlayerMovement networkMovement;
+    private Vector3 initialSpawnPosition;
+    private Quaternion initialSpawnRotation;
     private uint lastProcessedInputSequence;
     private const float RemoteSnapshotRate = 20f;
     private const float RemoteSnapshotInterval = 1f / RemoteSnapshotRate;
@@ -35,6 +37,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 
     private float remoteSnapshotAccumulator;
     private double movementSimulationBudget;
+    private PlayerRespawnSystem respawnSystem;
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
@@ -51,6 +54,9 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 
         if (IsServer && networkMovement != null)
         {
+            respawnSystem = FindFirstObjectByType<PlayerRespawnSystem>();
+            initialSpawnPosition = transform.position;
+            initialSpawnRotation = transform.rotation;
             networkMovement.RespawnAcknowledged += HandleRespawnAck;
             Debug.Log(
     $"[SERVER MOVEMENT SPAWN] " +
@@ -58,6 +64,13 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     $"Position={transform.position}"
 );
         }
+    }
+
+    public void ServerResetInputSequence()
+    {
+        lastProcessedInputSequence = 0;
+        movementSimulationBudget = 0d;
+        remoteSnapshotAccumulator = 0f;
     }
 
     public override void OnNetworkDespawn()
@@ -305,10 +318,53 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
         );
     }
 
+    private void OnTriggerEnter(Collider other)
+    {
+        if (!IsServer || !IsSpawned || !other.isTrigger ||
+            !other.TryGetComponent<FallRespawnZone>(out var zone) || !zone.isActiveAndEnabled)
+            return;
+
+        ServerRecoverFromFall(zone.RespawnPoint);
+    }
+
+    private void ServerRecoverFromFall(Transform safePoint)
+    {
+        if (simulation == null || networkMovement == null ||
+            playerState == null || !playerState.IsAlive.Value || networkMovement.IsWaitingForRespawnAck)
+            return;
+
+        simulation.StopSlip();
+        simulation.StopKnockback();
+        phaseRemainingTime = 0f;
+        playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
+        playerState.ServerClearForcedMovementTimer();
+        if (respawnSystem == null)
+        {
+            respawnSystem = FindFirstObjectByType<PlayerRespawnSystem>();
+        }
+
+        if (respawnSystem != null && respawnSystem.TryGetSafeRespawnPose(OwnerClientId, out Vector3 position, out Quaternion rotation))
+        {
+            ServerTeleportForRespawn(position, rotation);
+            return;
+        }
+        ServerTeleportForRespawn(
+            safePoint != null ? safePoint.position : initialSpawnPosition,
+            safePoint != null ? safePoint.rotation : initialSpawnRotation);
+    }
+
     public void ServerTeleportForRespawn(Vector3 position, Quaternion rotation)
     {
         if (!IsServer || !IsSpawned) return;
+        simulation.StopSlip();
+        simulation.StopKnockback();
 
+        slipPhase = SlipPhase.None;
+        phaseRemainingTime = 0f;
+
+        playerState.ServerSetMovementPhase(ForcedMovementPhase.Normal);
+
+        playerState.ServerClearForcedMovementTimer();
         networkMovement.ServerPrepareRespawn();
         movementSimulationBudget = 0d;
 

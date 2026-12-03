@@ -1,6 +1,9 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Room;
+using TrollArena.Server.Spawn;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
@@ -11,6 +14,9 @@ namespace TrollArena.Server.Gameplay
     {
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private GiftScoreSystem giftScoreSystem;
+        [SerializeField] private ServerMapController serverMapController;
+        [SerializeField] private ServerHotspotController hotspotController;
+        public event Action<GameRoom> MatchReady;
 
         private readonly Dictionary<string, MatchContext> matches = new();
 
@@ -41,8 +47,6 @@ namespace TrollArena.Server.Gameplay
                 roomManager.RoomRemoved -= HandleRoomRemoved;
             }
 
-            // Lifecycle shutdown only.
-            // Không tự despawn NetworkObjects ở đây.
             matches.Clear();
         }
 
@@ -81,21 +85,42 @@ namespace TrollArena.Server.Gameplay
         {
             if (matches.ContainsKey(room.RoomId))
             {
-                Debug.LogError(
-            $"[MATCH] Cannot start new match. " +
-            $"Old context still exists: {room.RoomId}");
+                return;
+            }
+            if (serverMapController == null)
+            {
+                return;
+            }
+            if (!serverMapController.ActivateMap(room.SelectedMapId))
+            {
                 return;
             }
 
             MatchContext context = new MatchContext(room);
 
             matches.Add(room.RoomId, context);
+            if (hotspotController != null)
+            {
+                if (!hotspotController.InitializeMatch(room))
+                {
+                    Debug.LogWarning(
+                        $"[MATCH] Hotspot initialization failed. " +
+                        $"Room={room.RoomId}"
+                    );
+                }
+            }
+            else
+            {
+                Debug.LogWarning("[MATCH] HotspotController missing.");
+            }
+            MatchReady?.Invoke(room);
 
             Debug.Log(
-       $"[MATCH START] Room={room.RoomId} | " +
-       $"Players={context.PlayerIds.Count} | " +
-       $"Active Matches={matches.Count}"
-   );
+    $"[MATCH START] Room={room.RoomId} | " +
+    $"Map={room.SelectedMapId} | " +
+    $"Players={context.PlayerIds.Count} | " +
+    $"Active Matches={matches.Count}"
+);
         }
 
         private void EndMatch(string roomId)
@@ -133,6 +158,56 @@ namespace TrollArena.Server.Gameplay
             }
 
             return matches.TryGetValue(room.RoomId, out context);
+        }
+
+        public void UpdatePlayerClientId(string roomId, ulong oldClientId, ulong newClientId, RoomPlayer roomPlayer = null)
+        {
+            if (string.IsNullOrEmpty(roomId) || !matches.TryGetValue(roomId, out MatchContext context))
+                return;
+
+            if (context.PlayerIds.Contains(oldClientId))
+            {
+                context.PlayerIds.Remove(oldClientId);
+            }
+            if (!context.PlayerIds.Contains(newClientId))
+            {
+                context.PlayerIds.Add(newClientId);
+            }
+
+            string playerId = roomPlayer != null ? roomPlayer.PlayerId : "Player";
+            string userId = roomPlayer != null && !string.IsNullOrEmpty(roomPlayer.UserId) ? roomPlayer.UserId : playerId;
+            string avatarId = roomPlayer != null ? roomPlayer.AvatarId : "avatar_01";
+            PlayerTeam team = roomPlayer != null ? roomPlayer.PlayerTeam : PlayerTeam.NONE;
+
+            if (context.PlayerIdsByClient.TryGetValue(oldClientId, out string savedPlayerId))
+            {
+                playerId = savedPlayerId;
+                context.PlayerIdsByClient.Remove(oldClientId);
+            }
+            context.PlayerIdsByClient[newClientId] = playerId;
+
+            if (context.UserIdsByClient.TryGetValue(oldClientId, out string savedUserId))
+            {
+                userId = savedUserId;
+                context.UserIdsByClient.Remove(oldClientId);
+            }
+            context.UserIdsByClient[newClientId] = userId;
+
+            if (context.PlayerAvatars.TryGetValue(oldClientId, out string savedAvatar))
+            {
+                avatarId = savedAvatar;
+                context.PlayerAvatars.Remove(oldClientId);
+            }
+            context.PlayerAvatars[newClientId] = avatarId;
+
+            if (context.PlayerTeams.TryGetValue(oldClientId, out PlayerTeam savedTeam))
+            {
+                team = savedTeam;
+                context.PlayerTeams.Remove(oldClientId);
+            }
+            context.PlayerTeams[newClientId] = team;
+
+            Debug.Log($"[MATCH] Updated context info for Room={roomId}: ClientId {oldClientId} -> {newClientId} (PlayerId={playerId})");
         }
         [ContextMenu("Debug Active Matches")]
         private void DebugActiveMatches()

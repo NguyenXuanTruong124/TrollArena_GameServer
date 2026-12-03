@@ -1,6 +1,10 @@
-﻿using TrollArena.Server.Gift;
+using System;
+using TrollArena.Server.Gameplay;
+using TrollArena.Server.Gift;
 using TrollArena.Server.Item;
 using TrollArena.Server.Room;
+using TrollArena.Server.Session;
+using TrollArena.Server.Spawn;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
@@ -12,6 +16,7 @@ public class PlayerSpawnSystem : MonoBehaviour
     [SerializeField] private NetworkObject playerPrefab;
     [SerializeField] private PlayerSessionManager playerSessionManager;
     [SerializeField] private RoomManager roomManager;
+    [SerializeField] private ServerMapController serverMapController;
     [SerializeField] private Transform[] matchStartSpawnPoints;
     [SerializeField] private Transform[] ffaSpawnPoints;
     [SerializeField] private Transform[] teamASpawnPoints;
@@ -22,16 +27,26 @@ public class PlayerSpawnSystem : MonoBehaviour
     [SerializeField] private ScoringGiftSpawnSystem giftSpawnSystem;
     [SerializeField] private GiftPickupSystem giftPickupSystem;
     [SerializeField] private GiftNetworkBridge giftNetworkBridge;
+    [SerializeField] private ServerMatchManager serverMatchManager;
+    public event Action<GameRoom> PlayersSpawned;
 
     private void OnEnable()
     {
         roomManager.RoomStateChanged += HandleRoomStateChanged;
+        if (serverMatchManager != null)
+        {
+            serverMatchManager.MatchReady += HandleMatchReady;
+        }
 
     }
 
     private void OnDisable()
     {
         roomManager.RoomStateChanged -= HandleRoomStateChanged;
+        if (serverMatchManager != null)
+        {
+            serverMatchManager.MatchReady -= HandleMatchReady;
+        }
     }
     private bool IsClientInRoom(ulong clientId, string roomId)
     {
@@ -45,41 +60,155 @@ public class PlayerSpawnSystem : MonoBehaviour
         return clientRoom != null &&
                clientRoom.RoomId == roomId;
     }
-    private void SpawnPlayers(GameRoom room)
+    private bool SpawnPlayers(GameRoom room)
     {
-        if (room == null) return;
-        if (room.RoomState != RoomState.IN_MATCH) return;
+        if (room == null || room.RoomState != RoomState.IN_MATCH) return false;
+        if (NetworkManager.Singleton == null ||
+    !NetworkManager.Singleton.IsServer)
+            return false;
+        if (playerPrefab == null || playerSessionManager == null)
+        {
+            Debug.LogError("[PLAYER SPAWN] Missing dependencies.");
+            return false;
+        }
+        if (serverMapController == null || !serverMapController.IsMapReady ||
+    serverMapController.ActiveMapId != room.SelectedMapId)
+        {
+            Debug.LogError("[PLAYER SPAWN] ServerMapController missing.");
+            return false;
+        }
+
+        //// Kích hoạt map trước khi lấy Spawn Point.
+        //if (!serverMapController.ActivateMap(room.SelectedMapId))
+        //{
+        //    Debug.LogError(
+        //        $"[PLAYER SPAWN] Cannot activate map {room.SelectedMapId}"
+        //    );
+        //    return false;
+        //}
+
+        var mapSpawns = serverMapController.ActiveSpawnPoints;
+
+        if (mapSpawns == null)
+        {
+            Debug.LogError("[PLAYER SPAWN] ActiveSpawnPoints missing.");
+            return false;
+        }
+
+        Transform[] activeFfaSpawns = mapSpawns.FfaSpawnPoints;
+        Transform[] activeTeamASpawns = mapSpawns.TeamASpawnPoints;
+        Transform[] activeTeamBSpawns = mapSpawns.TeamBSpawnPoints;
+
         int ffaIndex = 0;
         int teamAIndex = 0;
         int teamBIndex = 0;
-        foreach (RoomPlayer roomPlayer in room.Players.Values)
+
+        int requiredFfa = 0;
+        int requiredTeamA = 0;
+        int requiredTeamB = 0;
+
+        foreach (RoomPlayer player in room.Players.Values)
         {
-            Transform spawnPoint = null;
+            if (player == null)
+                return false;
+
             if (room.GameMode == GameMode.FFA)
             {
-                if (ffaIndex >= ffaSpawnPoints.Length) return;
-                spawnPoint = ffaSpawnPoints[ffaIndex];
-                ffaIndex++;
-            } else if (room.GameMode == GameMode.TEAM_2V2)
+                requiredFfa++;
+            }
+            else if (room.GameMode == GameMode.TEAM_2V2)
+            {
+                if (player.PlayerTeam == PlayerTeam.TEAM_A)
+                    requiredTeamA++;
+                else if (player.PlayerTeam == PlayerTeam.TEAM_B)
+                    requiredTeamB++;
+                else
+                    return false;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        if (!HasValidSpawnPoints(activeFfaSpawns, requiredFfa) ||
+            !HasValidSpawnPoints(activeTeamASpawns, requiredTeamA) ||
+            !HasValidSpawnPoints(activeTeamBSpawns, requiredTeamB))
+        {
+            Debug.LogError(
+                $"[PLAYER SPAWN] Insufficient spawn points for Room={room.RoomId}"
+            );
+            return false;
+        }
+
+        foreach (RoomPlayer roomPlayer in room.Players.Values)
+        {
+            //Transform spawnPoint = null;
+            //if (room.GameMode == GameMode.FFA)
+            //{
+            //    if (ffaIndex >= ffaSpawnPoints.Length) return;
+            //    spawnPoint = ffaSpawnPoints[ffaIndex];
+            //    ffaIndex++;
+            //} else if (room.GameMode == GameMode.TEAM_2V2)
+            //{
+            //    if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
+            //    {
+            //        if (teamAIndex >= teamASpawnPoints.Length) return;
+            //        spawnPoint = teamASpawnPoints[teamAIndex];
+            //        teamAIndex++;
+            //    } else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
+            //    {
+            //        if (teamBIndex >= teamBSpawnPoints.Length) return;
+            //        spawnPoint = teamBSpawnPoints[teamBIndex];
+            //        teamBIndex++;
+            //    }
+            //}
+
+            Transform spawnPoint = null;
+
+            if (room.GameMode == GameMode.FFA)
+            {
+                if (activeFfaSpawns == null ||
+                    ffaIndex >= activeFfaSpawns.Length)
+                {
+                    Debug.LogError("[PLAYER SPAWN] FFA spawn points insufficient.");
+                    return false;
+                }
+
+                spawnPoint = activeFfaSpawns[ffaIndex++];
+            }
+            else if (room.GameMode == GameMode.TEAM_2V2)
             {
                 if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
                 {
-                    if (teamAIndex >= teamASpawnPoints.Length) return;
-                    spawnPoint = teamASpawnPoints[teamAIndex];
-                    teamAIndex++;
-                } else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
+                    if (activeTeamASpawns == null ||
+                        teamAIndex >= activeTeamASpawns.Length)
+                    {
+                        Debug.LogError("[PLAYER SPAWN] Team A spawn points insufficient.");
+                        return false;
+                    }
+
+                    spawnPoint = activeTeamASpawns[teamAIndex++];
+                }
+                else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
                 {
-                    if (teamBIndex >= teamBSpawnPoints.Length) return;
-                    spawnPoint = teamBSpawnPoints[teamBIndex];
-                    teamBIndex++;
+                    if (activeTeamBSpawns == null ||
+                        teamBIndex >= activeTeamBSpawns.Length)
+                    {
+                        Debug.LogError("[PLAYER SPAWN] Team B spawn points insufficient.");
+                        return false;
+                    }
+
+                    spawnPoint = activeTeamBSpawns[teamBIndex++];
                 }
             }
-            if (spawnPoint == null) continue;
+
+            if (spawnPoint == null) return false;
             if (!playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session))
             {
                 Debug.Log(
                     $"[SESSION] Can not find session");
-                continue;
+                return false;
             }
             if (session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
             Vector3 worldSpawnPosition = spawnPoint.position + room.WorldOffset;
@@ -90,9 +219,10 @@ public class PlayerSpawnSystem : MonoBehaviour
     $"WorldPos={worldSpawnPosition}"
 );
             NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
-            if (networkPlayerState == null) {
+            NetworkPlayerMovement networkMovement = playerInstance.GetComponent<NetworkPlayerMovement>();
+            if (networkPlayerState == null || networkMovement == null) {
                 Destroy(playerInstance.gameObject);
-                continue;
+                return false;
             }
             string roomId = room.RoomId;
 
@@ -101,14 +231,8 @@ public class PlayerSpawnSystem : MonoBehaviour
                 return IsClientInRoom(clientId, roomId);
             };
 
+            playerInstance.DontDestroyWithOwner = true;
             playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
-            Debug.Log(
-    $"[SPAWN DEBUG] " +
-    $"Name={spawnPoint.name}, " +
-    $"WorldPos={spawnPoint.position}, " +
-    $"LocalPos={spawnPoint.localPosition}, " +
-    $"Parent={spawnPoint.parent?.name}"
-);
             ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
 
             if (giftSpawnSystem == null || giftPickupSystem == null || giftNetworkBridge == null)
@@ -123,7 +247,7 @@ public class PlayerSpawnSystem : MonoBehaviour
                     giftNetworkBridge
                 );
             }
-            NetworkPlayerMovement networkMovement = playerInstance.GetComponent<NetworkPlayerMovement>();
+            
 
             if (networkMovement == null)
             {
@@ -152,6 +276,31 @@ public class PlayerSpawnSystem : MonoBehaviour
                 );
             }
         }
+
+        foreach (RoomPlayer roomPlayer in room.Players.Values)
+        {
+            if (!playerSessionManager.TryGetSession(
+                    roomPlayer.ClientId,
+                    out var session) ||
+                session == null ||
+                session.PlayerObject == null ||
+                !session.PlayerObject.IsSpawned)
+            {
+                Debug.LogError(
+                    $"[PLAYER SPAWN] Player not spawned. " +
+                    $"ClientId={roomPlayer.ClientId}"
+                );
+
+                return false;
+            }
+        }
+
+        Debug.Log(
+            $"[PLAYER SPAWN] All players spawned. " +
+            $"Room={room.RoomId}, Count={room.Players.Count}"
+        );
+
+        return true;
     }
         private void HandleRoomStateChanged(GameRoom room)
     {
@@ -159,9 +308,9 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         switch (room.RoomState)
         {
-            case RoomState.IN_MATCH:
-                SpawnPlayers(room);
-                break;
+            //case RoomState.IN_MATCH:
+            //    SpawnPlayers(room);
+            //    break;
 
             case RoomState.ENDED:
             case RoomState.LOBBY:
@@ -246,6 +395,97 @@ public class PlayerSpawnSystem : MonoBehaviour
         giftNetworkBridge = bridge;
 
         Debug.Log("[PLAYER SPAWN] GiftNetworkBridge assigned successfully");
+    }
+
+    private void HandleMatchReady(GameRoom room)
+    {
+        if (room == null || room.RoomState != RoomState.IN_MATCH) return;
+
+        if (!SpawnPlayers(room))
+        {
+            Debug.LogError(
+                $"[PLAYER SPAWN] Failed to spawn players. " +
+                $"Room={room.RoomId}"
+            );
+            return;
+        }
+        PlayersSpawned?.Invoke(room);
+    }
+    public NetworkObject SpawnPlayerForRejoin(GameRoom room, RoomPlayer roomPlayer, PlayerSession session)
+    {
+        if (room == null || playerPrefab == null || session == null) return null;
+
+        Transform spawnPoint = null;
+        var mapSpawns = serverMapController != null ? serverMapController.ActiveSpawnPoints : null;
+        if (mapSpawns != null)
+        {
+            if (mapSpawns.FfaSpawnPoints != null && mapSpawns.FfaSpawnPoints.Length > 0)
+            {
+                spawnPoint = mapSpawns.FfaSpawnPoints[0];
+            }
+            else if (mapSpawns.TeamASpawnPoints != null && mapSpawns.TeamASpawnPoints.Length > 0)
+            {
+                spawnPoint = mapSpawns.TeamASpawnPoints[0];
+            }
+        }
+        else if (ffaSpawnPoints != null && ffaSpawnPoints.Length > 0)
+        {
+            spawnPoint = ffaSpawnPoints[0];
+        }
+
+        Vector3 worldSpawnPosition = (spawnPoint != null ? spawnPoint.position : Vector3.zero) + room.WorldOffset;
+        Quaternion spawnRotation = spawnPoint != null ? spawnPoint.rotation : Quaternion.identity;
+
+        NetworkObject playerInstance = Instantiate(playerPrefab, worldSpawnPosition, spawnRotation);
+        playerInstance.DontDestroyWithOwner = true;
+
+        string roomId = room.RoomId;
+        playerInstance.CheckObjectVisibility = clientId => IsClientInRoom(clientId, roomId);
+        playerInstance.SpawnWithOwnership(session.ClientId);
+
+        NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
+        if (networkPlayerState != null)
+        {
+            networkPlayerState.PlayerId.Value = session.PlayerId;
+            networkPlayerState.IsAlive.Value = true;
+        }
+
+        ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
+        if (magnetSystem != null && giftSpawnSystem != null && giftPickupSystem != null && giftNetworkBridge != null)
+        {
+            magnetSystem.ServerInitialize(giftSpawnSystem, giftPickupSystem, giftNetworkBridge);
+        }
+
+        session.PlayerObject = playerInstance;
+
+        NetworkPlayerDeath playerDeath = playerInstance.GetComponent<NetworkPlayerDeath>();
+        if (playerDeath != null)
+        {
+            playerDeath.ServerPlayerDied -= HandlePlayerDied;
+            playerDeath.ServerPlayerDied += HandlePlayerDied;
+        }
+
+        Debug.Log($"[PLAYER SPAWN] Rejoined player spawned. ClientId={session.ClientId}, PlayerId={session.PlayerId}");
+        return playerInstance;
+    }
+
+    private static bool HasValidSpawnPoints(
+    Transform[] points,
+    int required)
+    {
+        if (required == 0)
+            return true;
+
+        if (points == null || points.Length < required)
+            return false;
+
+        for (int i = 0; i < required; i++)
+        {
+            if (points[i] == null)
+                return false;
+        }
+
+        return true;
     }
 }
 

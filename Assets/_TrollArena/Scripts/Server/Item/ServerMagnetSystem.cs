@@ -28,20 +28,20 @@ namespace TrollArena.Server.Item
         public event Action MagnetFinished;
         private NetworkPlayerState playerState;
         private static readonly Dictionary<int, ServerMagnetSystem> giftClaims = new();
-
+        public static bool IsGiftClaimed(int giftInstanceId)
+        {
+            return giftClaims.ContainsKey(giftInstanceId);
+        }
         private bool isActive;
         private float remainingTime;
         private NetworkObject networkObject;
         private NetworkManager networkManager;
 
-        private bool IsServer =>
-            networkManager != null && networkManager.IsServer;
+        private bool IsServer => networkManager != null && networkManager.IsServer;
 
-        private bool IsSpawned =>
-            networkObject != null && networkObject.IsSpawned;
+        private bool IsSpawned => networkObject != null && networkObject.IsSpawned;
 
-        private ulong OwnerClientId =>
-            networkObject != null ? networkObject.OwnerClientId : 0;
+        private ulong OwnerClientId => networkObject != null ? networkObject.OwnerClientId : 0;
         public void ServerInitialize(
             ScoringGiftSpawnSystem spawnSystem,
             GiftPickupSystem pickupSystem,
@@ -89,7 +89,12 @@ namespace TrollArena.Server.Item
 
             isActive = false;
             remainingTime = 0f;
-            playerState.IsUsingMagnet.Value = false;
+            if (playerState != null && playerState.IsSpawned)
+            {
+                playerState.IsUsingMagnet.Value = false;
+                playerState.MagnetEndTime.Value = 0;
+                playerState.MagnetDuration.Value = 0;
+            }
             //IsMagnetActive.Value = false;
             ServerReleaseClaims();
             MagnetFinished?.Invoke();
@@ -127,9 +132,12 @@ namespace TrollArena.Server.Item
             {
                 return false;
             }
-            if (isActive) return false;
+            if (isActive || duration <= 0f) return false;
+            //if (isActive) return false;
             isActive = true;
             remainingTime = duration;
+            playerState.MagnetDuration.Value = duration;
+            playerState.MagnetEndTime.Value = networkManager.ServerTime.Time + duration;
             playerState.IsUsingMagnet.Value = true;
             //IsMagnetActive.Value = true;
             NetworkCombatAudio audio = GetComponent<NetworkCombatAudio>();
@@ -219,8 +227,6 @@ namespace TrollArena.Server.Item
 
             giftClaims.Remove(giftId);
 
-            // GiftPickupSystem owns publication and bounded recovery after commit.
-
             Debug.Log(
                 $"[MAGNET] Pickup success | " +
                 $"Player={OwnerClientId} | Gift={giftId}"
@@ -246,8 +252,7 @@ namespace TrollArena.Server.Item
 
         private void CleanupMagnet()
         {
-            if (!isActive)
-                return;
+            if (!isActive) return;
 
             isActive = false;
             remainingTime = 0f;
@@ -255,6 +260,8 @@ namespace TrollArena.Server.Item
             if (IsServer && playerState != null && playerState.IsSpawned)
             {
                 playerState.IsUsingMagnet.Value = false;
+                playerState.MagnetEndTime.Value = 0;
+                playerState.MagnetDuration.Value = 0;
             }
 
             ServerReleaseClaims();

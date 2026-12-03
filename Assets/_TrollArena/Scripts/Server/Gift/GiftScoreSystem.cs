@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Gift;
@@ -219,6 +219,36 @@ namespace TrollArena.Server.Gift
             return playerScores.Remove(clientId);
         }
 
+        public bool TransferPlayerScore(ulong oldClientId, ulong newClientId, out int transferredScore)
+        {
+            transferredScore = 0;
+            if (oldClientId == newClientId)
+            {
+                playerScores.TryGetValue(newClientId, out transferredScore);
+                return true;
+            }
+
+            if (playerScores.TryGetValue(oldClientId, out int score))
+            {
+                playerScores.Remove(oldClientId);
+                playerScores[newClientId] = score;
+                transferredScore = score;
+                Debug.Log($"[SCORE] Transferred score={score} from ClientId={oldClientId} to ClientId={newClientId}");
+            }
+            else
+            {
+                playerScores.TryGetValue(newClientId, out transferredScore);
+            }
+
+            if (comboStates.TryGetValue(oldClientId, out ComboState combo))
+            {
+                comboStates.Remove(oldClientId);
+                comboStates[newClientId] = combo;
+            }
+
+            return true;
+        }
+
         private void HandlePlayerSessionRemoved(ulong clientId)
         {
             //RemovePlayerScore(clientId);
@@ -246,7 +276,8 @@ namespace TrollArena.Server.Gift
             foreach (RoomPlayer player in room.Players.Values)
             {
                 if(player == null || player.PlayerTeam != team) continue;
-                if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
+                playerScores.TryGetValue(player.ClientId, out int playerScore);
+                //if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
                 total += playerScore;
 
                 if (total > int.MaxValue) return false;

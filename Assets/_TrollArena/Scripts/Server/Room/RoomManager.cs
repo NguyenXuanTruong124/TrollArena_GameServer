@@ -105,6 +105,29 @@ namespace TrollArena.Server.Room
                 error = "Room not found.";
                 return false;
             }
+            if (room.RoomState == RoomState.IN_MATCH || room.RoomState == RoomState.STARTING)
+            {
+                if (!room.IsOriginalPlayer(userId))
+                {
+                    error = "The match has already started! Please wait until it ends.";
+                    return false;
+                }
+
+                if (!room.TryRejoinPlayer(clientId, playerId, avatarId, userId, out RoomPlayer rejoinedPlayer))
+                {
+                    error = "Failed to rejoin room.";
+                    return false;
+                }
+
+                clientRooms[clientId] = roomId;
+                Debug.Log(
+                    $"[ROOM] Original player rejoined room during match. " +
+                    $"RoomId={roomId}, " +
+                    $"ClientId={clientId}, " +
+                    $"UserId={userId}"
+                );
+                return true;
+            }
             if (room.RoomState != RoomState.LOBBY)
             {
                 error = "Room is not in lobby state.";
@@ -255,6 +278,30 @@ namespace TrollArena.Server.Room
                 return false;
             }
             return room.TryChangeMode(clientId, gameMode);
+        }
+
+        public bool TryChangeMap(
+            ulong clientId,
+            MapId mapId,
+            out GameRoom room)
+        {
+            room = null;
+
+            if (!TryGetRoomByClientId(clientId, out room))
+                return false;
+            if (!room.TryChangeMap(clientId, mapId))
+                return false;
+
+            RoomStateChanged?.Invoke(room);
+
+            Debug.Log(
+                $"[ROOM MAP] Changed | " +
+                $"Room={room.RoomId} | " +
+                $"Host={clientId} | " +
+                $"Map={room.SelectedMapId}"
+            );
+
+            return true;
         }
 
         private void Update()
