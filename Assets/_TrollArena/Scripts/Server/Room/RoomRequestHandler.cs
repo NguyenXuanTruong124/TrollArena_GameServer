@@ -23,12 +23,15 @@ namespace TrollArena.Server.Room
 
         private void Awake()
         {
+            if (GetComponent<PlayerRestoreCoordinator>() == null) gameObject.AddComponent<PlayerRestoreCoordinator>();
             Debug.Log("[ROOM] RoomRequestHandler Awake.");
         }
         private void OnEnable()
         {
             Debug.Log("[ROOM] RoomRequestHandler enabled.");
             NetworkRoomClient.CreateRoomRequested += HandleCreateRoom;
+            NetworkRoomClient.ReconnectRequested += HandleReconnect;
+            NetworkRoomClient.SynchronizationAcknowledged += HandleSynchronizationAcknowledged;
             NetworkRoomClient.JoinRoomRequested += HandleJoinRoom;
             NetworkRoomClient.LeaveRoomRequested += HandleLeaveRoom;
             NetworkRoomClient.SetPlayerReadyRequested += HandleSetPlayerReady;
@@ -39,12 +42,15 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.ReturnToLobbyRequested += HandleReturnToLobby;
             NetworkRoomClient.UpdateAvatarRequested += HandleUpdateAvatar;
             playerSessionManager.PlayerSessionRemoved += HandlePlayerDisconnected;
+            roomManager.PlayerTemporarilyDisconnected += HandleTemporaryDisconnect;
             Debug.Log("[ROOM] Room request handler initialized.");
         }
 
         private void OnDisable()
         {
             NetworkRoomClient.CreateRoomRequested -= HandleCreateRoom;
+            NetworkRoomClient.ReconnectRequested -= HandleReconnect;
+            NetworkRoomClient.SynchronizationAcknowledged -= HandleSynchronizationAcknowledged;
             NetworkRoomClient.JoinRoomRequested -= HandleJoinRoom;
             NetworkRoomClient.LeaveRoomRequested -= HandleLeaveRoom;
             NetworkRoomClient.SetPlayerReadyRequested -= HandleSetPlayerReady;
@@ -55,6 +61,7 @@ namespace TrollArena.Server.Room
             NetworkRoomClient.UpdateAvatarRequested -= HandleUpdateAvatar;
             playerSessionManager.PlayerSessionRemoved -= HandlePlayerDisconnected;
             roomManager.RoomStateChanged -= HandleRoomStateChange;
+            roomManager.PlayerTemporarilyDisconnected -= HandleTemporaryDisconnect;
         }
 
         private void HandleUpdateAvatar(ulong clientId, string avatarId)
@@ -108,6 +115,7 @@ namespace TrollArena.Server.Room
                 $"ClientId={clientId}" + 
                 $"GameMode={gameMode}"
             );
+            session.ResetPermanentLeaveRequest();
             networkRoomClient.CreateRoomResultRpc(room.RoomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             BroadcastRoomState(room);
         }
@@ -122,6 +130,18 @@ namespace TrollArena.Server.Room
                     $"[ROOM] Join rejected. " +
                     $"Session not found. ClientId={clientId}"
                 );
+                return;
+            }
+
+            if (roomManager.TryGetRoom(roomId, out GameRoom activeRoom) &&
+                (activeRoom.RoomState == RoomState.IN_MATCH || activeRoom.RoomState == RoomState.STARTING))
+            {
+                if (!activeRoom.TryGetOriginalPlayer(session.UserId, out RoomPlayer participant))
+                { networkRoomClient.JoinRoomFailedRpc("InvalidParticipant", networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp)); return; }
+                var offer = new ReconnectResult { RoomId = activeRoom.RoomId, MatchSessionId = activeRoom.MatchSessionId,
+                    FailureReason = participant.ConnectionState == PlayerConnectionState.PermanentlyRemoved ?
+                        ReconnectFailureReason.PermanentlyRemoved : ReconnectFailureReason.MatchIdentityRequired };
+                networkRoomClient.ReconnectResultRpc(JsonUtility.ToJson(offer), networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 return;
             }
 
@@ -151,90 +171,209 @@ namespace TrollArena.Server.Room
                 $"Players={room.Players.Count}/{room.MaxPlayers}"
             );
 
-            if (room.RoomState == RoomState.IN_MATCH || room.RoomState == RoomState.STARTING)
-            {
-                var playerStates = UnityEngine.Object.FindObjectsByType<NetworkPlayerState>(UnityEngine.FindObjectsSortMode.None);
-                NetworkObject targetPlayerObject = session.PlayerObject;
+            //if (room.RoomState == RoomState.IN_MATCH || room.RoomState == RoomState.STARTING)
+            //{
+            //    var playerStates = UnityEngine.Object.FindObjectsByType<NetworkPlayerState>(UnityEngine.FindObjectsSortMode.None);
+            //    NetworkObject targetPlayerObject = session.PlayerObject;
 
-                if (targetPlayerObject == null || !targetPlayerObject.IsSpawned)
+            //    if (targetPlayerObject == null || !targetPlayerObject.IsSpawned)
+            //    {
+            //        foreach (var ps in playerStates)
+            //        {
+            //            if (ps != null && ps.IsSpawned && ps.PlayerId.Value.ToString() == session.PlayerId)
+            //            {
+            //                targetPlayerObject = ps.NetworkObject;
+            //                session.PlayerObject = targetPlayerObject;
+            //                break;
+            //            }
+            //        }
+            //    }
+
+            //    if (targetPlayerObject != null && targetPlayerObject.IsSpawned)
+            //    {
+            //        // 1. Show player's character to the rejoining client
+            //        if (!targetPlayerObject.IsNetworkVisibleTo(clientId))
+            //        {
+            //            targetPlayerObject.NetworkShow(clientId);
+            //            Debug.Log($"[ROOM] NetworkShow targetPlayerObject to rejoining ClientId={clientId}");
+            //        }
+
+            //        // 2. Transfer ownership to rejoining client
+            //        if (targetPlayerObject.OwnerClientId != clientId)
+            //        {
+            //            targetPlayerObject.ChangeOwnership(clientId);
+            //            Debug.Log($"[ROOM] Transferred PlayerObject ownership to new ClientId={clientId}");
+            //        }
+
+            //        // Reset input sequence so server immediately accepts new client movement without lag/rejection
+            //        targetPlayerObject.GetComponent<NetworkPlayerMovement>()?.ServerResetInputSequence();
+            //        targetPlayerObject.GetComponent<ServerPlayerMovement>()?.ServerResetInputSequence();
+
+            //        // 3. Ensure visible to all other players in the room
+            //        foreach (var rp in room.Players.Values)
+            //        {
+            //            if (!targetPlayerObject.IsNetworkVisibleTo(rp.ClientId))
+            //            {
+            //                targetPlayerObject.NetworkShow(rp.ClientId);
+            //            }
+            //        }
+            //    }
+            //    else
+            //    {
+            //        Debug.LogWarning($"[ROOM] Rejoining player {session.PlayerId} (ClientId={clientId}) but PlayerObject was not found on server. Attempting fallback spawn...");
+            //        var spawnSystem = UnityEngine.Object.FindFirstObjectByType<PlayerSpawnSystem>();
+            //        if (spawnSystem != null && room.Players.TryGetValue(clientId, out RoomPlayer roomPlayer))
+            //        {
+            //            targetPlayerObject = spawnSystem.SpawnPlayerForRejoin(room, roomPlayer, session);
+            //        }
+            //    }
+
+            //    // 4. Show all other players in this room to the rejoining client
+            //    foreach (var ps in playerStates)
+            //    {
+            //        if (ps != null && ps.IsSpawned && ps.NetworkObject != null && ps.NetworkObject != targetPlayerObject)
+            //        {
+            //            bool isMemberOfRoom = room.Players.ContainsKey(ps.NetworkObject.OwnerClientId);
+            //            if (!isMemberOfRoom)
+            //            {
+            //                foreach (var rp in room.Players.Values)
+            //                {
+            //                    if (rp.PlayerId == ps.PlayerId.Value.ToString())
+            //                    {
+            //                        isMemberOfRoom = true;
+            //                        break;
+            //                    }
+            //                }
+            //            }
+
+            //            if (isMemberOfRoom && !ps.NetworkObject.IsNetworkVisibleTo(clientId))
+            //            {
+            //                ps.NetworkObject.NetworkShow(clientId);
+            //                Debug.Log($"[ROOM] NetworkShow other player ({ps.PlayerId.Value}) to rejoining ClientId={clientId}");
+            //            }
+            //        }
+            //    }
+            if (room.RoomState == RoomState.IN_MATCH ||
+    room.RoomState == RoomState.STARTING)
+            {
+                if (!room.TryGetOriginalPlayer(
+                        session.UserId,
+                        out RoomPlayer participant))
                 {
-                    foreach (var ps in playerStates)
-                    {
-                        if (ps != null && ps.IsSpawned && ps.PlayerId.Value.ToString() == session.PlayerId)
-                        {
-                            targetPlayerObject = ps.NetworkObject;
-                            session.PlayerObject = targetPlayerObject;
-                            break;
-                        }
-                    }
+                    Debug.LogError(
+                        $"[REJOIN] Participant not found. " +
+                        $"UserId={session.UserId}"
+                    );
+
+                    networkRoomClient.JoinRoomFailedRpc(
+                        "Match participant not found.",
+                        networkRoomClient.RpcTarget.Single(
+                            clientId,
+                            RpcTargetUse.Temp
+                        )
+                    );
+
+                    return;
                 }
 
-                if (targetPlayerObject != null && targetPlayerObject.IsSpawned)
+                NetworkObject targetPlayerObject = participant.PlayerObject;
+
+                bool hasCharacter =
+                    targetPlayerObject != null &&
+                    targetPlayerObject.IsSpawned;
+
+                if (room.RoomState == RoomState.IN_MATCH && !hasCharacter)
                 {
-                    // 1. Show player's character to the rejoining client
+                    Debug.LogError(
+                        $"[REJOIN] Original character missing. " +
+                        $"UserId={session.UserId}"
+                    );
+
+                    networkRoomClient.JoinRoomFailedRpc(
+                        "Unable to restore original character.",
+                        networkRoomClient.RpcTarget.Single(
+                            clientId,
+                            RpcTargetUse.Temp
+                        )
+                    );
+
+                    return;
+                }
+
+                if (hasCharacter)
+                {
+                    // 1. Restore session reference
+                    session.PlayerObject = targetPlayerObject;
+
+                    // 2. Show original character to reconnecting client
                     if (!targetPlayerObject.IsNetworkVisibleTo(clientId))
                     {
                         targetPlayerObject.NetworkShow(clientId);
-                        Debug.Log($"[ROOM] NetworkShow targetPlayerObject to rejoining ClientId={clientId}");
                     }
 
-                    // 2. Transfer ownership to rejoining client
+                    // 3. Restore ownership
                     if (targetPlayerObject.OwnerClientId != clientId)
                     {
                         targetPlayerObject.ChangeOwnership(clientId);
-                        Debug.Log($"[ROOM] Transferred PlayerObject ownership to new ClientId={clientId}");
+
+                        targetPlayerObject
+                            .GetComponent<NetworkPlayerMovement>()
+                            ?.ServerResetInputSequence();
+
+                        targetPlayerObject
+                            .GetComponent<ServerPlayerMovement>()
+                            ?.ServerResetInputSequence();
                     }
 
-                    // Reset input sequence so server immediately accepts new client movement without lag/rejection
-                    targetPlayerObject.GetComponent<NetworkPlayerMovement>()?.ServerResetInputSequence();
-                    targetPlayerObject.GetComponent<ServerPlayerMovement>()?.ServerResetInputSequence();
+                    Debug.Log(
+                        $"[REJOIN CHARACTER] Room={room.RoomId} | " +
+                        $"UserId={session.UserId} | " +
+                        $"ClientId={clientId} | " +
+                        $"NetworkObjectId={targetPlayerObject.NetworkObjectId}"
+                    );
 
-                    // 3. Ensure visible to all other players in the room
-                    foreach (var rp in room.Players.Values)
+                    // 4. Ensure character is visible to connected room members
+                    foreach (RoomPlayer rp in room.Players.Values)
                     {
+                        if (!NetworkManager.Singleton.ConnectedClients
+                                .ContainsKey(rp.ClientId))
+                        {
+                            continue;
+                        }
+
                         if (!targetPlayerObject.IsNetworkVisibleTo(rp.ClientId))
                         {
                             targetPlayerObject.NetworkShow(rp.ClientId);
                         }
                     }
                 }
-                else
+
+                foreach (RoomPlayer otherParticipant
+                         in room.MatchParticipants.Values)
                 {
-                    Debug.LogWarning($"[ROOM] Rejoining player {session.PlayerId} (ClientId={clientId}) but PlayerObject was not found on server. Attempting fallback spawn...");
-                    var spawnSystem = UnityEngine.Object.FindFirstObjectByType<PlayerSpawnSystem>();
-                    if (spawnSystem != null && room.Players.TryGetValue(clientId, out RoomPlayer roomPlayer))
+                    if (otherParticipant == participant)
+                        continue;
+
+                    if (otherParticipant.ConnectionState ==
+                        PlayerConnectionState.PermanentlyRemoved)
                     {
-                        targetPlayerObject = spawnSystem.SpawnPlayerForRejoin(room, roomPlayer, session);
+                        continue;
+                    }
+
+                    NetworkObject otherPlayerObject =
+                        otherParticipant.PlayerObject;
+
+                    if (otherPlayerObject == null ||
+                        !otherPlayerObject.IsSpawned)
+                    {
+                        continue;
+                    }
+
+                    if (!otherPlayerObject.IsNetworkVisibleTo(clientId))
+                    {
+                        otherPlayerObject.NetworkShow(clientId);
                     }
                 }
-
-                // 4. Show all other players in this room to the rejoining client
-                foreach (var ps in playerStates)
-                {
-                    if (ps != null && ps.IsSpawned && ps.NetworkObject != null && ps.NetworkObject != targetPlayerObject)
-                    {
-                        bool isMemberOfRoom = room.Players.ContainsKey(ps.NetworkObject.OwnerClientId);
-                        if (!isMemberOfRoom)
-                        {
-                            foreach (var rp in room.Players.Values)
-                            {
-                                if (rp.PlayerId == ps.PlayerId.Value.ToString())
-                                {
-                                    isMemberOfRoom = true;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (isMemberOfRoom && !ps.NetworkObject.IsNetworkVisibleTo(clientId))
-                        {
-                            ps.NetworkObject.NetworkShow(clientId);
-                            Debug.Log($"[ROOM] NetworkShow other player ({ps.PlayerId.Value}) to rejoining ClientId={clientId}");
-                        }
-                    }
-                }
-
-                // 5. Hiển thị lại tất cả vật phẩm và quà tặng trong sàn đấu cho người chơi vừa Rejoin
                 var allWorldItems = UnityEngine.Object.FindObjectsByType<NetworkWorldItem>(UnityEngine.FindObjectsSortMode.None);
                 foreach (var item in allWorldItems)
                 {
@@ -284,18 +423,20 @@ namespace TrollArena.Server.Room
                 if (giftScoreSystem == null) giftScoreSystem = UnityEngine.Object.FindFirstObjectByType<GiftScoreSystem>();
                 if (giftNetworkBridge != null && giftScoreSystem != null)
                 {
-                    List<ulong> roomClientList = new List<ulong>(room.Players.Keys);
+                    //List<ulong> roomClientList = new List<ulong>(room.Players.Keys);
+                    List<ulong> roomClientList = room.GetConnectedClientIds();
                     foreach (var p in room.Players.Values)
                     {
                         if (giftScoreSystem.TryGetPlayerScore(p.ClientId, out int pScore))
                         {
                             var scoreSnap = new PlayerScoreSnapshot(p.ClientId, pScore);
-                            giftNetworkBridge.SyncPlayerScoreRpc(scoreSnap, giftNetworkBridge.RpcTarget.Group(roomClientList, RpcTargetUse.Temp));
+                            giftNetworkBridge.SyncPlayerScoreRpc(scoreSnap, GiftNetworkBridge.NextStateRevision(), giftNetworkBridge.RpcTarget.Group(roomClientList, RpcTargetUse.Temp));
                         }
                     }
                 }
             }
 
+            session.ResetPermanentLeaveRequest();
             networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             BroadcastRoomState(room);
         }
@@ -304,6 +445,8 @@ namespace TrollArena.Server.Room
             ulong clientId,
             NetworkRoomClient networkRoomClient)
         {
+            if (networkRoomClient == null || networkRoomClient.OwnerClientId != clientId ||
+                !networkRoomClient.IsSpawned) return;
             if (!playerSessionManager.TryGetSession(clientId, out PlayerSession session))
             {
                 Debug.LogWarning(
@@ -311,6 +454,23 @@ namespace TrollArena.Server.Room
                     $"Session not found. ClientId={clientId}"
                 );
                 return;
+            }
+
+            if (!roomManager.TryGetRoomByClientId(clientId, out GameRoom previousRoom) ||
+                !previousRoom.Players.TryGetValue(clientId, out RoomPlayer leavingPlayer)) return;
+            bool permanentMatchLeave = previousRoom.RoomState == RoomState.STARTING ||
+                previousRoom.RoomState == RoomState.IN_MATCH;
+
+            if (permanentMatchLeave)
+            {
+                // Membership/session validation above accepts the request before cleanup callbacks can run.
+                leavingPlayer.MarkPermanentlyRemoved();
+                FindFirstObjectByType<GiftDepositSystem>()?.CancelDeposit(clientId);
+                leavingPlayer.PlayerObject?.GetComponent<TrollArena.Server.Item.ServerMagnetSystem>()?.ServerCancelMagnet();
+                leavingPlayer.PlayerObject?.GetComponent<NetworkPlayerPickupController>()?.ServerCancelUncommittedPickup();
+                FindFirstObjectByType<PlayerCarrySystem>()?.RemovePermanentlyLeftPlayer(leavingPlayer.GameplayClientId);
+                FindFirstObjectByType<PlayerSpawnSystem>()?.CleanupPermanentlyRemovedPlayer(leavingPlayer, session);
+                playerSessionManager.TryMarkPermanentLeaveRequested(clientId);
             }
 
             if(!roomManager.TryLeaveRoom(
@@ -414,13 +574,17 @@ namespace TrollArena.Server.Room
 
         private void BroadcastRoomState(GameRoom room)
         {
+            if (room == null || roomNetworkBridge == null) return;
+            List<ulong> connectedClientIds = room.GetConnectedClientIds();
+
+            if (connectedClientIds.Count == 0) return;
             RoomStateSnapshot roomStateSnapshot = room.CreateRoomStateSnapshot();
-            List<ulong> listPlayerIds = new List<ulong>();
-            foreach (RoomPlayerSnapshot roomPlayerSnapshot in roomStateSnapshot.Players)
-            {
-                listPlayerIds.Add(roomPlayerSnapshot.ClientId);
-            }
-            roomNetworkBridge.RoomStateUpdatedRpc(roomStateSnapshot, roomNetworkBridge.RpcTarget.Group(listPlayerIds, RpcTargetUse.Temp));
+            //List<ulong> listPlayerIds = new List<ulong>();
+            //foreach (RoomPlayerSnapshot roomPlayerSnapshot in roomStateSnapshot.Players)
+            //{
+            //    listPlayerIds.Add(roomPlayerSnapshot.ClientId);
+            //}
+            roomNetworkBridge.RoomStateUpdatedRpc(roomStateSnapshot, roomNetworkBridge.RpcTarget.Group(connectedClientIds, RpcTargetUse.Temp));
         }
 
         private void HandleStartGame(
@@ -556,6 +720,38 @@ namespace TrollArena.Server.Room
             {
                 BroadcastRoomState(room);
             }
+        }
+        private void HandleTemporaryDisconnect(
+    GameRoom room,
+    RoomPlayer participant)
+        {
+            if (room == null || participant == null)
+                return;
+
+            Debug.Log(
+                $"[ROOM] Participant temporarily disconnected | " +
+                $"Room={room.RoomId} | " +
+                $"ClientId={participant.ClientId} | " +
+                $"Participants={room.Players.Count} | " +
+                $"Online={room.GetConnectedPlayerCount()}"
+            );
+
+            BroadcastRoomState(room);
+        }
+        private void HandleReconnect(ulong clientId, ReconnectRequest request, NetworkRoomClient client)
+        {
+            if (client == null || client.OwnerClientId != clientId || !client.IsSpawned) return;
+            playerSessionManager.TryGetSession(clientId, out PlayerSession session);
+            ReconnectResult result = GetComponent<PlayerRestoreCoordinator>().Prepare(session, request, client);
+            client.ReconnectResultRpc(JsonUtility.ToJson(result), client.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            if (result.Accepted && roomManager.TryGetRoom(result.RoomId, out GameRoom room)) BroadcastRoomState(room);
+        }
+        private void HandleSynchronizationAcknowledged(ulong sender, ReconnectRequest acknowledgement, NetworkRoomClient client)
+        {
+            if (client == null || !client.IsSpawned || client.OwnerClientId != sender ||
+                !playerSessionManager.TryGetSession(sender, out PlayerSession session)) return;
+            var result = GetComponent<PlayerRestoreCoordinator>().Acknowledge(session, acknowledgement, client);
+            if (result != null) client.ReconnectResultRpc(JsonUtility.ToJson(result), client.RpcTarget.Single(sender, RpcTargetUse.Temp));
         }
     }
 }

@@ -23,20 +23,22 @@ public class PlayerRespawnSystem : MonoBehaviour
     [SerializeField] private float ackTimeout = 5f;
     [SerializeField] private float spawnClearanceRadius = 2f;
 
-    private readonly Dictionary<ulong, Coroutine> pendingRespawns = new();
+    private readonly Dictionary<RoomPlayer, Coroutine> pendingRespawns = new();
 
     public void HandlePlayerDeath(ulong clientId)
     {
-        if (pendingRespawns.ContainsKey(clientId)) return;
+        if (roomManager == null || !roomManager.TryResolveParticipant(clientId, out _, out RoomPlayer participant) ||
+            pendingRespawns.ContainsKey(participant)) return;
 
-        pendingRespawns[clientId] = StartCoroutine(RespawnRoutine(clientId));
+        pendingRespawns[participant] = StartCoroutine(RespawnRoutine(participant));
 
         Debug.Log($"[RESPAWN] Scheduled ClientId={clientId}");
     }
 
-    private IEnumerator RespawnRoutine(ulong clientId)
+    private IEnumerator RespawnRoutine(RoomPlayer participant)
     {
         yield return new WaitForSeconds(respawnDelay);
+        ulong clientId = participant.GameplayClientId;
 
         if (!TryGetRespawnContext(
                 clientId,
@@ -48,7 +50,7 @@ public class PlayerRespawnSystem : MonoBehaviour
                 $"[RESPAWN] Invalid context ClientId={clientId}"
             );
 
-            pendingRespawns.Remove(clientId);
+            pendingRespawns.Remove(participant);
             yield break;
         }
 
@@ -67,7 +69,7 @@ public class PlayerRespawnSystem : MonoBehaviour
                 $"[RESPAWN] Missing component ClientId={clientId}"
             );
 
-            pendingRespawns.Remove(clientId);
+            pendingRespawns.Remove(participant);
             yield break;
         }
 
@@ -91,6 +93,9 @@ public class PlayerRespawnSystem : MonoBehaviour
 
         while (!acknowledged && elapsed < ackTimeout)
         {
+            if (playerObject != null && (!participant.IsConnected || playerObject.OwnerClientId != participant.ClientId ||
+                !NetworkManager.Singleton.ConnectedClients.ContainsKey(participant.ClientId)))
+            { networkMovement.ServerCompleteOfflineRespawn(); acknowledged = true; break; }
             if (playerObject == null || !playerObject.IsSpawned)
                 break;
 
@@ -105,7 +110,7 @@ public class PlayerRespawnSystem : MonoBehaviour
 
         if (!acknowledged ||
             !TryGetRespawnContext(
-                clientId,
+                participant.GameplayClientId,
                 out NetworkObject currentPlayer,
                 out _,
                 out _) ||
@@ -115,7 +120,7 @@ public class PlayerRespawnSystem : MonoBehaviour
                 $"[RESPAWN] Cancelled or ACK timeout ClientId={clientId}"
             );
 
-            pendingRespawns.Remove(clientId);
+            pendingRespawns.Remove(participant);
             yield break;
         }
 
@@ -125,7 +130,7 @@ public class PlayerRespawnSystem : MonoBehaviour
 
         Debug.Log($"[RESPAWN] Completed ClientId={clientId}");
 
-        pendingRespawns.Remove(clientId);
+        pendingRespawns.Remove(participant);
     }
     private float GetNearestPlayerDistance(
     Vector3 position,
@@ -150,7 +155,7 @@ public class PlayerRespawnSystem : MonoBehaviour
             if (state == null)
                 continue;
 
-            if (obj.OwnerClientId == clientId)
+            if (roomManager.ResolveCharacter(obj)?.HasTransportIdentity(clientId) == true)
                 continue;
 
             float distance = Vector3.Distance(
@@ -227,25 +232,17 @@ public class PlayerRespawnSystem : MonoBehaviour
         playerObject = null;
         spawnPoint = null;
         worldOffset = Vector3.zero;
-        if (roomManager == null || playerSessionManager == null)
+        if (roomManager == null)
             return false;
 
-        if (!roomManager.TryGetRoomByClientId(
-                clientId, out GameRoom room))
+        if (!roomManager.TryResolveParticipant(clientId, out GameRoom room, out RoomPlayer roomPlayer))
             return false;
 
         if (room == null || room.RoomState != RoomState.IN_MATCH)
             return false;
         worldOffset = room.WorldOffset;
-        if (!room.Players.TryGetValue(
-                clientId, out RoomPlayer roomPlayer))
-            return false;
-
-        if (!playerSessionManager.TryGetSession(
-                clientId, out var session))
-            return false;
-
-        playerObject = session.PlayerObject;
+        if (roomPlayer.ConnectionState == PlayerConnectionState.PermanentlyRemoved) return false;
+        playerObject = roomPlayer.PlayerObject;
 
         if (playerObject == null || !playerObject.IsSpawned)
             return false;

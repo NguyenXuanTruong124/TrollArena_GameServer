@@ -33,6 +33,10 @@ namespace TrollArena.Server.Gift
         {
             this.clientId = clientId;
         }
+        internal void UpdateClientId(ulong newClientId)
+        {
+            clientId = newClientId;
+        }
 
         public bool AddGift(CarriedGift gift)
         {

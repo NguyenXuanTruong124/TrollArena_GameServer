@@ -11,6 +11,14 @@ namespace TrollArena.Server.Item
 {
     public class ServerItemSpawnSystem : MonoBehaviour
     {
+        public void ShowRoomToClient(string roomId, ulong clientId)
+        {
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomItemSpawnState state) ||
+                NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer ||
+                !NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
+            foreach (NetworkObject item in new List<NetworkObject>(state.SpawnedItems))
+                if (item != null && item.IsSpawned && !item.IsNetworkVisibleTo(clientId)) item.NetworkShow(clientId);
+        }
         private sealed class RoomItemSpawnState
         {
             public GameRoom Room;
@@ -474,18 +482,14 @@ namespace TrollArena.Server.Item
             foreach (RoomPlayer player in state.Room.Players.Values)
             {
                 if (player == null) continue;
-                if (!NetworkManager.Singleton.ConnectedClients.ContainsKey(player.ClientId))
-                {
-                    continue;
-                }
-                if (!sessionManager.TryGetSession(player.ClientId, out var session) || session?.PlayerObject == null || !session.PlayerObject.IsSpawned) continue;
-                NetworkPlayerState playerState = session.PlayerObject.GetComponent<NetworkPlayerState>();
+                if (player.PlayerObject == null || !player.PlayerObject.IsSpawned) continue;
+                NetworkPlayerState playerState = player.PlayerObject.GetComponent<NetworkPlayerState>();
 
                 if (playerState == null || !playerState.IsAlive.Value)
                 {
                     continue;
                 }
-                positions.Add(session.PlayerObject.transform.position);
+                positions.Add(player.PlayerObject.transform.position);
             }
 
             return positions;
@@ -522,20 +526,14 @@ namespace TrollArena.Server.Item
                 if (player == null)
                     continue;
 
-                if (!sessionManager.TryGetSession(
-                    player.ClientId, out var session))
-                {
-                    continue;
-                }
-
-                if (session?.PlayerObject == null ||
-                    !session.PlayerObject.IsSpawned)
+                if (player.PlayerObject == null ||
+                    !player.PlayerObject.IsSpawned)
                 {
                     continue;
                 }
 
                 NetworkPlayerPickupController controller =
-                    session.PlayerObject
+                    player.PlayerObject
                         .GetComponent<NetworkPlayerPickupController>();
 
                 if (controller != null &&

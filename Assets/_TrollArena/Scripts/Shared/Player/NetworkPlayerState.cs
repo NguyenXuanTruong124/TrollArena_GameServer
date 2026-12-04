@@ -17,6 +17,31 @@ namespace TrollArena.Shared.Player
     }
     public class NetworkPlayerState : NetworkBehaviour
     {
+        public string GetReconnectFingerprint()
+        {
+            var health = GetComponent<NetworkPlayerHealth>();
+            var stamina = GetComponent<NetworkPlayerStamina>();
+            var inventory = GetComponent<TrollArena.Shared.Item.NetworkPlayerInventory>();
+            if (!IsSpawned || health == null || stamina == null || inventory == null ||
+                !health.IsSpawned || !stamina.IsSpawned || !inventory.IsSpawned) return null;
+            var values = new System.Text.StringBuilder();
+            AppendReconnectValue(values, PlayerId.Value);
+            AppendReconnectValue(values, IsAlive.Value);
+            AppendReconnectValue(values, inventory.SlotQItem.Value);
+            AppendReconnectValue(values, inventory.SlotEItem.Value);
+            AppendReconnectValue(values, inventory.EquippedSlot.Value);
+            AppendReconnectValue(values, inventory.SlotQIceAmmo.Value);
+            AppendReconnectValue(values, inventory.SlotEIceAmmo.Value);
+            using var hash = System.Security.Cryptography.SHA256.Create();
+            return System.Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(values.ToString())));
+        }
+        private static void AppendReconnectValue(System.Text.StringBuilder values, object value)
+        {
+            string text = value is float single ? single.ToString("R", System.Globalization.CultureInfo.InvariantCulture) :
+                value is double number ? number.ToString("R", System.Globalization.CultureInfo.InvariantCulture) :
+                System.Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            values.Append(text.Length).Append(':').Append(text).Append(';');
+        }
         public NetworkVariable<FixedString64Bytes> PlayerId = new NetworkVariable<FixedString64Bytes>(
             default,
             NetworkVariableReadPermission.Everyone,

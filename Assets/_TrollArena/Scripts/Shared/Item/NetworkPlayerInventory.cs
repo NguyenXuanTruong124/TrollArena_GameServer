@@ -325,8 +325,9 @@ namespace TrollArena.Shared.Item
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        public void ToggleEquipSlotRpc(int slot)
+        public void ToggleEquipSlotRpc(int slot, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             ServerTryEquipSlot(slot);
         }
 

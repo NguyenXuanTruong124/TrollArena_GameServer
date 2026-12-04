@@ -143,6 +143,27 @@ namespace TrollArena.Server.Gift
                 );
         }
 
+        public void RemovePermanentlyLeftPlayer(ulong clientId)
+        {
+            // Existing disconnect policy discards carry; leaving does not create death drops.
+            ClearCarryState(clientId);
+            carryStates.Remove(clientId);
+        }
+
+        public bool TryTransferCarryState(ulong oldClientId, ulong newClientId)
+        {
+            if (oldClientId == newClientId) return true;
+            if (!carryStates.TryGetValue(oldClientId, out PlayerCarryState state))
+                return true;
+            if (carryStates.ContainsKey(newClientId)) return false;
+            carryStates.Add(newClientId, state);
+            carryStates.Remove(oldClientId);
+            state.UpdateClientId(newClientId);
+            return true;
+        }
+        public bool CanTransferCarryState(ulong from, ulong to) => from == to || !carryStates.ContainsKey(to);
+        public bool TryGetReconnectCarryState(ulong clientId, out PlayerCarryState state) => carryStates.TryGetValue(clientId, out state);
+
         public bool ClearCarryState(ulong clientId)
         {
             if(!carryStates.TryGetValue(clientId,out PlayerCarryState playerCarryState)) return false;
@@ -194,9 +215,11 @@ namespace TrollArena.Server.Gift
 
         private void UpdatePlayerStamina(ulong clientId, int totalWeight)
         {
-            if (!playerSessionManager.TryGetSession(clientId, out PlayerSession playerSession)) return;
-            if (playerSession == null) return;
-            GameObject playerObject = playerSession.PlayerObject?.gameObject;
+            GameObject playerObject = null;
+            if (playerSessionManager.TryGetSession(clientId, out PlayerSession playerSession))
+                playerObject = playerSession.PlayerObject?.gameObject;
+            if (playerObject == null && roomManager.TryResolveParticipant(clientId, out _, out RoomPlayer participant))
+                playerObject = participant.PlayerObject?.gameObject;
             if (playerObject == null) return;
             NetworkPlayerStamina playerStamina = playerObject.GetComponent<NetworkPlayerStamina>();
             if (playerStamina == null) return;

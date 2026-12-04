@@ -8,6 +8,9 @@ namespace TrollArena.Server.Room
 {
     public class RoomManager : MonoBehaviour
     {
+        public static RoomManager Instance { get; private set; }
+        // Production is disabled; controlled testing also requires silent presentation/input rebinding consumers.
+        public bool ReconnectLifecycleEnabled => false;
         private const int DefaultMaxPlayers = 4;
 
         private readonly Dictionary<string, GameRoom> rooms = new();
@@ -16,15 +19,74 @@ namespace TrollArena.Server.Room
         private readonly Dictionary<ulong, string> clientRooms = new();
         [SerializeField] private double countdownDuration = 5;
         [SerializeField] private double matchDuration = 10;
+        [Header("Reconnect Settings")]
+        [SerializeField, Min(1f)]
+        private float reconnectGraceDuration = 60f;
+        [SerializeField, Min(1f)] private float restoreTimeout = 15f;
+
+        public double ReconnectGraceDuration => reconnectGraceDuration;
         public double CountdownDuration => countdownDuration;
+        public double RestoreTimeout => restoreTimeout;
 
         public event Action<GameRoom> RoomStateChanged;
         public event Action<GameRoom> RoomRemoved;
+        public event Action<GameRoom, RoomPlayer> PlayerTemporarilyDisconnected;
+        public event Action<GameRoom, RoomPlayer> PlayerReconnectExpired;
         //private readonly Dictionary<string, HashSet<ulong>> returnToLobbyVotes = new();
         private string assignedRoomId;
         private void Awake()
         {
+            Instance = this;
             Debug.Log("[ROOM] RoomManager initialized.");
+        }
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
+        public bool TryGetRoom(string roomId, out GameRoom room)
+        {
+            room = null;
+            return !string.IsNullOrWhiteSpace(roomId) && rooms.TryGetValue(roomId.Trim().ToUpperInvariant(), out room);
+        }
+
+        public bool TryResolveParticipant(ulong historicalClientId, out GameRoom room, out RoomPlayer player)
+        {
+            foreach (GameRoom candidate in rooms.Values)
+                foreach (RoomPlayer participant in candidate.MatchParticipants.Values)
+                    if (participant.HasTransportIdentity(historicalClientId))
+                    { room = candidate; player = participant; return true; }
+            room = null; player = null; return false;
+        }
+
+        public RoomPlayer ResolveCharacter(NetworkObject character)
+        {
+            if (character == null) return null;
+            foreach (GameRoom room in rooms.Values)
+                foreach (RoomPlayer participant in room.MatchParticipants.Values)
+                    if (participant.PlayerObject == character) return participant;
+            return null;
+        }
+
+        public bool IsCreator(NetworkObject target, RoomPlayer creator, ulong originalClientId)
+        {
+            RoomPlayer participant = ResolveCharacter(target);
+            if (creator == null) TryResolveParticipant(originalClientId, out _, out creator);
+            if (participant != null)
+                return creator != null ? participant == creator : participant.HasTransportIdentity(originalClientId);
+            return target != null && target.OwnerClientId == originalClientId;
+        }
+
+        internal bool CanRemap(GameRoom room, RoomPlayer player, ulong destination)
+        {
+            return (!clientRooms.TryGetValue(destination, out string mapped) || mapped == room.RoomId) &&
+                (!room.players.TryGetValue(destination, out RoomPlayer occupant) || occupant == player);
+        }
+
+        internal void RemapParticipant(GameRoom room, RoomPlayer player, ulong from, ulong to)
+        {
+            room.players.Remove(from);
+            clientRooms.Remove(from);
+            room.players[to] = player;
+            clientRooms[to] = room.RoomId;
+            room.RemapHost(from, to);
         }
         public void SetAssignedRoomId(string roomId)
         {
@@ -107,26 +169,8 @@ namespace TrollArena.Server.Room
             }
             if (room.RoomState == RoomState.IN_MATCH || room.RoomState == RoomState.STARTING)
             {
-                if (!room.IsOriginalPlayer(userId))
-                {
-                    error = "The match has already started! Please wait until it ends.";
-                    return false;
-                }
-
-                if (!room.TryRejoinPlayer(clientId, playerId, avatarId, userId, out RoomPlayer rejoinedPlayer))
-                {
-                    error = "Failed to rejoin room.";
-                    return false;
-                }
-
-                clientRooms[clientId] = roomId;
-                Debug.Log(
-                    $"[ROOM] Original player rejoined room during match. " +
-                    $"RoomId={roomId}, " +
-                    $"ClientId={clientId}, " +
-                    $"UserId={userId}"
-                );
-                return true;
+                error = "UseAuthenticatedRestorePipeline";
+                return false;
             }
             if (room.RoomState != RoomState.LOBBY)
             {
@@ -152,7 +196,91 @@ namespace TrollArena.Server.Room
             );
             return true;
         }
+        public bool TryHandleTemporaryDisconnect(
+    ulong clientId,
+    string userId,
+    out GameRoom room)
+        {
+            room = null;
 
+            NetworkManager networkManager =
+                NetworkManager.Singleton;
+
+            if (networkManager == null ||
+                !networkManager.IsServer)
+            {
+                return false;
+            }
+
+            if (!TryGetRoomByClientId(clientId, out room))
+                return false;
+
+            if (room == null)
+                return false;
+
+            if (room.RoomState != RoomState.IN_MATCH &&
+                room.RoomState != RoomState.STARTING)
+            {
+                return false;
+            }
+
+            if (!room.TryGetOriginalPlayer(
+                    userId,
+                    out RoomPlayer participant))
+            {
+                return false;
+            }
+
+            if (participant.ClientId != clientId)
+                return false;
+
+            if (!room.Players.TryGetValue(
+                    clientId,
+                    out RoomPlayer roomPlayer) ||
+                roomPlayer != participant)
+            {
+                return false;
+            }
+
+            double serverTime =
+                networkManager.ServerTime.Time;
+
+            bool marked = participant.ConnectionState == PlayerConnectionState.AwaitingReconnect ||
+                participant.ConnectionState == PlayerConnectionState.ReconnectExpired ||
+                (participant.ConnectionState == PlayerConnectionState.Restoring ?
+                participant.TryInterruptRestore(clientId, participant.ConnectionGeneration, serverTime) :
+                participant.TryMarkDisconnected(serverTime, reconnectGraceDuration));
+            if (!marked)
+            {
+                return false;
+            }
+
+            FindFirstObjectByType<TrollArena.Server.Gift.GiftDepositSystem>()?.CancelDeposit(participant.GameplayClientId);
+            if (participant.PlayerObject != null && participant.PlayerObject.IsSpawned)
+            {
+                participant.PlayerObject.GetComponent<TrollArena.Shared.Player.NetworkPlayerPickupController>()?.ServerCancelUncommittedPickup();
+                participant.PlayerObject.GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerSuspendConnectionInput();
+                participant.PlayerObject.GetComponent<ServerPlayerMovement>()?.ServerResetInputSequence();
+                participant.PlayerObject.RemoveOwnership();
+            }
+
+            Debug.Log(
+                $"[TEMPORARY DISCONNECT] " +
+                $"Room={room.RoomId} | " +
+                $"UserId={participant.UserId} | " +
+                $"ClientId={clientId} | " +
+                $"State={participant.ConnectionState} | " +
+                $"DisconnectedAt={participant.DisconnectedAt:F2} | " +
+                $"Deadline={participant.ReconnectDeadline:F2}"
+            );
+
+            PlayerTemporarilyDisconnected?.Invoke(
+                room,
+                participant
+            );
+
+            return true;
+        }
         public bool TryLeaveRoom(
             ulong clientId,
             out string roomId,
@@ -169,6 +297,8 @@ namespace TrollArena.Server.Room
                 return false;
             }
             bool wasHost = room.IsHost(clientId);
+            bool acceptedPermanentLeave = room.Players.TryGetValue(clientId, out RoomPlayer leaving) &&
+                leaving.ConnectionState == PlayerConnectionState.PermanentlyRemoved;
             room.RemovePlayer(clientId);
             clientRooms.Remove(clientId);
             //if (returnToLobbyVotes.TryGetValue(roomId, out var votes))
@@ -177,9 +307,14 @@ namespace TrollArena.Server.Room
             //}
             if (room.Players.Count == 0)
             {
+                if (HasPendingResults(room)) return true;
+                if (room.RoomState == RoomState.ENDED && !room.ResultSubmissionFinished) return true;
                 //returnToLobbyVotes.Remove(roomId);
-                RoomRemoved?.Invoke(room);
+                if ((room.RoomState == RoomState.STARTING || room.RoomState == RoomState.IN_MATCH) &&
+                    (ReconnectLifecycleEnabled || acceptedPermanentLeave))
+                    return true;
                 rooms.Remove(roomId);
+                RoomRemoved?.Invoke(room);
                 Debug.Log($"[ROOM WORLD] Released Room={roomId}");
                 room = null;
                 return true;
@@ -312,7 +447,7 @@ namespace TrollArena.Server.Room
             if (!NetworkManager.Singleton.IsServer)
                 return;
             double serverTime = NetworkManager.Singleton.ServerTime.Time;
-            foreach (GameRoom room in rooms.Values)
+            foreach (GameRoom room in new List<GameRoom>(rooms.Values))
             {
                 if (room.RoomState == RoomState.STARTING && serverTime >= room.MatchStartTime)
                 {
@@ -330,6 +465,53 @@ namespace TrollArena.Server.Room
                         RoomStateChanged?.Invoke(room);
                     }
                 }
+                if (rooms.TryGetValue(room.RoomId, out GameRoom currentRoom) && currentRoom == room)
+                    UpdateReconnectDeadlines(room, serverTime);
+                if (room.RoomState == RoomState.ENDED && room.ResultsCaptured)
+                {
+                    foreach (RoomPlayer player in new List<RoomPlayer>(room.Players.Values))
+                        if (!NetworkManager.Singleton.ConnectedClients.ContainsKey(player.ClientId))
+                        { room.players.Remove(player.ClientId); clientRooms.Remove(player.ClientId); }
+                    if (room.Players.Count > 0 && !room.ContainsPlayer(room.HostClientId)) room.TryAssignNewHost();
+                    if (room.Players.Count == 0 && room.ResultSubmissionFinished && !HasPendingResults(room))
+                    { rooms.Remove(room.RoomId); RoomRemoved?.Invoke(room); }
+                    else if (room.Players.Count > 0) TryCompleteReturnToLobby(room);
+                }
+                if (room.RoomState == RoomState.LOBBY && room.Players.Count == 0 && !HasPendingResults(room) && rooms.Remove(room.RoomId))
+                    RoomRemoved?.Invoke(room);
+            }
+        }
+        private bool HasPendingResults(GameRoom room)
+        {
+            var results = FindFirstObjectByType<TrollArena.Server.Result.MatchResultNetworkHandler>();
+            return results != null && results.HasPendingResultsForRoom(room.RoomId);
+        }
+
+        private void UpdateReconnectDeadlines(GameRoom room, double serverTime)
+        {
+            if (room.RoomState != RoomState.STARTING && room.RoomState != RoomState.IN_MATCH)
+                return;
+
+            foreach (RoomPlayer participant in new List<RoomPlayer>(room.MatchParticipants.Values))
+            {
+                // A timeout interrupts restoration without granting a fresh grace period.
+                if (participant.ConnectionState == PlayerConnectionState.Restoring &&
+                    serverTime >= participant.RestoreStartedAt + restoreTimeout)
+                {
+                    participant.TryInterruptRestore(participant.ClientId,
+                        participant.ConnectionGeneration, serverTime);
+                }
+                else
+                {
+                    participant.TryMarkReconnectExpired(serverTime);
+                }
+                if (participant.TryReportReconnectExpiration())
+                {
+                    Debug.Log($"[RECONNECT EXPIRED] Room={room.RoomId} | UserId={participant.UserId} | Generation={participant.ConnectionGeneration}");
+                    PlayerReconnectExpired?.Invoke(room, participant);
+                }
+                if (room.RoomState != RoomState.STARTING && room.RoomState != RoomState.IN_MATCH)
+                    break;
             }
         }
 

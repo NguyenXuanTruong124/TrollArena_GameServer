@@ -39,7 +39,8 @@ namespace TrollArena.Shared.Player
             if (!IsServer || !playerState.IsAlive.Value) return;
 
             playerState.IsAlive.Value = false;
-            ServerPlayerDied?.Invoke(OwnerClientId);
+            var participant = TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(NetworkObject);
+            ServerPlayerDied?.Invoke(participant != null ? participant.GameplayClientId : OwnerClientId);
             Vector3 deathPosition = transform.position;
             CombatVfxNetwork.Instance?.ServerPlayPlayerDeath(deathPosition);
         }

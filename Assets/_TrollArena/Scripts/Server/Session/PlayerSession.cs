@@ -10,7 +10,7 @@ namespace TrollArena.Server.Session
         public string AvatarId { get; private set; }
         public string UserId { get; }
         public NetworkObject PlayerObject { get; set; }
-
+        public bool HasRequestedPermanentLeave { get; private set; }
         public PlayerSession(
             ulong clientId,
             string playerId,
@@ -26,6 +26,14 @@ namespace TrollArena.Server.Session
         public void SetAvatarId(string avatarId)
         {
             AvatarId = string.IsNullOrEmpty(avatarId) ? "avatar_01" : avatarId;
+        }
+        public void MarkPermanentLeaveRequested()
+        {
+            HasRequestedPermanentLeave = true;
+        }
+        public void ResetPermanentLeaveRequest()
+        {
+            HasRequestedPermanentLeave = false;
         }
     }
 }

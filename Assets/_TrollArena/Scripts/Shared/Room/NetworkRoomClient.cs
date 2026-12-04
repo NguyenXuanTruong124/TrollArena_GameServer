@@ -7,6 +7,34 @@ namespace TrollArena.Shared.Room
 {
     public class NetworkRoomClient : NetworkBehaviour
     {
+        public static event Action<ulong, ReconnectRequest, NetworkRoomClient> ReconnectRequested;
+        public event Action<ReconnectResult> ReconnectResponded;
+        public static event Action<ulong, ReconnectRequest, NetworkRoomClient> SynchronizationAcknowledged;
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void AcknowledgeReconnectRpc(string acknowledgementJson, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || acknowledgementJson == null || acknowledgementJson.Length > 2048) return;
+            ReconnectRequest ack;
+            try { ack = JsonUtility.FromJson<ReconnectRequest>(acknowledgementJson); }
+            catch (Exception) { return; }
+            if (ack != null) SynchronizationAcknowledged?.Invoke(rpcParams.Receive.SenderClientId, ack, this);
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        public void RequestReconnectRpc(string requestJson, RpcParams rpcParams = default)
+        {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || requestJson == null || requestJson.Length > 1024) return;
+            ReconnectRequest request;
+            try { request = JsonUtility.FromJson<ReconnectRequest>(requestJson); }
+            catch (Exception) { return; }
+            if (request != null) ReconnectRequested?.Invoke(rpcParams.Receive.SenderClientId, request, this);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        public void ReconnectResultRpc(string resultJson, RpcParams rpcParams = default)
+        {
+            ReconnectResponded?.Invoke(JsonUtility.FromJson<ReconnectResult>(resultJson));
+        }
         public static event Action<ulong, NetworkRoomClient, GameMode> CreateRoomRequested;
         public string CurrentRoomId { get; private set; }
 
@@ -120,13 +148,14 @@ namespace TrollArena.Shared.Room
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        public void LeaveRoomRpc()
+        public void LeaveRoomRpc(RpcParams rpcParams = default)
         {
+            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
             Debug.Log(
                 $"[ROOM] Leave room request received. " +
                 $"ClientId={OwnerClientId} "
             );
-            LeaveRoomRequested?.Invoke(OwnerClientId, this);
+            LeaveRoomRequested?.Invoke(rpcParams.Receive.SenderClientId, this);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]

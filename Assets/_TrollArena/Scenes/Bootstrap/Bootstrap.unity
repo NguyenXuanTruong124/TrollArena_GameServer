@@ -1199,6 +1199,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
   connectionApprovalHandler: {fileID: 1994253826}
+  roomManager: {fileID: 778569098}
   backendUrl: http://localhost:3000
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &249351656
@@ -24557,6 +24558,12 @@ MonoBehaviour:
   - {fileID: 455615969}
   - {fileID: 1033698016}
   minItemSpawnDistance: 1.5
+  enableItemMigration: 1
+  migrationDelay: 10
+  migrationCheckInterval: 5
+  migrationProtectionRadius: 10
+  migrationTargetRatio: 0.6
+  maxMigrationPerTick: 2
 --- !u!114 &2118084246
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -2,8 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Connection;
+using TrollArena.Server.Room;
 using TrollArena.Server.Session;
 using TrollArena.Shared.Network;
+using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -11,7 +13,7 @@ using UnityEngine.Networking;
 public class PlayerSessionManager : MonoBehaviour
 {
     [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
-
+    [SerializeField] private RoomManager roomManager;
     [Header("Backend Sync")]
     [SerializeField] private string backendUrl = "http://localhost:3000";
     [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
@@ -21,13 +23,15 @@ public class PlayerSessionManager : MonoBehaviour
     private NetworkManager networkManager;
 
     public event Action<ulong> PlayerSessionRemoved;
+    public event Action<PlayerSession, PlayerDisconnectType> PlayerDisconnected;
 
     private void Awake()
     {
-        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_MANAGER_URL");
-        if (!string.IsNullOrEmpty(envUrl)) backendUrl = envUrl.TrimEnd('/');
+        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL");
+        backendUrl = ConnectionApprovalHandler.ResolveBackendBaseUrl(backendUrl, envUrl);
         var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
         if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
+        if (roomManager == null) roomManager = FindFirstObjectByType<RoomManager>();
     }
 
     public void Initialize(NetworkManager manager)
@@ -83,17 +87,38 @@ public class PlayerSessionManager : MonoBehaviour
             connectionApprovalHandler.RemoveApprovedPayload(clientId);
             return;
         }
-        sessions.Remove(clientId);
-        connectionApprovalHandler.RemoveApprovedPayload(clientId);
+        PlayerDisconnectType disconnectType =
+        ResolveAfterSynchronizationRecovery(session);
+
         Debug.Log(
-                $"[SESSION] Player session removed. " +
-                $"ClientId={clientId}, " +
-                $"PlayerId={session.PlayerId}"
-            );
+            $"[DISCONNECT CLASSIFICATION] " +
+            $"ClientId={clientId} | " +
+            $"UserId={session.UserId} | " +
+            $"Type={disconnectType}"
+        );
+        bool preserved = disconnectType == PlayerDisconnectType.TemporaryDisconnect &&
+            roomManager != null && roomManager.ReconnectLifecycleEnabled && TryPreserveMatchParticipant(session);
+
+        sessions.Remove(clientId);
+
+        connectionApprovalHandler
+            .RemoveApprovedPayload(clientId);
+
+        Debug.Log(
+            $"[SESSION] Player session removed. " +
+            $"ClientId={clientId}"
+        );
+
+        // New event for the upcoming reconnect lifecycle.
+        PlayerDisconnected?.Invoke(
+            session,
+            disconnectType
+        );
+        if (preserved) return;
         PlayerSessionRemoved?.Invoke(clientId);
 
         // Tự động thông báo sang Backend giải phóng cờ is_in_match khi người chơi rớt mạng / tắt ngang
-        if (!string.IsNullOrEmpty(session.UserId))
+        if (!session.HasRequestedPermanentLeave && !string.IsNullOrEmpty(session.UserId))
         {
             StartCoroutine(NotifyBackendClearPlayer(session.UserId));
         }
@@ -101,6 +126,7 @@ public class PlayerSessionManager : MonoBehaviour
 
     private IEnumerator NotifyBackendClearPlayer(string userId)
     {
+        if (backendUrl == null) { Debug.LogError("[BACKEND] BackendConfigurationInvalid; match clear was not sent."); yield break; }
         string url = $"{backendUrl.TrimEnd('/')}/api/matches/clear";
         string json = $"{{\"userIds\":[\"{userId}\"]}}";
 
@@ -148,5 +174,105 @@ public class PlayerSessionManager : MonoBehaviour
     public IEnumerable<PlayerSession> GetActiveSessions()
     {
         return sessions.Values;
+    }
+    private PlayerDisconnectType ResolveDisconnectType(PlayerSession session)
+    {
+        if (session == null)
+        {
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        if (session.HasRequestedPermanentLeave)
+        {
+            return PlayerDisconnectType.PermanentLeave;
+        }
+
+        if (roomManager == null)
+        {
+            Debug.LogError(
+                "[SESSION] RoomManager is missing."
+            );
+
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        if (!roomManager.TryGetRoomByClientId(
+                session.ClientId,
+                out GameRoom room))
+        {
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        if (room == null)
+        {
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        bool isActiveMatch =
+            room.RoomState == RoomState.STARTING ||
+            room.RoomState == RoomState.IN_MATCH;
+
+        if (!isActiveMatch)
+        {
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        if (!room.TryGetOriginalPlayer(
+                session.UserId,
+                out RoomPlayer participant))
+        {
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        if (participant.ClientId != session.ClientId)
+        {
+            return PlayerDisconnectType.NormalDisconnect;
+        }
+
+        if (participant.ConnectionState ==
+            PlayerConnectionState.PermanentlyRemoved)
+        {
+            return PlayerDisconnectType.PermanentLeave;
+        }
+
+        return PlayerDisconnectType.TemporaryDisconnect;
+    }
+    private PlayerDisconnectType ResolveAfterSynchronizationRecovery(PlayerSession session)
+    {
+        FindFirstObjectByType<PlayerRestoreCoordinator>()?.RecoverUnconfirmedCompletion(session);
+        return ResolveDisconnectType(session);
+    }
+    private bool TryPreserveMatchParticipant(
+    PlayerSession session)
+    {
+        if (session == null || roomManager == null)
+            return false;
+
+        return roomManager.TryHandleTemporaryDisconnect(
+            session.ClientId,
+            session.UserId,
+            out _
+        );
+    }
+    public bool TryMarkPermanentLeaveRequested(ulong clientId)
+    {
+        if (!sessions.TryGetValue(
+                clientId,
+                out PlayerSession session))
+        {
+            return false;
+        }
+
+        if (session.HasRequestedPermanentLeave) return true;
+        session.MarkPermanentLeaveRequested();
+        if (!string.IsNullOrEmpty(session.UserId))
+            StartCoroutine(NotifyBackendClearPlayer(session.UserId));
+
+        Debug.Log(
+            $"[SESSION] Permanent leave requested | " +
+            $"ClientId={clientId}"
+        );
+
+        return true;
     }
 }

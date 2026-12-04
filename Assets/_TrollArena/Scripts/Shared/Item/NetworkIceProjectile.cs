@@ -24,6 +24,7 @@ namespace TrollArena.Shared.Item
 
         private Vector3 velocity;
         private ulong shooterClientId;
+        private TrollArena.Server.Room.RoomPlayer shooterParticipant;
 
         private float age;
         private bool initialized;
@@ -35,6 +36,7 @@ namespace TrollArena.Shared.Item
             if (!IsServer) return;
 
             shooterClientId = shooterId;
+            TrollArena.Server.Room.RoomManager.Instance?.TryResolveParticipant(shooterId, out _, out shooterParticipant);
             velocity = initialVelocity;
             age = 0f;
             initialized = true;
@@ -100,7 +102,7 @@ namespace TrollArena.Shared.Item
 
                 NetworkObject hitNetworkObject = hit.collider.GetComponentInParent<NetworkObject>();
 
-                if (hitNetworkObject != null && hitNetworkObject.OwnerClientId == shooterClientId)
+                if (IsShooter(hitNetworkObject))
                 {
                     continue;
                 }
@@ -125,7 +127,7 @@ namespace TrollArena.Shared.Item
 
             if (targetState != null)
             {
-                if (targetState.OwnerClientId != shooterClientId)
+                if (!IsShooter(targetState.NetworkObject))
                 {
                     NetworkCombatAudio audio = targetState.GetComponent<NetworkCombatAudio>();
                     if (targetState.IsShieldActive.Value)
@@ -152,6 +154,12 @@ namespace TrollArena.Shared.Item
             if (!IsSpawned) return;
 
             NetworkObject.Despawn();
+        }
+        private bool IsShooter(NetworkObject target)
+        {
+            var rooms = TrollArena.Server.Room.RoomManager.Instance;
+            return rooms != null ? rooms.IsCreator(target, shooterParticipant, shooterClientId) :
+                target != null && target.OwnerClientId == shooterClientId;
         }
     }
 }

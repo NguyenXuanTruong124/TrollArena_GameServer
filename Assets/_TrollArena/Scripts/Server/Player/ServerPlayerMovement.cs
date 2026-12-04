@@ -38,6 +38,15 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
     private float remoteSnapshotAccumulator;
     private double movementSimulationBudget;
     private PlayerRespawnSystem respawnSystem;
+    public float ReconnectVerticalVelocity => simulation != null ? simulation.VerticalVelocity : 0f;
+    public void ReplayReconnectMovement()
+    {
+        if (IsServer && IsSpawned)
+        {
+            networkMovement.ServerReplayReconnectMovement(transform.position, transform.rotation, ReconnectVerticalVelocity);
+            SendOwnerAuthoritativeState();
+        }
+    }
     private void Awake()
     {
         networkMovement = GetComponent<NetworkPlayerMovement>();
@@ -288,6 +297,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
 
     private void SendOwnerAuthoritativeState()
     {
+        if (NetworkManager == null || !NetworkManager.ConnectedClients.ContainsKey(OwnerClientId)) return;
         ServerMovementState state = new(
             transform.position,
             transform.rotation,

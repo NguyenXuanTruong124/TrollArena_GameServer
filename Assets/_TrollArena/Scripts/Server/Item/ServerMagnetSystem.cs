@@ -221,7 +221,7 @@ namespace TrollArena.Server.Item
 
             int giftId = gift.GiftInstanceId.Value;
 
-            bool success = giftPickupSystem.TryPickUp(giftId, OwnerClientId, pickupDistance, out _, horizontalOnly: true);
+            bool success = giftPickupSystem.TryPickUpForActiveMagnet(giftId, networkObject, pickupDistance, out _);
 
             if (!success) return;
 

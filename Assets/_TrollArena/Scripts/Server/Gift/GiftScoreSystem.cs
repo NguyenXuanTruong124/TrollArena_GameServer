@@ -34,6 +34,12 @@ namespace TrollArena.Server.Gift
             public int Count;
             public double LastDepositTime;
         }
+        public void GetReconnectCombo(ulong clientId, out int count, out double lastDeposit, out float window)
+        {
+            count = comboStates.TryGetValue(clientId, out ComboState combo) ? combo.Count : 0;
+            lastDeposit = combo != null ? combo.LastDepositTime : 0;
+            window = comboWindow;
+        }
 
         private void OnEnable()
         {
@@ -222,6 +228,7 @@ namespace TrollArena.Server.Gift
         public bool TransferPlayerScore(ulong oldClientId, ulong newClientId, out int transferredScore)
         {
             transferredScore = 0;
+            if (!CanTransferPlayerScore(oldClientId, newClientId)) return false;
             if (oldClientId == newClientId)
             {
                 playerScores.TryGetValue(newClientId, out transferredScore);
@@ -248,6 +255,8 @@ namespace TrollArena.Server.Gift
 
             return true;
         }
+        public bool CanTransferPlayerScore(ulong from, ulong to) => from == to ||
+            (!playerScores.ContainsKey(to) && !comboStates.ContainsKey(to));
 
         private void HandlePlayerSessionRemoved(ulong clientId)
         {
