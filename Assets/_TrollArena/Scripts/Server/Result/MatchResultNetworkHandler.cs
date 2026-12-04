@@ -40,7 +40,7 @@ namespace TrollArena.Server.Result
         private MatchResultNetworkBridge bridge;
 
         [Header("Backend Integration")]
-        [SerializeField] private string backendUrl = "http://127.0.0.1:3000";
+        [SerializeField] private string backendUrl = "http://localhost:3000";
         [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
 
         private void OnEnable()
