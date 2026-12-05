@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Gameplay;
 using TrollArena.Server.Room;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -177,15 +178,32 @@ namespace TrollArena.Server.Result
                 }
 
                 // Nếu người chơi out ngang (không còn trong phòng) -> Thưởng 0 coin!
-                // Nếu người chơi ở lại đến hết trận -> rewardCoins = -1 (để Backend tự động tính thưởng theo Rank)
+                // Nếu người chơi ở lại đến hết trận -> rewardCoins = -1 (để Backend tự động tính thưởng theo Rank / Mode)
                 int playerRewardCoins = isStillInRoom ? -1 : 0;
+
+                string teamName = "none";
+                int recordedScore = p.Score;
+
+                if (room.GameMode == GameMode.TEAM_2V2)
+                {
+                    if (p.PlayerTeam == PlayerTeam.TEAM_A)
+                    {
+                        teamName = "red";
+                        recordedScore = snapshot.TeamAScore;
+                    }
+                    else if (p.PlayerTeam == PlayerTeam.TEAM_B)
+                    {
+                        teamName = "blue";
+                        recordedScore = snapshot.TeamBScore;
+                    }
+                }
 
                 dto.playerResults.Add(new ServerRecordPlayerResultDto
                 {
                     userId = playerIdentifier,
-                    score = p.Score,
+                    score = recordedScore,
                     rank = p.Rank,
-                    team = "none",
+                    team = teamName,
                     rewardCoins = playerRewardCoins
                 });
             }
