@@ -97,7 +97,10 @@ namespace TrollArena.Server.Room
             }
             if (players.TryAdd(player.ClientId, player)) 
             {
-                gameModeRule.SetupPlayers(players.Values);
+                if (roomState == RoomState.LOBBY)
+                {
+                    gameModeRule.SetupPlayers(players.Values);
+                }
                 return true;
             }
             return false;
@@ -106,7 +109,11 @@ namespace TrollArena.Server.Room
         public bool RemovePlayer(ulong clientId)
         {
             if(!players.Remove(clientId)) return false;
-            gameModeRule.SetupPlayers(players.Values);
+            // Chỉ chia lại team khi phòng đang ở LOBBY; tuyệt đối không chia lại team khi đang IN_MATCH / STARTING / ENDED
+            if (roomState == RoomState.LOBBY)
+            {
+                gameModeRule.SetupPlayers(players.Values);
+            }
             return true;
         }
 

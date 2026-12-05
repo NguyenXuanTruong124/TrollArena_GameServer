@@ -73,6 +73,18 @@ namespace TrollArena.Server.Result
                     return scoreCompare;
                 }
 
+                // Hòa điểm (> 0): người đạt được mức điểm đó trước sẽ xếp hạng cao hơn
+                if (a.score > 0)
+                {
+                    long orderA = giftScoreSystem.TryGetPlayerLastScoreOrder(a.clientId, out long oa) ? oa : long.MaxValue;
+                    long orderB = giftScoreSystem.TryGetPlayerLastScoreOrder(b.clientId, out long ob) ? ob : long.MaxValue;
+                    int orderCompare = orderA.CompareTo(orderB);
+                    if (orderCompare != 0)
+                    {
+                        return orderCompare;
+                    }
+                }
+
                 return a.clientId.CompareTo(b.clientId);
             });
 
@@ -82,8 +94,38 @@ namespace TrollArena.Server.Result
 
             if (room.GameMode == GameMode.TEAM_2V2)
             {
-                giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_A, out teamAScore);
-                giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_B, out teamBScore);
+                List<ulong> teamAMembers = new();
+                List<ulong> teamBMembers = new();
+                long sumA = 0;
+                long sumB = 0;
+
+                foreach (var entry in playerScores)
+                {
+                    PlayerTeam memberTeam = PlayerTeam.NONE;
+                    if (context != null)
+                    {
+                        context.PlayerTeams.TryGetValue(entry.clientId, out memberTeam);
+                    }
+                    if (memberTeam == PlayerTeam.NONE && room.Players != null && room.Players.TryGetValue(entry.clientId, out RoomPlayer rp))
+                    {
+                        memberTeam = rp.PlayerTeam;
+                    }
+
+                    if (memberTeam == PlayerTeam.TEAM_A)
+                    {
+                        teamAMembers.Add(entry.clientId);
+                        sumA += entry.score;
+                    }
+                    else if (memberTeam == PlayerTeam.TEAM_B)
+                    {
+                        teamBMembers.Add(entry.clientId);
+                        sumB += entry.score;
+                    }
+                }
+
+                teamAScore = (int)System.Math.Min(sumA, int.MaxValue);
+                teamBScore = (int)System.Math.Min(sumB, int.MaxValue);
+
                 if (teamAScore > teamBScore)
                 {
                     winTeam = PlayerTeam.TEAM_A;
@@ -92,8 +134,28 @@ namespace TrollArena.Server.Result
                 {
                     winTeam = PlayerTeam.TEAM_B;
                 }
+                else if (teamAScore > 0)
+                {
+                    // Hòa điểm (> 0): đội nào đạt được mức điểm đó trước sẽ thắng (#1)
+                    long teamAOrder = giftScoreSystem.TryGetTeamLastScoreOrder(teamAMembers, out long oa) ? oa : long.MaxValue;
+                    long teamBOrder = giftScoreSystem.TryGetTeamLastScoreOrder(teamBMembers, out long ob) ? ob : long.MaxValue;
+
+                    if (teamAOrder < teamBOrder)
+                    {
+                        winTeam = PlayerTeam.TEAM_A;
+                    }
+                    else if (teamBOrder < teamAOrder)
+                    {
+                        winTeam = PlayerTeam.TEAM_B;
+                    }
+                    else
+                    {
+                        winTeam = PlayerTeam.NONE;
+                    }
+                }
                 else
                 {
+                    // Hòa 0 - 0: không ai ghi điểm -> giữ Hòa (cả 2 đội xếp #2)
                     winTeam = PlayerTeam.NONE;
                 }
             }
