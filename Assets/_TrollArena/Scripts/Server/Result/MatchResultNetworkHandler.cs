@@ -40,9 +40,14 @@ namespace TrollArena.Server.Result
         [SerializeField] private MatchResultSystem matchResultSystem;
         private MatchResultNetworkBridge bridge;
 
-        [Header("Backend Integration")]
-        [SerializeField] private string backendUrl = "http://localhost:3000";
-        [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
+        private string backendUrl = "https://api-capstone-mini.kaelvercula.me";
+        private string serverToken = "trollarena_secure_cleanup_token_2026";
+
+        public void ConfigureBackend(string url, string token)
+        {
+            if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');
+            if (!string.IsNullOrWhiteSpace(token)) serverToken = token;
+        }
 
         private void OnEnable()
         {

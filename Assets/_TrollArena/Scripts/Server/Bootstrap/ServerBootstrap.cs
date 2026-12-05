@@ -34,6 +34,35 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private RoomManager roomManager;
         [Header("Player Spawn")]
         [SerializeField] private PlayerSpawnSystem playerSpawnSystem;
+
+        [Header("Backend Config")]
+        [SerializeField] private string backendUrl = "https://api-capstone-mini.kaelvercula.me";
+        [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
+
+        private void Awake()
+        {
+            ApplyBackendConfig();
+        }
+
+        private void ApplyBackendConfig()
+        {
+            var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_MANAGER_URL");
+            if (!string.IsNullOrEmpty(envUrl)) backendUrl = envUrl;
+
+            var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
+            if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
+
+            string normalizedUrl = string.IsNullOrWhiteSpace(backendUrl) ? "" : backendUrl.TrimEnd('/');
+
+            if (playerSessionManager != null)
+                playerSessionManager.ConfigureBackend(normalizedUrl, serverToken);
+
+            if (matchResultNetworkHandler != null)
+                matchResultNetworkHandler.ConfigureBackend(normalizedUrl, serverToken);
+
+            Debug.Log($"[SERVER] Backend config applied | Url={normalizedUrl}");
+        }
+
         private void Start()
         {
 #if UNITY_SERVER || UNITY_EDITOR
