@@ -12,9 +12,8 @@ public class PlayerSessionManager : MonoBehaviour
 {
     [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
 
-    [Header("Backend Sync")]
-    [SerializeField] private string backendUrl = "http://localhost:3000";
-    [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
+    private string backendUrl = "https://api-capstone-mini.kaelvercula.me";
+    private string serverToken = "trollarena_secure_cleanup_token_2026";
 
     private readonly Dictionary<ulong, PlayerSession> sessions = new();
 
@@ -22,12 +21,10 @@ public class PlayerSessionManager : MonoBehaviour
 
     public event Action<ulong> PlayerSessionRemoved;
 
-    private void Awake()
+    public void ConfigureBackend(string url, string token)
     {
-        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_MANAGER_URL");
-        if (!string.IsNullOrEmpty(envUrl)) backendUrl = envUrl.TrimEnd('/');
-        var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
-        if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
+        if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');
+        if (!string.IsNullOrWhiteSpace(token)) serverToken = token;
     }
 
     public void Initialize(NetworkManager manager)
