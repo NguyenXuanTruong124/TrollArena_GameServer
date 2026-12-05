@@ -24,7 +24,9 @@ namespace TrollArena.Server.Gift
         [SerializeField] private ScoringGiftType specialGiftType;
 
         private readonly Dictionary<ulong, int> playerScores = new();
+        private readonly Dictionary<ulong, long> playerLastScoreOrders = new();
         private readonly Dictionary<ulong, ComboState> comboStates = new();
+        private long scoreOrderSequence = 0;
         public sealed class DepositScoreCommit
         {
             public bool IsCommitted { get; internal set; }
@@ -194,6 +196,7 @@ namespace TrollArena.Server.Gift
             try
             {
                 playerScores[clientId] = totalScore;
+                playerLastScoreOrders[clientId] = ++scoreOrderSequence;
                 if (commit != null) commit.IsCommitted = true;
             }
             catch
@@ -213,9 +216,47 @@ namespace TrollArena.Server.Gift
                 clientId, out totalScore);
         }
 
+        public bool TryGetPlayerLastScoreOrder(
+            ulong clientId,
+            out long lastScoreOrder)
+        {
+            return playerLastScoreOrders.TryGetValue(
+                clientId, out lastScoreOrder);
+        }
+
+        public bool TryGetTeamLastScoreOrder(
+            IEnumerable<ulong> teamMemberClientIds,
+            out long teamLastScoreOrder)
+        {
+            teamLastScoreOrder = long.MaxValue;
+            if (teamMemberClientIds == null) return false;
+
+            bool foundAny = false;
+            long maxOrder = 0;
+
+            foreach (ulong clientId in teamMemberClientIds)
+            {
+                if (playerLastScoreOrders.TryGetValue(clientId, out long order))
+                {
+                    if (!foundAny || order > maxOrder)
+                    {
+                        maxOrder = order;
+                        foundAny = true;
+                    }
+                }
+            }
+
+            if (foundAny)
+            {
+                teamLastScoreOrder = maxOrder;
+            }
+            return foundAny;
+        }
+
         public bool RemovePlayerScore(ulong clientId)
         {
             comboStates.Remove(clientId);
+            playerLastScoreOrders.Remove(clientId);
             return playerScores.Remove(clientId);
         }
 
@@ -238,6 +279,12 @@ namespace TrollArena.Server.Gift
             else
             {
                 playerScores.TryGetValue(newClientId, out transferredScore);
+            }
+
+            if (playerLastScoreOrders.TryGetValue(oldClientId, out long lastOrder))
+            {
+                playerLastScoreOrders.Remove(oldClientId);
+                playerLastScoreOrders[newClientId] = lastOrder;
             }
 
             if (comboStates.TryGetValue(oldClientId, out ComboState combo))
