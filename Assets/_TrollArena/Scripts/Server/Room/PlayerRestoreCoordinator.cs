@@ -236,7 +236,7 @@ namespace TrollArena.Server.Room
             }
             var hotspot = FindFirstObjectByType<TrollArena.Server.Spawn.ServerHotspotController>();
             result.HotspotPhase = hotspot != null ? hotspot.CurrentPhase : 0;
-            result.SynchronizationRevision = TrollArena.Shared.Gift.GiftNetworkBridge.NextStateRevision();
+            //result.SynchronizationRevision = TrollArena.Shared.Gift.GiftNetworkBridge.NextStateRevision();
             return result;
         }
 
