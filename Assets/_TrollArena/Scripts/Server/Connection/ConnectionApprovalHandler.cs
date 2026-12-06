@@ -143,6 +143,7 @@ namespace TrollArena.Server.Connection
             response.CreatePlayerObject = false;
             response.Pending = false;
 
+            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic("AUTH_APPROVED", detail: $"ClientId={request.ClientNetworkId} | UserId={payload.userId} | Protocol={payload.protocolVersion} | CreatePlayerObject={response.CreatePlayerObject}");
             Debug.Log(
                 $"[CONNECTION] Client approved. " +
                 $"ClientId={request.ClientNetworkId}, " +
@@ -155,6 +156,7 @@ namespace TrollArena.Server.Connection
             NetworkManager.ConnectionApprovalResponse response,
             string reason)
         {
+            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic("AUTH_REJECTED", detail: "Reason=" + reason);
             Debug.LogWarning(
                 $"[CONNECTION] Client rejected. Reason={reason}"
             );

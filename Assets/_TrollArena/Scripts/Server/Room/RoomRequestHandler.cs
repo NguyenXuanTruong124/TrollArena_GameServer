@@ -141,6 +141,7 @@ namespace TrollArena.Server.Room
                 var offer = new ReconnectResult { RoomId = activeRoom.RoomId, MatchSessionId = activeRoom.MatchSessionId,
                     FailureReason = participant.ConnectionState == PlayerConnectionState.PermanentlyRemoved ?
                         ReconnectFailureReason.PermanentlyRemoved : ReconnectFailureReason.MatchIdentityRequired };
+                RoomManager.ReconnectDiagnostic("MANUAL_REQUEST", participant, $"Phase=JoinOffer | NewClientId={clientId} | AuthenticatedUserId={session.UserId} | Result={offer.FailureReason}");
                 networkRoomClient.ReconnectResultRpc(JsonUtility.ToJson(offer), networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 return;
             }
@@ -740,18 +741,30 @@ namespace TrollArena.Server.Room
         }
         private void HandleReconnect(ulong clientId, ReconnectRequest request, NetworkRoomClient client)
         {
-            if (client == null || client.OwnerClientId != clientId || !client.IsSpawned) return;
+            if (client == null || client.OwnerClientId != clientId || !client.IsSpawned)
+            { RoomManager.ReconnectDiagnostic("MANUAL_REQUEST", detail: $"Phase=ChannelRejected | ActualSender={clientId} | ChannelOwner={client?.OwnerClientId} | ChannelSpawned={client?.IsSpawned} | Request={request?.RequestId} | Mode={request?.Mode}"); return; }
             playerSessionManager.TryGetSession(clientId, out PlayerSession session);
             ReconnectResult result = GetComponent<PlayerRestoreCoordinator>().Prepare(session, request, client);
+            RoomManager.ReconnectDiagnostic("MANUAL_REQUEST", detail: $"Phase=PrepareResult | ActualSender={clientId} | AuthenticatedUserId={session?.UserId} | RoomId={request?.RoomId} | MatchSessionId={request?.MatchSessionId} | Request={request?.RequestId} | Mode={request?.Mode} | Accepted={result.Accepted} | Reason={result.FailureReason} | CharacterObjectId={(result.HasCharacter ? result.CharacterObjectId.ToString() : "unavailable")} | Generation={result.ConnectionGeneration} | Revision={result.SynchronizationRevision}");
             client.ReconnectResultRpc(JsonUtility.ToJson(result), client.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             if (result.Accepted && roomManager.TryGetRoom(result.RoomId, out GameRoom room)) BroadcastRoomState(room);
         }
         private void HandleSynchronizationAcknowledged(ulong sender, ReconnectRequest acknowledgement, NetworkRoomClient client)
         {
             if (client == null || !client.IsSpawned || client.OwnerClientId != sender ||
-                !playerSessionManager.TryGetSession(sender, out PlayerSession session)) return;
+                !playerSessionManager.TryGetSession(sender, out PlayerSession session))
+            { DiagnosticAcknowledgementChannelRejection(sender, acknowledgement, client); return; }
             var result = GetComponent<PlayerRestoreCoordinator>().Acknowledge(session, acknowledgement, client);
             if (result != null) client.ReconnectResultRpc(JsonUtility.ToJson(result), client.RpcTarget.Single(sender, RpcTargetUse.Temp));
+        }
+        private string diagnosticAckChannelFailure;
+        private void DiagnosticAcknowledgementChannelRejection(ulong sender, ReconnectRequest ack, NetworkRoomClient client)
+        {
+            string key = $"{sender}:{ack?.RequestId}:{ack?.ConnectionGeneration}:{ack?.SynchronizationRevision}:{ack?.FinalReceipt}:{client?.IsSpawned}:{client?.OwnerClientId}";
+            if (key == diagnosticAckChannelFailure) return;
+            diagnosticAckChannelFailure = key;
+            string reason = client == null ? "ChannelMissing" : !client.IsSpawned ? "ChannelNotSpawned" : client.OwnerClientId != sender ? "ChannelOwnerMismatch" : "SessionMissing";
+            RoomManager.ReconnectDiagnostic(ack?.FinalReceipt == true ? "FINAL_RECEIPT" : "SYNC_ACK", detail: $"Validation=Rejected:{reason} | ActualSender={sender} | ChannelOwner={client?.OwnerClientId} | ChannelSpawned={client?.IsSpawned} | Request={ack?.RequestId} | Generation={ack?.ConnectionGeneration} | Revision={ack?.SynchronizationRevision} | CharacterObjectId={ack?.CharacterObjectId}");
         }
     }
 }

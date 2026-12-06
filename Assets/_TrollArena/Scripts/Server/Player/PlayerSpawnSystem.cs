@@ -266,6 +266,7 @@ public class PlayerSpawnSystem : MonoBehaviour
             networkPlayerState.IsAlive.Value = true;
             if (session != null) session.PlayerObject = playerInstance;
             roomPlayer.BindPlayerObject(playerInstance);
+            RoomManager.ReconnectDiagnostic("CHARACTER_SPAWN", roomPlayer, $"SpawnReason=MatchReady | IsPlayerObject={playerInstance.IsPlayerObject} | DontDestroyWithOwner={playerInstance.DontDestroyWithOwner} | SessionCharacterObjectId={session?.PlayerObject?.NetworkObjectId}");
 
             Debug.Log(
                 $"[PLAYER BINDING] Room={room.RoomId} | " +
@@ -533,6 +534,7 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         session.PlayerObject = playerInstance;
         roomPlayer.BindPlayerObject(playerInstance);
+        RoomManager.ReconnectDiagnostic("CHARACTER_SPAWN", roomPlayer, $"SpawnReason=LegacyRejoinFallback | IsPlayerObject={playerInstance.IsPlayerObject} | DontDestroyWithOwner={playerInstance.DontDestroyWithOwner} | SessionCharacterObjectId={session.PlayerObject?.NetworkObjectId}");
         NetworkPlayerDeath playerDeath = playerInstance.GetComponent<NetworkPlayerDeath>();
         if (playerDeath != null)
         {

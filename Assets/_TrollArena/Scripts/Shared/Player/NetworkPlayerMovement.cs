@@ -21,6 +21,41 @@ namespace TrollArena.Shared.Player
         private NetworkPlayerState playerState;
         private bool waitingForRespawnAck;
         private bool connectionInputSuspended;
+        private string diagnosticRejectionKey;
+        private uint? diagnosticAcceptedGeneration;
+        private bool diagnosticInputReleased;
+        private ulong diagnosticSender;
+        private uint diagnosticSequence;
+        private uint diagnosticEpoch;
+        private void DiagnosticMovement(string reason, bool accepted = false)
+        {
+            var participant = TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(NetworkObject);
+            if (accepted)
+            {
+                if (!diagnosticInputReleased || participant == null || diagnosticAcceptedGeneration == participant.ConnectionGeneration) return;
+                diagnosticAcceptedGeneration = participant.ConnectionGeneration;
+            }
+            else
+            {
+                string key = $"{participant?.ConnectionGeneration}:{reason}";
+                if (key == diagnosticRejectionKey) return;
+                diagnosticRejectionKey = key;
+            }
+            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic(accepted ? "FIRST_MOVEMENT_ACCEPTED" : "MOVEMENT_REJECTED", participant,
+                $"Reason={reason} | CharacterObjectId={NetworkObjectId} | ActualSender={diagnosticSender} | OwnerClientId={OwnerClientId} | Sequence={diagnosticSequence} | Epoch={diagnosticEpoch}/{movementEpoch} | LastReceived={lastReceivedInputSequence} | LastProcessed={lastProcessedInputSequence} | SequenceFloor={minimumAcceptedSequence} | Pending={serverInputQueue.Count} | Alive={playerState?.IsAlive.Value} | RespawnAckPending={waitingForRespawnAck} | ForcedMovementLocked={forcedMovementLocked}");
+        }
+        private string DiagnosticAuthorizationFailure(ulong sender)
+        {
+            if (!IsSpawned || NetworkManager == null) return "NetworkOrCharacterNotReady";
+            if (connectionInputSuspended) return "ConnectionInputSuspended";
+            if (OwnerClientId != sender) return "NotCurrentOwner";
+            if (!NetworkManager.ConnectedClients.ContainsKey(sender)) return "InvalidSender";
+            var participant = TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(NetworkObject);
+            if (participant == null) return "MissingParticipantMapping";
+            if (!participant.IsConnected) return "ParticipantNotConnected";
+            if (participant.ClientId != sender) return "ParticipantClientMismatch";
+            return "OtherAuthorizationFailure";
+        }
         public bool ConnectionInputSuspended => connectionInputSuspended;
         public bool ServerCanAcceptGameplayInput(ulong sender)
         {
@@ -51,7 +86,7 @@ namespace TrollArena.Shared.Player
             if (playerState != null && !playerState.IsInForcedMovement && forcedMovementEndSent)
             { forcedMovementLocked = false; forcedMovementEndSent = false; }
         }
-        public void ServerResumeConnectionInput() { if (IsServer) connectionInputSuspended = false; }
+        public void ServerResumeConnectionInput() { if (IsServer) { connectionInputSuspended = false; diagnosticInputReleased = true; } }
         public void ServerReplayReconnectMovement(Vector3 position, Quaternion rotation, float verticalVelocity)
         {
             if (!IsServer || !HasConnectedOwner) return;
@@ -112,8 +147,9 @@ namespace TrollArena.Shared.Player
             uint epoch, RpcParams rpcParams = default)
         {
             if (!IsServer) return;
-            if (!ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId)) return;
-            if (connectionInputSuspended) return;
+            diagnosticSender = rpcParams.Receive.SenderClientId; diagnosticSequence = sequence; diagnosticEpoch = epoch;
+            if (!ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId)) { DiagnosticMovement(DiagnosticAuthorizationFailure(rpcParams.Receive.SenderClientId)); return; }
+            if (connectionInputSuspended) { DiagnosticMovement("ConnectionInputSuspended"); return; }
             if (waitingForRespawnAck)
             {
                 LogRejectedInput("waiting for respawn acknowledgement");
@@ -179,11 +215,13 @@ namespace TrollArena.Shared.Player
             serverInputQueue.Enqueue(command);
 
             lastReceivedInputSequence = sequence;
+            DiagnosticMovement("AcceptedAndQueued", true);
         }
 
         private void LogRejectedInput(string reason)
         {
             if (!IsServer) return;
+            DiagnosticMovement(reason);
 
             suppressedRejectionCount++;
             if (Time.unscaledTime < nextRejectionLogTime) return;

@@ -9,8 +9,20 @@ namespace TrollArena.Server.Room
     public class RoomManager : MonoBehaviour
     {
         public static RoomManager Instance { get; private set; }
-        // Production is disabled; controlled testing also requires silent presentation/input rebinding consumers.
-        public bool ReconnectLifecycleEnabled => false;
+        // Controlled Step 09 runtime validation only; restore false after testing.
+        public bool ReconnectLifecycleEnabled => true;
+        public static void ReconnectDiagnostic(string eventName, RoomPlayer player = null, string detail = "")
+        {
+            try
+            {
+                GameRoom room = null;
+                if (player != null) Instance?.TryResolveParticipant(player.ClientId, out room, out _);
+                var character = player?.PlayerObject;
+                var movement = character != null ? character.GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>() : null;
+                Debug.Log($"[RECONNECT-DIAG][{eventName}] Utc={DateTime.UtcNow:O} | RoomId={room?.RoomId} | MatchSessionId={room?.MatchSessionId} | RoomState={room?.RoomState} | UserId={player?.UserId} | ClientId={player?.ClientId} | GameplayClientId={player?.GameplayClientId} | Generation={player?.ConnectionGeneration} | ParticipantState={player?.ConnectionState} | ParticipantReference={player?.GetHashCode()} | CharacterObjectId={character?.NetworkObjectId} | OwnerClientId={character?.OwnerClientId} | IsSpawned={character?.IsSpawned} | Position={(character != null ? character.transform.position.ToString("F3") : "unavailable")} | Deadline={player?.ReconnectDeadline} | RestoreStartedAt={player?.RestoreStartedAt} | RestoreTimeout={Instance?.RestoreTimeout} | ConnectionInputSuspended={movement?.ConnectionInputSuspended} | {detail}");
+            }
+            catch (Exception) { /* Diagnostics must never interrupt restoration. */ }
+        }
         private const int DefaultMaxPlayers = 4;
 
         private readonly Dictionary<string, GameRoom> rooms = new();
@@ -37,6 +49,7 @@ namespace TrollArena.Server.Room
         private void Awake()
         {
             Instance = this;
+            ReconnectDiagnostic("SERVER_BUILD", detail: $"Protocol=1.3.0 | MVID={typeof(RoomManager).Assembly.ManifestModule.ModuleVersionId} | Executable={Environment.GetCommandLineArgs()[0]} | Assembly={typeof(RoomManager).Assembly.Location} | LifecycleGate={ReconnectLifecycleEnabled} | RestoreImplementation={typeof(PlayerRestoreCoordinator).FullName} | BackendOverridePresent={!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL"))} | ManagerOverridePresent={!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TROLLARENA_MANAGER_URL"))}");
             Debug.Log("[ROOM] RoomManager initialized.");
         }
         private void OnDestroy() { if (Instance == this) Instance = null; }
@@ -278,6 +291,14 @@ namespace TrollArena.Server.Room
                 room,
                 participant
             );
+
+            int diagnosticCharacterCount = 0;
+            foreach (var member in room.MatchParticipants.Values)
+                if (member.PlayerObject != null && member.PlayerObject.IsSpawned) diagnosticCharacterCount++;
+            int diagnosticGlobalCharacterCount = 0;
+            foreach (var obj in networkManager.SpawnManager.SpawnedObjectsList)
+                if (obj != null && obj.IsSpawned && obj.GetComponent<TrollArena.Shared.Player.NetworkPlayerState>() != null) diagnosticGlobalCharacterCount++;
+            ReconnectDiagnostic("CHARACTER_RETAINED", participant, $"RoomParticipantCharacterCount={diagnosticCharacterCount} | GlobalSpawnedGameplayCharacterCount={diagnosticGlobalCharacterCount} | ParticipantCharacterObjectId={participant.PlayerObject?.NetworkObjectId}");
 
             return true;
         }

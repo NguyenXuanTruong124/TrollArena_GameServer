@@ -87,8 +87,12 @@ public class PlayerSessionManager : MonoBehaviour
             connectionApprovalHandler.RemoveApprovedPayload(clientId);
             return;
         }
+        RoomPlayer diagnosticParticipant = null;
+        roomManager?.TryResolveParticipant(clientId, out _, out diagnosticParticipant);
+        ulong? diagnosticOwnerBefore = diagnosticParticipant?.PlayerObject?.OwnerClientId;
         PlayerDisconnectType disconnectType =
         ResolveAfterSynchronizationRecovery(session);
+        RoomManager.ReconnectDiagnostic("DISCONNECT", diagnosticParticipant, $"Phase=BeforeCleanup | Classification={disconnectType} | LifecycleGate={roomManager?.ReconnectLifecycleEnabled} | OwnerBefore={diagnosticOwnerBefore} | SessionCharacterObjectId={session.PlayerObject?.NetworkObjectId}");
 
         Debug.Log(
             $"[DISCONNECT CLASSIFICATION] " +
@@ -98,6 +102,7 @@ public class PlayerSessionManager : MonoBehaviour
         );
         bool preserved = disconnectType == PlayerDisconnectType.TemporaryDisconnect &&
             roomManager != null && roomManager.ReconnectLifecycleEnabled && TryPreserveMatchParticipant(session);
+        RoomManager.ReconnectDiagnostic("DISCONNECT", diagnosticParticipant, $"Phase=PreservationDecision | Classification={disconnectType} | SecurePreservation={preserved} | LegacyLeave={!preserved} | OwnerBefore={diagnosticOwnerBefore} | OwnerAfter={diagnosticParticipant?.PlayerObject?.OwnerClientId}");
 
         sessions.Remove(clientId);
 
@@ -114,14 +119,16 @@ public class PlayerSessionManager : MonoBehaviour
             session,
             disconnectType
         );
-        if (preserved) return;
-        PlayerSessionRemoved?.Invoke(clientId);
+        
+        RoomManager.ReconnectDiagnostic("DISCONNECT", diagnosticParticipant, $"Phase=AfterLegacyCleanup | Classification={disconnectType} | SecurePreservation=false | LegacyLeave=true | OwnerBefore={diagnosticOwnerBefore}");
 
         // Tự động thông báo sang Backend giải phóng cờ is_in_match khi người chơi rớt mạng / tắt ngang
         if (!session.HasRequestedPermanentLeave && !string.IsNullOrEmpty(session.UserId))
         {
             StartCoroutine(NotifyBackendClearPlayer(session.UserId));
         }
+        if (preserved) return;
+        PlayerSessionRemoved?.Invoke(clientId);
     }
 
     private IEnumerator NotifyBackendClearPlayer(string userId)

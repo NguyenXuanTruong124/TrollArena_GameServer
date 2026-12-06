@@ -1200,7 +1200,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
   connectionApprovalHandler: {fileID: 1994253826}
   roomManager: {fileID: 778569098}
-  backendUrl: http://localhost:3000
+  backendUrl: https://api-capstone-mini.kaelvercula.me
   serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &249351656
 Transform:
@@ -3483,7 +3483,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Room.RoomManager
   countdownDuration: 5
-  matchDuration: 180
+  matchDuration: 360
+  reconnectGraceDuration: 60
+  restoreTimeout: 15
 --- !u!4 &778569099
 Transform:
   m_ObjectHideFlags: 0
@@ -24211,6 +24213,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2632ff99b6f040f449ba0cf0a2008c26, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Connection.ConnectionApprovalHandler
+  authenticationBaseUrl: https://api-capstone-mini.kaelvercula.me
 --- !u!4 &1994253827
 Transform:
   m_ObjectHideFlags: 0
