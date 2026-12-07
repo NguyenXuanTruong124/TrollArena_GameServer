@@ -10,6 +10,7 @@ namespace TrollArena.Server.Gameplay
     {
         public string RoomId { get; }
         public GameRoom Room { get; }
+        public string MatchSessionId { get; }
 
         public double StartTime { get; }
         public MapId SelectedMapId { get; }
@@ -24,6 +25,7 @@ namespace TrollArena.Server.Gameplay
         public MatchContext(GameRoom room)
         {
             Room = room;
+            MatchSessionId = room.MatchSessionId;
             RoomId = room.RoomId;
             StartTime = room.MatchStartTime;
             SelectedMapId = room.SelectedMapId;
@@ -43,6 +45,9 @@ namespace TrollArena.Server.Gameplay
         {
             return PlayerIds.Contains(clientId);
         }
+        public bool CanRemap(ulong from, ulong to) => from == to ||
+            (!PlayerIds.Contains(to) && !PlayerIdsByClient.ContainsKey(to) && !UserIdsByClient.ContainsKey(to) &&
+             !PlayerAvatars.ContainsKey(to) && !PlayerTeams.ContainsKey(to));
 
         public void RegisterItem(NetworkObject item)
         {

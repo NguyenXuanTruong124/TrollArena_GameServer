@@ -13,6 +13,7 @@ namespace TrollArena.Server.Item
         private NetworkTrap trap;
         private BoxCollider trigger;
         private bool activated;
+        private TrollArena.Server.Room.RoomPlayer creator;
         private Collider[] overlaps = new Collider[8];
 
         private void Awake()
@@ -56,7 +57,10 @@ namespace TrollArena.Server.Item
         private bool TryActivate(Collider other)
         {
             var health = other.GetComponentInParent<NetworkPlayerHealth>();
-            if (health == null || !health.IsSpawned || health.OwnerClientId == trap.ownerClientId.Value ||
+            var rooms = TrollArena.Server.Room.RoomManager.Instance;
+            if (creator == null) rooms?.TryResolveParticipant(trap.ownerClientId.Value, out _, out creator);
+            if (health == null || !health.IsSpawned ||
+                (rooms != null ? rooms.IsCreator(health.NetworkObject, creator, trap.ownerClientId.Value) : health.OwnerClientId == trap.ownerClientId.Value) ||
                 health.Health.Value <= 0)
                 return false;
 

@@ -162,6 +162,7 @@ namespace TrollArena.Server.Gameplay
 
         public void UpdatePlayerClientId(string roomId, ulong oldClientId, ulong newClientId, RoomPlayer roomPlayer = null)
         {
+            if (oldClientId == newClientId) return;
             if (string.IsNullOrEmpty(roomId) || !matches.TryGetValue(roomId, out MatchContext context))
                 return;
 

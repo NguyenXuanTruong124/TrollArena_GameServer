@@ -76,6 +76,7 @@ namespace TrollArena.Shared.Player
         private bool CanPickup()
         {
             return playerState != null
+                   && !(GetComponent<NetworkPlayerMovement>()?.ConnectionInputSuspended ?? false)
                    && playerState.IsAlive.Value
                    && !playerState.IsActionDisabled
                    && !playerState.IsInForcedMovement;
@@ -143,8 +144,9 @@ namespace TrollArena.Shared.Player
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void BeginItemPickupRpc(
-            NetworkObjectReference itemReference)
+            NetworkObjectReference itemReference, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!CanPickup() || pendingType != PickupType.None)
                 return;
 
@@ -169,8 +171,9 @@ namespace TrollArena.Shared.Player
         [Rpc(SendTo.Server, RequireOwnership = true)]
         public void BeginGiftPickupRpc(
             int giftId,
-            NetworkObjectReference giftReference)
+            NetworkObjectReference giftReference, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             ServerTryBeginGiftPickup(giftId, giftReference);
         }
 
@@ -243,8 +246,9 @@ namespace TrollArena.Shared.Player
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        public void CompletePickupRpc()
+        public void CompletePickupRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             // Animation events are retained for Items only. A late Gift event
             // must never complete a newer Gift attempt.
             if (!IsServer || pendingType == PickupType.Gift) return;
@@ -296,6 +300,10 @@ namespace TrollArena.Shared.Player
             if (pendingType == PickupType.None) return;
             ClearPending();
             if (IsServer && IsSpawned) CancelPickupRpc();
+        }
+        public void ServerCancelUncommittedPickup()
+        {
+            if (IsServer) ClearPending(); // Completing/committed transactions remain intact.
         }
 
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]

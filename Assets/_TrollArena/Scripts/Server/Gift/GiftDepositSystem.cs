@@ -97,6 +97,10 @@ namespace TrollArena.Server.Gift
 
         public bool TryStartDeposit(ulong clientId)
         {
+            // Admission only: committed transaction completion and internal cleanup are unchanged.
+            if (sessionManager == null || !sessionManager.TryGetSession(clientId, out var admissionSession) ||
+                admissionSession?.PlayerObject == null ||
+                !(admissionSession.PlayerObject.GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(clientId) ?? false)) return false;
             if (activeDeposits.ContainsKey(clientId) || committingDeposits.Contains(clientId))
                 return false;
 

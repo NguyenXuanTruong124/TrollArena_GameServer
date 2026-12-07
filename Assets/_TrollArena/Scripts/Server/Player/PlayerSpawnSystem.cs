@@ -33,6 +33,7 @@ public class PlayerSpawnSystem : MonoBehaviour
     private void OnEnable()
     {
         roomManager.RoomStateChanged += HandleRoomStateChanged;
+        roomManager.RoomRemoved += DespawnPlayers;
         if (serverMatchManager != null)
         {
             serverMatchManager.MatchReady += HandleMatchReady;
@@ -43,6 +44,7 @@ public class PlayerSpawnSystem : MonoBehaviour
     private void OnDisable()
     {
         roomManager.RoomStateChanged -= HandleRoomStateChanged;
+        roomManager.RoomRemoved -= DespawnPlayers;
         if (serverMatchManager != null)
         {
             serverMatchManager.MatchReady -= HandleMatchReady;
@@ -204,13 +206,12 @@ public class PlayerSpawnSystem : MonoBehaviour
             }
 
             if (spawnPoint == null) return false;
-            if (!playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session))
+            playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session);
+            if (roomPlayer.PlayerObject != null && roomPlayer.PlayerObject.IsSpawned)
             {
-                Debug.Log(
-                    $"[SESSION] Can not find session");
-                return false;
+                if (session != null) session.PlayerObject = roomPlayer.PlayerObject;
+                continue;
             }
-            if (session.PlayerObject != null && session.PlayerObject.IsSpawned) continue;
             Vector3 worldSpawnPosition = spawnPoint.position + room.WorldOffset;
             NetworkObject playerInstance = Instantiate(playerPrefab, worldSpawnPosition, spawnPoint.rotation);
             Debug.Log(
@@ -232,7 +233,9 @@ public class PlayerSpawnSystem : MonoBehaviour
             };
 
             playerInstance.DontDestroyWithOwner = true;
-            playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
+            if (session != null && roomPlayer.IsConnected && NetworkManager.Singleton.ConnectedClients.ContainsKey(roomPlayer.ClientId))
+                playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
+            else playerInstance.Spawn();
             ServerMagnetSystem magnetSystem = playerInstance.GetComponent<ServerMagnetSystem>();
 
             if (giftSpawnSystem == null || giftPickupSystem == null || giftNetworkBridge == null)
@@ -259,9 +262,19 @@ public class PlayerSpawnSystem : MonoBehaviour
                 continue;
             }
 
-            networkPlayerState.PlayerId.Value = session.PlayerId;
+            networkPlayerState.PlayerId.Value = roomPlayer.PlayerId;
             networkPlayerState.IsAlive.Value = true;
-            session.PlayerObject = playerInstance;
+            if (session != null) session.PlayerObject = playerInstance;
+            roomPlayer.BindPlayerObject(playerInstance);
+            RoomManager.ReconnectDiagnostic("CHARACTER_SPAWN", roomPlayer, $"SpawnReason=MatchReady | IsPlayerObject={playerInstance.IsPlayerObject} | DontDestroyWithOwner={playerInstance.DontDestroyWithOwner} | SessionCharacterObjectId={session?.PlayerObject?.NetworkObjectId}");
+
+            Debug.Log(
+                $"[PLAYER BINDING] Room={room.RoomId} | " +
+                $"UserId={roomPlayer.UserId} | " +
+                $"ClientId={roomPlayer.ClientId} | " +
+                $"NetworkObjectId={playerInstance.NetworkObjectId}"
+            );
+
             NetworkPlayerDeath playerDeath = playerInstance.GetComponent<NetworkPlayerDeath>();
 
             if (playerDeath != null)
@@ -279,15 +292,20 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         foreach (RoomPlayer roomPlayer in room.Players.Values)
         {
-            if (!playerSessionManager.TryGetSession(
-                    roomPlayer.ClientId,
-                    out var session) ||
-                session == null ||
-                session.PlayerObject == null ||
-                !session.PlayerObject.IsSpawned)
+            playerSessionManager.TryGetSession(roomPlayer.ClientId, out var session);
+            if (roomPlayer.PlayerObject == null || !roomPlayer.PlayerObject.IsSpawned)
             {
                 Debug.LogError(
                     $"[PLAYER SPAWN] Player not spawned. " +
+                    $"ClientId={roomPlayer.ClientId}"
+                );
+
+                return false;
+            }
+            if (session != null && roomPlayer.PlayerObject != session.PlayerObject)
+            {
+                Debug.LogError(
+                    $"[PLAYER BINDING] Character reference mismatch. " +
                     $"ClientId={roomPlayer.ClientId}"
                 );
 
@@ -322,9 +340,9 @@ public class PlayerSpawnSystem : MonoBehaviour
     private void DespawnPlayers(GameRoom room)
     {
         if (room == null) return;
-        if (playerSessionManager == null) return;
+        //if (playerSessionManager == null) return;
 
-        foreach (RoomPlayer roomPlayer in room.Players.Values)
+        foreach (RoomPlayer roomPlayer in room.MatchParticipants.Count > 0 ? room.MatchParticipants.Values : room.Players.Values)
         {
             if (roomPlayer == null) continue;
 
@@ -332,33 +350,54 @@ public class PlayerSpawnSystem : MonoBehaviour
                     roomPlayer.ClientId,
                     out var session))
             {
-                continue;
+                //continue;
             }
 
-            NetworkObject playerObject = session.PlayerObject;
-            if (playerObject == null) continue;
-            NetworkPlayerDeath playerDeath = playerObject.GetComponent<NetworkPlayerDeath>();
-
-            if (playerDeath != null)
+            //NetworkObject playerObject = session.PlayerObject;
+            NetworkObject playerObject = roomPlayer.PlayerObject;
+            if (playerObject == null && session != null)
             {
-                playerDeath.ServerPlayerDied -= HandlePlayerDied;
+                playerObject = session.PlayerObject;
             }
-
-            if (playerObject == null) continue;
-
-            if (playerObject.IsSpawned)
+            //NetworkPlayerDeath playerDeath = playerObject.GetComponent<NetworkPlayerDeath>();
+            if(playerObject != null)
             {
-                playerObject.Despawn(true);
+                NetworkPlayerDeath playerDeath = playerObject.GetComponent<NetworkPlayerDeath>();
+                if (playerDeath != null)
+                {
+                    playerDeath.ServerPlayerDied -= HandlePlayerDied;
+                }
+                if (playerObject.IsSpawned)
+                {
+                    playerObject.Despawn(true);
+                }
+                else
+                {
+                    Destroy(playerObject.gameObject);
+                }
             }
-            else
-            {
-                Destroy(playerObject.gameObject);
-            }
+            
 
-            session.PlayerObject = null;
+            //if (playerObject == null) continue;
+
+            
+
+            //session.PlayerObject = null;
+
+            //Debug.Log(
+            //    $"[PLAYER SPAWN] Player despawned | " +
+            //    $"ClientId={roomPlayer.ClientId}"
+            //);
+            roomPlayer.ClearPlayerObject();
+
+            if (session != null)
+            {
+                session.PlayerObject = null;
+            }
 
             Debug.Log(
-                $"[PLAYER SPAWN] Player despawned | " +
+                $"[PLAYER SPAWN] Player cleanup | " +
+                $"UserId={roomPlayer.UserId} | " +
                 $"ClientId={roomPlayer.ClientId}"
             );
         }
@@ -382,6 +421,21 @@ public class PlayerSpawnSystem : MonoBehaviour
         {
             Debug.LogError("[RESPAWN] PlayerRespawnSystem is null");
         }
+    }
+
+    public void CleanupPermanentlyRemovedPlayer(RoomPlayer participant, PlayerSession session)
+    {
+        if (participant == null || participant.ConnectionState != PlayerConnectionState.PermanentlyRemoved)
+            return;
+        NetworkObject playerObject = participant.PlayerObject;
+        participant.ClearPlayerObject();
+        if (session != null && session.PlayerObject == playerObject)
+            session.PlayerObject = null;
+        if (playerObject == null) return;
+        NetworkPlayerDeath death = playerObject.GetComponent<NetworkPlayerDeath>();
+        if (death != null) death.ServerPlayerDied -= HandlePlayerDied;
+        if (playerObject.IsSpawned) playerObject.Despawn(true);
+        else Destroy(playerObject.gameObject);
     }
 
     public void SetGiftNetworkBridge(GiftNetworkBridge bridge)
@@ -413,8 +467,30 @@ public class PlayerSpawnSystem : MonoBehaviour
     }
     public NetworkObject SpawnPlayerForRejoin(GameRoom room, RoomPlayer roomPlayer, PlayerSession session)
     {
-        if (room == null || playerPrefab == null || session == null) return null;
+        if (room == null || roomPlayer == null || playerPrefab == null || session == null) return null;
+        if (roomPlayer.ClientId != session.ClientId ||
+        string.IsNullOrEmpty(roomPlayer.UserId) ||
+        roomPlayer.UserId != session.UserId)
+        {
+            Debug.LogWarning(
+                "[PLAYER REJOIN] Participant identity mismatch."
+            );
 
+            return null;
+        }
+
+        NetworkObject existingPlayer = roomPlayer.PlayerObject;
+
+        if (existingPlayer != null && existingPlayer.IsSpawned)
+        {
+            Debug.LogWarning(
+                $"[PLAYER REJOIN] Character already exists. " +
+                $"UserId={roomPlayer.UserId}. " +
+                "Use existing character restoration instead."
+            );
+
+            return null;
+        }
         Transform spawnPoint = null;
         var mapSpawns = serverMapController != null ? serverMapController.ActiveSpawnPoints : null;
         if (mapSpawns != null)
@@ -457,7 +533,8 @@ public class PlayerSpawnSystem : MonoBehaviour
         }
 
         session.PlayerObject = playerInstance;
-
+        roomPlayer.BindPlayerObject(playerInstance);
+        RoomManager.ReconnectDiagnostic("CHARACTER_SPAWN", roomPlayer, $"SpawnReason=LegacyRejoinFallback | IsPlayerObject={playerInstance.IsPlayerObject} | DontDestroyWithOwner={playerInstance.DontDestroyWithOwner} | SessionCharacterObjectId={session.PlayerObject?.NetworkObjectId}");
         NetworkPlayerDeath playerDeath = playerInstance.GetComponent<NetworkPlayerDeath>();
         if (playerDeath != null)
         {

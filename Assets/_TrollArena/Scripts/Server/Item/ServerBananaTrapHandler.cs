@@ -11,6 +11,7 @@ namespace TrollArena.Server.Item
     {
         private NetworkBananaTrap bananaTrap;
         private bool isTriggered;
+        private TrollArena.Server.Room.RoomPlayer creator;
 
         private void Awake()
         {
@@ -38,8 +39,10 @@ namespace TrollArena.Server.Item
                 playerState.IsShieldActive.Value)
                 return;
 
-            if (movement.OwnerClientId ==
-                bananaTrap.ownerClientId.Value)
+            var rooms = TrollArena.Server.Room.RoomManager.Instance;
+            if (creator == null) rooms?.TryResolveParticipant(bananaTrap.ownerClientId.Value, out _, out creator);
+            if (rooms != null ? rooms.IsCreator(movement.NetworkObject, creator, bananaTrap.ownerClientId.Value) :
+                movement.OwnerClientId == bananaTrap.ownerClientId.Value)
                 return;
 
             Vector3 direction = movement.transform.forward;

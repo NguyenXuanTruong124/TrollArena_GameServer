@@ -46,9 +46,9 @@ namespace TrollArena.Server.Gift
         public bool TryBeginPickup(int giftInstanceId, ulong clientId)
         {
             if (!TryGetPickupContext(giftInstanceId, clientId, pickupDistance, false,
-                    out PlayerSession session, out NetworkScoringGift gift)) return false;
+                    out NetworkObject playerObject, out NetworkScoringGift gift)) return false;
             NetworkPlayerPickupController controller =
-                session.PlayerObject.GetComponent<NetworkPlayerPickupController>();
+                playerObject.GetComponent<NetworkPlayerPickupController>();
             return controller != null
                 && controller.ServerTryBeginGiftPickup(giftInstanceId, gift.NetworkObject);
         }
@@ -73,8 +73,20 @@ namespace TrollArena.Server.Gift
                 out playerCarrySnapshot, horizontalOnly, requireAnimatedCompletion: false);
         }
 
+        // Only the already-active authoritative component can use this path. No RPC exposes this capability.
+        public bool TryPickUpForActiveMagnet(int giftInstanceId, NetworkObject character, float distance,
+            out PlayerCarrySnapshot snapshot)
+        {
+            snapshot = default;
+            var participant = roomManager?.ResolveCharacter(character);
+            if (participant == null || participant.ConnectionState == PlayerConnectionState.PermanentlyRemoved ||
+                character == null || !character.IsSpawned ||
+                !(character.GetComponent<TrollArena.Server.Item.ServerMagnetSystem>()?.MagnetActive ?? false)) return false;
+            return TryCommitPickup(giftInstanceId, participant.GameplayClientId, distance, out snapshot,
+                horizontalOnly: true, requireAnimatedCompletion: false, committedMagnetCharacter: character);
+        }
         private bool TryCommitPickup(int giftInstanceId, ulong clientId, float maxPickupDistance,
-            out PlayerCarrySnapshot playerCarrySnapshot, bool horizontalOnly, bool requireAnimatedCompletion)
+            out PlayerCarrySnapshot playerCarrySnapshot, bool horizontalOnly, bool requireAnimatedCompletion, NetworkObject committedMagnetCharacter = null)
         {
             playerCarrySnapshot = default;
             // A transaction guard, not a reservation during the pickup animation.
@@ -82,12 +94,12 @@ namespace TrollArena.Server.Gift
             try
             {
                 if (!TryGetPickupContext(giftInstanceId, clientId, maxPickupDistance, horizontalOnly,
-                        out PlayerSession session, out NetworkScoringGift gift)) return false;
+                        out NetworkObject playerObject, out NetworkScoringGift gift, committedMagnetCharacter)) return false;
 
                 if (requireAnimatedCompletion)
                 {
                     NetworkPlayerPickupController controller =
-                        session.PlayerObject.GetComponent<NetworkPlayerPickupController>();
+                        playerObject.GetComponent<NetworkPlayerPickupController>();
                     if (controller == null ||
                         !controller.ServerTryConsumeGiftPickupCompletion(giftInstanceId, gift)) return false;
                 }
@@ -99,7 +111,7 @@ namespace TrollArena.Server.Gift
                 var publication = new PickupPublication
                 {
                     GiftId = giftInstanceId, ClientId = clientId, Gift = gift,
-                    NetworkObjectId = gift.NetworkObjectId, Player = session.PlayerObject,
+                    NetworkObjectId = gift.NetworkObjectId, Player = playerObject,
                     Room = room, MatchSessionId = room.MatchSessionId
                 };
                 if (!playerCarrySystem.TryAddGiftForPickup(clientId, carriedGift,
@@ -140,44 +152,41 @@ namespace TrollArena.Server.Gift
                 catch (Exception exception) { LogPublicationFailure(publication, "despawn", exception); }
             }
 
-            bool sameRecipient = NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer
-                && NetworkManager.Singleton.ConnectedClients.ContainsKey(publication.ClientId)
-                && playerSessionManager.TryGetSession(publication.ClientId, out PlayerSession session)
-                && session?.PlayerObject != null && session.PlayerObject.IsSpawned
-                && session.PlayerObject == publication.Player
-                && session.PlayerObject.OwnerClientId == publication.ClientId
-                && roomManager.TryGetRoomByClientId(publication.ClientId, out GameRoom room)
-                && ReferenceEquals(room, publication.Room) && room.MatchSessionId == publication.MatchSessionId
-                && room.RoomState == RoomState.IN_MATCH;
-            if (!sameRecipient)
-            {
-                // Never publish into a replacement player or a subsequent match.
-                publication.WeightPending = false;
-                publication.SnapshotPending = false;
-            }
+            var participant = roomManager?.ResolveCharacter(publication.Player);
+            bool sameParticipant = participant != null && publication.Player != null && publication.Player.IsSpawned &&
+                participant.ConnectionState != PlayerConnectionState.PermanentlyRemoved &&
+                roomManager.TryGetRoomByClientId(participant.ClientId, out GameRoom activeRoom) &&
+                ReferenceEquals(activeRoom, publication.Room) && activeRoom.MatchSessionId == publication.MatchSessionId &&
+                activeRoom.RoomState == RoomState.IN_MATCH;
+            // Weight belongs to the retained character, independently of transport/ownership.
             if (publication.WeightPending)
             {
                 try
                 {
-                    playerCarrySystem.RefreshCarryWeight(publication.ClientId);
+                    if (sameParticipant) playerCarrySystem.RefreshCarryWeight(participant.GameplayClientId);
                     publication.WeightPending = false;
                 }
                 catch (Exception exception) { LogPublicationFailure(publication, "carry weight", exception); }
             }
+            bool sameRecipient = sameParticipant && NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer &&
+                NetworkManager.Singleton.ConnectedClients.ContainsKey(participant.ClientId) &&
+                playerSessionManager.TryGetSession(participant.ClientId, out PlayerSession session) &&
+                session?.PlayerObject == publication.Player;
+            if (!sameRecipient) publication.SnapshotPending = false;
             if (publication.SnapshotPending)
             {
                 try
                 {
                     // Rebuild from current carry: a later drop/deposit must not be undone in UI.
-                    if (!playerCarrySystem.TryCreateSnapshot(publication.ClientId, out snapshot))
+                    if (!playerCarrySystem.TryCreateSnapshot(participant.GameplayClientId, out snapshot))
                         throw new InvalidOperationException("Carry snapshot unavailable after committed pickup.");
                     if (publicationBridge == null || !publicationBridge.IsServer || !publicationBridge.IsSpawned)
                         publicationBridge = FindFirstObjectByType<GiftNetworkBridge>();
                     GiftNetworkBridge bridge = publicationBridge;
                     if (bridge == null || !bridge.IsServer || !bridge.IsSpawned)
                         throw new InvalidOperationException("No active server GiftNetworkBridge.");
-                    bridge.SyncCarrySnapshotRpc(snapshot,
-                        bridge.RpcTarget.Single(publication.ClientId, RpcTargetUse.Temp));
+                    bridge.SyncCarrySnapshotRpc(snapshot, GiftNetworkBridge.NextStateRevision(),
+                        bridge.RpcTarget.Single(participant.ClientId, RpcTargetUse.Temp));
                     publication.SnapshotPending = false;
                 }
                 catch (Exception exception) { LogPublicationFailure(publication, "carry snapshot/notification", exception); }
@@ -217,9 +226,9 @@ namespace TrollArena.Server.Gift
         }
 
         private bool TryGetPickupContext(int giftInstanceId, ulong clientId, float maxPickupDistance,
-            bool horizontalOnly, out PlayerSession session, out NetworkScoringGift gift)
+            bool horizontalOnly, out NetworkObject playerObject, out NetworkScoringGift gift, NetworkObject committedMagnetCharacter = null)
         {
-            session = null;
+            playerObject = null;
             gift = null;
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return false;
 
@@ -227,12 +236,22 @@ namespace TrollArena.Server.Gift
 
             if (maxPickupDistance <= 0f) return false;
 
-            if (!playerSessionManager.TryGetSession(clientId, out session)) return false;
-
-            if (session.PlayerObject == null || !session.PlayerObject.IsSpawned) return false;
-            if (session.PlayerObject.OwnerClientId != clientId) return false;
-
-            NetworkPlayerState playerState = session.PlayerObject.GetComponent<NetworkPlayerState>();
+            if (committedMagnetCharacter != null)
+            {
+                var participant = roomManager?.ResolveCharacter(committedMagnetCharacter);
+                if (participant == null || participant.GameplayClientId != clientId ||
+                    participant.ConnectionState == PlayerConnectionState.PermanentlyRemoved ||
+                    !(committedMagnetCharacter.GetComponent<TrollArena.Server.Item.ServerMagnetSystem>()?.MagnetActive ?? false)) return false;
+                playerObject = committedMagnetCharacter;
+            }
+            else
+            {
+                if (!playerSessionManager.TryGetSession(clientId, out PlayerSession session)) return false;
+                playerObject = session.PlayerObject;
+                if (playerObject == null || playerObject.OwnerClientId != clientId) return false;
+            }
+            if (!playerObject.IsSpawned) return false;
+            NetworkPlayerState playerState = playerObject.GetComponent<NetworkPlayerState>();
 
             if (playerState == null || !playerState.IsAlive.Value
                 || playerState.IsActionDisabled || playerState.IsInForcedMovement) return false;
@@ -248,7 +267,7 @@ namespace TrollArena.Server.Gift
             if (!giftSpawnSystem.IsGiftInRoom(giftInstanceId, room.RoomId))
                 return false;
 
-            Vector3 playerPosition = session.PlayerObject.transform.position;
+            Vector3 playerPosition = playerObject.transform.position;
             Vector3 giftPosition = gift.transform.position;
 
             float horizontalDistance = Vector2.Distance(new Vector2(playerPosition.x, playerPosition.z), new Vector2(giftPosition.x, giftPosition.z));

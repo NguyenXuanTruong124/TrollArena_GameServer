@@ -24,6 +24,7 @@ namespace TrollArena.Server.Session
             NetworkObject clientSession = Instantiate(clientSessionPrefab);
             clientSession.SpawnWithOwnership(clientId);
             clientSessions[clientId] = clientSession;
+            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic("SESSION_SPAWN", detail: $"ClientId={clientId} | SessionObjectId={clientSession.NetworkObjectId} | OwnerClientId={clientSession.OwnerClientId} | IsPlayerObject={clientSession.IsPlayerObject} | ObjectRole=SessionRoomChannelNotGameplayCharacter");
             Debug.Log(
                 $"[CLIENT SESSION] Spawned. " +
                 $"ClientId={clientId}, " +

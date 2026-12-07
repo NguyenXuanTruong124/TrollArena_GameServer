@@ -260,7 +260,7 @@ namespace TrollArena.Server.Gift
 
             if (playerCarrySystem.TryCreateSnapshot(clientId, out PlayerCarrySnapshot carrySnapshot))
             {
-                bridge.SyncCarrySnapshotRpc(carrySnapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                bridge.SyncCarrySnapshotRpc(carrySnapshot, GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
 
             List<ulong> clientList = new();
@@ -281,11 +281,11 @@ namespace TrollArena.Server.Gift
                 {
                     TeamScoreSnapshot teamSnapshot = new TeamScoreSnapshot(player.PlayerTeam, teamScore);
 
-                    bridge.SyncTeamScoreRpc(teamSnapshot, bridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+                    bridge.SyncTeamScoreRpc(teamSnapshot, GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
                 }
             }
 
-            bridge.SyncPlayerScoreRpc(playerScoreSnapshot, bridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
+            bridge.SyncPlayerScoreRpc(playerScoreSnapshot, GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Group(clientList, RpcTargetUse.Temp));
 
             bridge.SyncDepositScorePopupRpc(popupGiftScores, popupCombo, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
@@ -359,7 +359,7 @@ namespace TrollArena.Server.Gift
             if (!NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
             if (!playerCarrySystem.TryCreateSnapshot(clientId, out PlayerCarrySnapshot snapshot)) return;
 
-            bridge.SyncCarrySnapshotRpc(snapshot, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+            bridge.SyncCarrySnapshotRpc(snapshot, GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
 
         }
         private void HandleAnimatedGiftPickup(
@@ -462,7 +462,7 @@ namespace TrollArena.Server.Gift
                 if (giftScoreSystem.TryGetPlayerScore(p.ClientId, out int pScore))
                 {
                     var scoreSnap = new PlayerScoreSnapshot(p.ClientId, pScore);
-                    bridge.SyncPlayerScoreRpc(scoreSnap, bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                    bridge.SyncPlayerScoreRpc(scoreSnap, GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 }
             }
 
@@ -470,11 +470,11 @@ namespace TrollArena.Server.Gift
             {
                 if (giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_A, out int teamAScore))
                 {
-                    bridge.SyncTeamScoreRpc(new TeamScoreSnapshot(PlayerTeam.TEAM_A, teamAScore), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                    bridge.SyncTeamScoreRpc(new TeamScoreSnapshot(PlayerTeam.TEAM_A, teamAScore), GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 }
                 if (giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_B, out int teamBScore))
                 {
-                    bridge.SyncTeamScoreRpc(new TeamScoreSnapshot(PlayerTeam.TEAM_B, teamBScore), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                    bridge.SyncTeamScoreRpc(new TeamScoreSnapshot(PlayerTeam.TEAM_B, teamBScore), GiftNetworkBridge.NextStateRevision(), bridge.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 }
             }
         }

@@ -39,7 +39,16 @@ namespace TrollArena.Server.Result
         [SerializeField] private RoomManager roomManager;
         [SerializeField] private MatchResultSystem matchResultSystem;
         private MatchResultNetworkBridge bridge;
-
+        private readonly HashSet<string> finalizedMatchSessions = new();
+        private readonly HashSet<string> submittedMatchSessions = new();
+        private readonly Dictionary<string, string> pendingResultPayloads = new();
+        private readonly Dictionary<string, string> pendingResultRooms = new();
+        public IReadOnlyDictionary<string, string> PendingResultPayloads => pendingResultPayloads;
+        public bool HasPendingResultsForRoom(string roomId)
+        {
+            foreach (string pendingRoom in pendingResultRooms.Values) if (pendingRoom == roomId) return true;
+            return false;
+        }
         private string backendUrl = "https://api-capstone-mini.kaelvercula.me";
         private string serverToken = "trollarena_secure_cleanup_token_2026";
 
@@ -69,6 +78,7 @@ namespace TrollArena.Server.Result
         {
             if (room == null) return;
             if (room.RoomState != RoomState.ENDED) return;
+            if (finalizedMatchSessions.Contains(room.MatchSessionId)) return;
 
             if (matchResultSystem == null)
             {
@@ -86,12 +96,6 @@ namespace TrollArena.Server.Result
                 bridge = FindFirstObjectByType<MatchResultNetworkBridge>();
             }
 
-            if (bridge == null || !bridge.IsSpawned)
-            {
-                Debug.LogError("[MATCH RESULT] Network bridge is not ready.");
-                return;
-            }
-
             if (!matchResultSystem.TryBuildMatchResult(
                 room,
                 out MatchResultSnapshot snapshot))
@@ -100,9 +104,12 @@ namespace TrollArena.Server.Result
                 return;
             }
 
-            List<ulong> clientIds = new(room.Players.Keys);
+            if (!finalizedMatchSessions.Add(room.MatchSessionId)) return;
+            // Capture the immutable backend payload before any network delivery or room cleanup callback.
+            StartCoroutine(SendMatchResultToBackendRoutine(room, snapshot));
+            List<ulong> clientIds = room.GetConnectedClientIds();
 
-            if (clientIds.Count > 0)
+            if (clientIds.Count > 0 && bridge != null && bridge.IsSpawned)
             {
                 // 1. Đồng bộ kết quả qua RPC cho tất cả client còn lại trong phòng để hiển thị UI
                 bridge.SyncMatchResultRpc(
@@ -115,7 +122,6 @@ namespace TrollArena.Server.Result
             }
 
             // 2. SERVER AUTHORITATIVE: Luôn gửi kết quả đầy đủ lên Backend (kể cả khi các player đã out)
-            StartCoroutine(SendMatchResultToBackendRoutine(room, snapshot));
         }
 
         private IEnumerator SendMatchResultToBackendRoutine(GameRoom room, MatchResultSnapshot snapshot)
@@ -125,7 +131,7 @@ namespace TrollArena.Server.Result
                 yield break;
             }
 
-            string url = $"{backendUrl.TrimEnd('/')}/api/matches/record";
+            string url = backendUrl != null ? $"{backendUrl.TrimEnd('/')}/api/matches/record" : null;
             string sessionId = !string.IsNullOrEmpty(room.MatchSessionId) ? room.MatchSessionId : System.Guid.NewGuid().ToString();
 
             System.DateTime startUtc = room.MatchStartUtc != default ? room.MatchStartUtc : System.DateTime.UtcNow.AddMinutes(-1);
@@ -214,23 +220,35 @@ namespace TrollArena.Server.Result
             }
 
             string json = JsonUtility.ToJson(dto);
+            room.ResultsCaptured = true;
+            pendingResultPayloads[sessionId] = json;
+            pendingResultRooms[sessionId] = room.RoomId;
+            if (url == null) { Debug.LogError("[BACKEND] BackendConfigurationInvalid; finalized result retained."); yield break; }
             using var request = new UnityWebRequest(url, "POST");
             byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(json);
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
             request.SetRequestHeader("x-server-token", serverToken);
+            request.timeout = 10;
 
             yield return request.SendWebRequest();
 
             if (request.result == UnityWebRequest.Result.Success)
             {
+                submittedMatchSessions.Add(sessionId);
+                pendingResultPayloads.Remove(sessionId);
+                pendingResultRooms.Remove(sessionId);
                 Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu (MapId: {dto.mapId}) và phát thưởng thành công! MatchSession: {sessionId}");
             }
             else
             {
                 Debug.LogError($"[MATCH RESULT SERVER] ❌ Game Server gửi kết quả lên Backend thất bại: {request.error} | Response: {request.downloadHandler?.text}");
             }
+            if (room.MatchSessionId == sessionId)
+                room.ResultSubmissionFinished = submittedMatchSessions.Contains(sessionId);
+            if (!submittedMatchSessions.Contains(sessionId))
+                Debug.LogError($"[MATCH RESULT] Submission unconfirmed; finalized payload retained. No automatic POST retry without backend idempotency contract. Session={sessionId}");
         }
 
         public void SetNetworkBridge(MatchResultNetworkBridge runtimeBridge)

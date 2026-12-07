@@ -14,6 +14,7 @@ namespace TrollArena.Shared.Item
     [RequireComponent(typeof(NetworkPlayerInventory))]
     public class NetworkPlayerItemUse : NetworkBehaviour
     {
+        private ulong GameplayOwnerId => TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(NetworkObject)?.GameplayClientId ?? OwnerClientId;
         [Header("Bomb")]
         [SerializeField] private NetworkObject bombPrefab;
         [SerializeField] private float bombSpawnDistance = 1.5f;
@@ -162,8 +163,9 @@ namespace TrollArena.Shared.Item
             SendTo.Server,
             RequireOwnership = true
         )]
-        public void UseEquippedItemRpc(Vector3 aimPoint)
+        public void UseEquippedItemRpc(Vector3 aimPoint, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!ServerValidateItemUse() || !IsFiniteAimPoint(aimPoint))
                 return;
 
@@ -198,8 +200,9 @@ namespace TrollArena.Shared.Item
             SendTo.Server,
             RequireOwnership = true
         )]
-        public void StartBombCookRpc(Vector3 aimPoint)
+        public void StartBombCookRpc(Vector3 aimPoint, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!IsServer || !IsSpawned) return;
             if (!ServerValidateItemUse() || !IsFiniteAimPoint(aimPoint))
             {
@@ -340,8 +343,9 @@ namespace TrollArena.Shared.Item
             SendTo.Server,
             RequireOwnership = true
         )]
-        public void ThrowBombRpc(Vector3 aimPoint)
+        public void ThrowBombRpc(Vector3 aimPoint, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!IsServer || !IsSpawned) return;
             if (!ServerValidateItemUse() || !IsFiniteAimPoint(aimPoint))
             {
@@ -444,8 +448,9 @@ namespace TrollArena.Shared.Item
             SendTo.Server,
             RequireOwnership = true
         )]
-        public void CancelBombCookRpc()
+        public void CancelBombCookRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!IsServer)
                 return;
 
@@ -489,8 +494,9 @@ namespace TrollArena.Shared.Item
     SendTo.Server,
     RequireOwnership = true
 )]
-        public void ToggleEquipSlotWithBombCancelRpc(int slot)
+        public void ToggleEquipSlotWithBombCancelRpc(int slot, RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!IsServer) return;
             ServerCancelBombCook();
             inventory.ServerTryEquipSlot(slot);
@@ -621,7 +627,7 @@ namespace TrollArena.Shared.Item
             }
             projectile.Spawn();
 
-            networkProjectile.ServerInitialize(OwnerClientId, direction * iceProjectileSpeed);
+            networkProjectile.ServerInitialize(GameplayOwnerId, direction * iceProjectileSpeed);
             if (!inventory.ServerTryCommitAction(action))
             {
                 inventory.ServerTryCancelAction(action);
@@ -715,7 +721,7 @@ namespace TrollArena.Shared.Item
             }
 
             networkTrap.ServerInitialize(
-                OwnerClientId
+                GameplayOwnerId
             );
 
             trap.Spawn();
@@ -768,7 +774,7 @@ namespace TrollArena.Shared.Item
                 return;
             }
 
-            bananaTrap.ServerInitialize(OwnerClientId);
+            bananaTrap.ServerInitialize(GameplayOwnerId);
 
             banana.Spawn();
             if (!inventory.ServerTryCommitAction(action))
@@ -1069,10 +1075,9 @@ namespace TrollArena.Shared.Item
                 targetAnimation?.ServerPlayHit();
 
                 // Ngắt quá trình trả quà.
-                depositHandler?.ServerInterruptDeposit(
-                    target.OwnerClientId,
-                    "Glove"
-                );
+                var participant = TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(target.NetworkObject);
+                if (participant != null)
+                    depositHandler?.ServerInterruptDeposit(participant.GameplayClientId, "Glove");
 
                 Vector3 targetPosition = target.transform.position;
 
@@ -1152,10 +1157,9 @@ namespace TrollArena.Shared.Item
 
                 if (depositHandler != null)
                 {
-                    depositHandler.ServerInterruptDeposit(
-                        targetState.OwnerClientId,
-                        "Thunder"
-                    );
+                    var participant = TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(targetState.NetworkObject);
+                    if (participant != null)
+                        depositHandler.ServerInterruptDeposit(participant.GameplayClientId, "Thunder");
                 }
                 float electroDelay = Mathf.Max(0, lightningStrikeCount - 1) * lightningStrikeInterval;
 
@@ -1304,8 +1308,9 @@ namespace TrollArena.Shared.Item
         }
 
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        public void RequestBombThrowAnimationRpc()
+        public void RequestBombThrowAnimationRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
             if (!ServerValidateItemUse())
                 return;
 

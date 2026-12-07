@@ -14,6 +14,15 @@ namespace TrollArena.Server.Gift
 {
     public class ScoringGiftSpawnSystem : MonoBehaviour
     {
+        public void ShowRoomToClient(string roomId, ulong clientId)
+        {
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state) ||
+                NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer ||
+                !NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
+            foreach (NetworkScoringGift gift in new List<NetworkScoringGift>(state.ActiveGifts.Values))
+                if (gift != null && gift.IsSpawned && !gift.NetworkObject.IsNetworkVisibleTo(clientId))
+                    gift.NetworkObject.NetworkShow(clientId);
+        }
         private sealed class RoomGiftSpawnState
         {
             public GameRoom Room;
@@ -882,26 +891,14 @@ namespace TrollArena.Server.Gift
                 if (player == null)
                     continue;
 
-                if (!NetworkManager.Singleton.ConnectedClients
-                    .ContainsKey(player.ClientId))
-                {
-                    continue;
-                }
-
-                if (!sessionManager.TryGetSession(
-                    player.ClientId, out var session))
-                {
-                    continue;
-                }
-
-                if (session?.PlayerObject == null ||
-                    !session.PlayerObject.IsSpawned)
+                if (player.PlayerObject == null ||
+                    !player.PlayerObject.IsSpawned)
                 {
                     continue;
                 }
 
                 NetworkPlayerState playerState =
-                    session.PlayerObject
+                    player.PlayerObject
                         .GetComponent<NetworkPlayerState>();
 
                 if (playerState == null ||
@@ -911,7 +908,7 @@ namespace TrollArena.Server.Gift
                 }
 
                 positions.Add(
-                    session.PlayerObject.transform.position
+                    player.PlayerObject.transform.position
                 );
             }
 
@@ -929,20 +926,14 @@ namespace TrollArena.Server.Gift
                 if (player == null)
                     continue;
 
-                if (!sessionManager.TryGetSession(
-                    player.ClientId, out var session))
-                {
-                    continue;
-                }
-
-                if (session?.PlayerObject == null ||
-                    !session.PlayerObject.IsSpawned)
+                if (player.PlayerObject == null ||
+                    !player.PlayerObject.IsSpawned)
                 {
                     continue;
                 }
 
                 NetworkPlayerPickupController controller =
-                    session.PlayerObject
+                    player.PlayerObject
                         .GetComponent<NetworkPlayerPickupController>();
 
                 if (controller != null &&
