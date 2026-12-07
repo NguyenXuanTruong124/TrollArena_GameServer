@@ -1280,8 +1280,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSessionManager
   connectionApprovalHandler: {fileID: 1994253826}
   roomManager: {fileID: 778569098}
-  backendUrl: https://api-capstone-mini.kaelvercula.me
-  serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &249351656
 Transform:
   m_ObjectHideFlags: 0
@@ -5286,7 +5284,7 @@ PrefabInstance:
       objectReference: {fileID: 648354166}
     - target: {fileID: 305661968541411684, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 307521371856941101, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -6226,7 +6224,7 @@ PrefabInstance:
       objectReference: {fileID: 1566405019}
     - target: {fileID: 894738856063804378, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 903004583674499422, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -6354,7 +6352,7 @@ PrefabInstance:
       objectReference: {fileID: 985851306}
     - target: {fileID: 990653092318197125, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 22
+      value: 25
       objectReference: {fileID: 0}
     - target: {fileID: 992323238541822225, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -7678,7 +7676,7 @@ PrefabInstance:
       objectReference: {fileID: 1027374339}
     - target: {fileID: 1836765065372509269, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 19
+      value: 22
       objectReference: {fileID: 0}
     - target: {fileID: 1838324148610564213, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -7802,7 +7800,7 @@ PrefabInstance:
       objectReference: {fileID: 346019104}
     - target: {fileID: 1939199560413554605, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 27
+      value: 30
       objectReference: {fileID: 0}
     - target: {fileID: 1939704936385198203, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -8514,7 +8512,7 @@ PrefabInstance:
       objectReference: {fileID: 969573045}
     - target: {fileID: 2358817360148223649, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 29
+      value: 32
       objectReference: {fileID: 0}
     - target: {fileID: 2368001971798246292, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -8554,7 +8552,7 @@ PrefabInstance:
       objectReference: {fileID: 1105041304}
     - target: {fileID: 2386641181841163834, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 2394702233205349669, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -10402,7 +10400,7 @@ PrefabInstance:
       objectReference: {fileID: 1295779972}
     - target: {fileID: 3614688010297649346, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 30
+      value: 33
       objectReference: {fileID: 0}
     - target: {fileID: 3624434891397912533, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -12554,7 +12552,7 @@ PrefabInstance:
       objectReference: {fileID: 338180092}
     - target: {fileID: 5005227837478442556, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 5007474253906940212, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -12806,7 +12804,7 @@ PrefabInstance:
       objectReference: {fileID: 566952618}
     - target: {fileID: 5203644916548086896, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 5207603636229957901, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -13318,7 +13316,7 @@ PrefabInstance:
       objectReference: {fileID: 2144076740}
     - target: {fileID: 5555830557709331515, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 19
+      value: 22
       objectReference: {fileID: 0}
     - target: {fileID: 5557962555228936619, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -14658,7 +14656,7 @@ PrefabInstance:
       objectReference: {fileID: 1283060492}
     - target: {fileID: 6403167735832312550, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 6422760493803022143, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -14938,7 +14936,7 @@ PrefabInstance:
       objectReference: {fileID: 1917757160}
     - target: {fileID: 6627947843958009817, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 64
+      value: 67
       objectReference: {fileID: 0}
     - target: {fileID: 6629788858976382980, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -15062,7 +15060,7 @@ PrefabInstance:
       objectReference: {fileID: 1898760766}
     - target: {fileID: 6702086402833441035, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 19
+      value: 22
       objectReference: {fileID: 0}
     - target: {fileID: 6704407166899647060, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -16078,7 +16076,7 @@ PrefabInstance:
       objectReference: {fileID: 263056242}
     - target: {fileID: 7353441422741396970, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 21
+      value: 24
       objectReference: {fileID: 0}
     - target: {fileID: 7355212238035187026, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -16470,7 +16468,7 @@ PrefabInstance:
       objectReference: {fileID: 2145159259}
     - target: {fileID: 7663088167672175757, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 23
+      value: 26
       objectReference: {fileID: 0}
     - target: {fileID: 7668892144715180978, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -16618,7 +16616,7 @@ PrefabInstance:
       objectReference: {fileID: 199834477}
     - target: {fileID: 7782116912043218151, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_VersionIndex
-      value: 22
+      value: 25
       objectReference: {fileID: 0}
     - target: {fileID: 7782990516236328488, guid: f4246b9f8649a08478a665af64bd95f2, type: 3}
       propertyPath: m_Layer
@@ -20880,8 +20878,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Result.MatchResultNetworkHandler
   roomManager: {fileID: 778569098}
   matchResultSystem: {fileID: 1485595397}
-  backendUrl: http://localhost:3000
-  serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &1328205855
 Transform:
   m_ObjectHideFlags: 0
@@ -23165,6 +23161,8 @@ MonoBehaviour:
   combatVfxNetworkPrefab: {fileID: 499671970370152605, guid: 72a70a503a51d394190810a28df48860, type: 3}
   roomManager: {fileID: 778569098}
   playerSpawnSystem: {fileID: 1029546202}
+  backendUrl: https://api-capstone-mini.kaelvercula.me
+  serverToken: trollarena_secure_cleanup_token_2026
 --- !u!4 &1691031091
 Transform:
   m_ObjectHideFlags: 0
