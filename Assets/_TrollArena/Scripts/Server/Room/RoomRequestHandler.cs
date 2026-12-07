@@ -436,10 +436,9 @@ namespace TrollArena.Server.Room
                     }
                 }
             }
-
             session.ResetPermanentLeaveRequest();
-            networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             BroadcastRoomState(room);
+            networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
 
         private void HandleLeaveRoom(

@@ -15,8 +15,9 @@ public class PlayerSessionManager : MonoBehaviour
     [SerializeField] private ConnectionApprovalHandler connectionApprovalHandler;
     [SerializeField] private RoomManager roomManager;
     [Header("Backend Sync")]
-    [SerializeField] private string backendUrl = "http://localhost:3000";
-    [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
+
+    private string backendUrl = "https://api-capstone-mini.kaelvercula.me";
+    private string serverToken = "trollarena_secure_cleanup_token_2026";
 
     private readonly Dictionary<ulong, PlayerSession> sessions = new();
 
@@ -25,13 +26,16 @@ public class PlayerSessionManager : MonoBehaviour
     public event Action<ulong> PlayerSessionRemoved;
     public event Action<PlayerSession, PlayerDisconnectType> PlayerDisconnected;
 
-    private void Awake()
+    public void ConfigureBackend(string url, string token)
     {
-        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL");
-        backendUrl = ConnectionApprovalHandler.ResolveBackendBaseUrl(backendUrl, envUrl);
-        var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
-        if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
+//<<<<<<< HEAD
+//        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL");
+//        backendUrl = ConnectionApprovalHandler.ResolveBackendBaseUrl(backendUrl, envUrl);
+//        var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
+//        if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
         if (roomManager == null) roomManager = FindFirstObjectByType<RoomManager>();
+        if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');
+        if (!string.IsNullOrWhiteSpace(token)) serverToken = token;
     }
 
     public void Initialize(NetworkManager manager)

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Gameplay;
 using TrollArena.Server.Room;
+using TrollArena.Shared.Player;
 using TrollArena.Shared.Result;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
@@ -48,15 +49,12 @@ namespace TrollArena.Server.Result
             foreach (string pendingRoom in pendingResultRooms.Values) if (pendingRoom == roomId) return true;
             return false;
         }
+        private string backendUrl = "https://api-capstone-mini.kaelvercula.me";
+        private string serverToken = "trollarena_secure_cleanup_token_2026";
 
-        [Header("Backend Integration")]
-        [SerializeField] private string backendUrl = "http://localhost:3000";
-        [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";
-        private void Awake()
+        public void ConfigureBackend(string url, string token)
         {
-            var url = System.Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL");
-            backendUrl = TrollArena.Server.Connection.ConnectionApprovalHandler.ResolveBackendBaseUrl(backendUrl, url);
-            var token = System.Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
+            if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');
             if (!string.IsNullOrWhiteSpace(token)) serverToken = token;
         }
 
@@ -191,15 +189,32 @@ namespace TrollArena.Server.Result
                 }
 
                 // Nếu người chơi out ngang (không còn trong phòng) -> Thưởng 0 coin!
-                // Nếu người chơi ở lại đến hết trận -> rewardCoins = -1 (để Backend tự động tính thưởng theo Rank)
+                // Nếu người chơi ở lại đến hết trận -> rewardCoins = -1 (để Backend tự động tính thưởng theo Rank / Mode)
                 int playerRewardCoins = isStillInRoom ? -1 : 0;
+
+                string teamName = "none";
+                int recordedScore = p.Score;
+
+                if (room.GameMode == GameMode.TEAM_2V2)
+                {
+                    if (p.PlayerTeam == PlayerTeam.TEAM_A)
+                    {
+                        teamName = "red";
+                        recordedScore = snapshot.TeamAScore;
+                    }
+                    else if (p.PlayerTeam == PlayerTeam.TEAM_B)
+                    {
+                        teamName = "blue";
+                        recordedScore = snapshot.TeamBScore;
+                    }
+                }
 
                 dto.playerResults.Add(new ServerRecordPlayerResultDto
                 {
                     userId = playerIdentifier,
-                    score = p.Score,
+                    score = recordedScore,
                     rank = p.Rank,
-                    team = "none",
+                    team = teamName,
                     rewardCoins = playerRewardCoins
                 });
             }

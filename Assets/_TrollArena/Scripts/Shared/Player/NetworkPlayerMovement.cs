@@ -138,7 +138,9 @@ namespace TrollArena.Shared.Player
             );
         }
 
-        [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Unreliable)]
+        // Each command represents one simulation tick. Losing or reordering
+        // commands would advance prediction farther than the server.
+        [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Reliable)]
         public void SubmitMovementInputRpc(
             Vector2 input,
             bool jumpPressed,

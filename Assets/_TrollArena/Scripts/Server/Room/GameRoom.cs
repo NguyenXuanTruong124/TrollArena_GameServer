@@ -217,7 +217,10 @@ namespace TrollArena.Server.Room
             }
             if (players.TryAdd(player.ClientId, player)) 
             {
-                gameModeRule.SetupPlayers(players.Values);
+                if (roomState == RoomState.LOBBY)
+                {
+                    gameModeRule.SetupPlayers(players.Values);
+                }
                 return true;
             }
             return false;
@@ -227,7 +230,9 @@ namespace TrollArena.Server.Room
         {
             if(!players.Remove(clientId)) return false;
             if (roomState == RoomState.LOBBY)
+            {
                 gameModeRule.SetupPlayers(players.Values);
+            }
             return true;
         }
 

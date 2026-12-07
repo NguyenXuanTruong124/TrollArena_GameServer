@@ -73,23 +73,99 @@ namespace TrollArena.Server.Result
                     return scoreCompare;
                 }
 
+                // Hòa điểm (> 0): người đạt được mức điểm đó trước sẽ xếp hạng cao hơn
+                if (a.score > 0)
+                {
+                    long orderA = giftScoreSystem.TryGetPlayerLastScoreOrder(a.clientId, out long oa) ? oa : long.MaxValue;
+                    long orderB = giftScoreSystem.TryGetPlayerLastScoreOrder(b.clientId, out long ob) ? ob : long.MaxValue;
+                    int orderCompare = orderA.CompareTo(orderB);
+                    if (orderCompare != 0)
+                    {
+                        return orderCompare;
+                    }
+                }
+
                 return a.clientId.CompareTo(b.clientId);
             });
 
-            PlayerMatchResultSnapshot[] playerResults =
-                new PlayerMatchResultSnapshot[playerScores.Count];
+            int teamAScore = 0;
+            int teamBScore = 0;
+            PlayerTeam winTeam = PlayerTeam.NONE;
 
-            //for (int i = 0; i < playerScores.Count; i++)
-            //{
-            //    playerResults[i] = new PlayerMatchResultSnapshot(
-            //        playerScores[i].clientId,
-            //        playerScores[i].score,
-            //        i + 1
-            //    );
-            //}
+            if (room.GameMode == GameMode.TEAM_2V2)
+            {
+                List<ulong> teamAMembers = new();
+                List<ulong> teamBMembers = new();
+                long sumA = 0;
+                long sumB = 0;
+
+                foreach (var entry in playerScores)
+                {
+                    PlayerTeam memberTeam = PlayerTeam.NONE;
+                    if (context != null)
+                    {
+                        context.PlayerTeams.TryGetValue(entry.clientId, out memberTeam);
+                    }
+                    if (memberTeam == PlayerTeam.NONE && room.Players != null && room.Players.TryGetValue(entry.clientId, out RoomPlayer rp))
+                    {
+                        memberTeam = rp.PlayerTeam;
+                    }
+
+                    if (memberTeam == PlayerTeam.TEAM_A)
+                    {
+                        teamAMembers.Add(entry.clientId);
+                        sumA += entry.score;
+                    }
+                    else if (memberTeam == PlayerTeam.TEAM_B)
+                    {
+                        teamBMembers.Add(entry.clientId);
+                        sumB += entry.score;
+                    }
+                }
+
+                teamAScore = (int)System.Math.Min(sumA, int.MaxValue);
+                teamBScore = (int)System.Math.Min(sumB, int.MaxValue);
+
+                if (teamAScore > teamBScore)
+                {
+                    winTeam = PlayerTeam.TEAM_A;
+                }
+                else if (teamBScore > teamAScore)
+                {
+                    winTeam = PlayerTeam.TEAM_B;
+                }
+                else if (teamAScore > 0)
+                {
+                    // Hòa điểm (> 0): đội nào đạt được mức điểm đó trước sẽ thắng (#1)
+                    long teamAOrder = giftScoreSystem.TryGetTeamLastScoreOrder(teamAMembers, out long oa) ? oa : long.MaxValue;
+                    long teamBOrder = giftScoreSystem.TryGetTeamLastScoreOrder(teamBMembers, out long ob) ? ob : long.MaxValue;
+
+                    if (teamAOrder < teamBOrder)
+                    {
+                        winTeam = PlayerTeam.TEAM_A;
+                    }
+                    else if (teamBOrder < teamAOrder)
+                    {
+                        winTeam = PlayerTeam.TEAM_B;
+                    }
+                    else
+                    {
+                        winTeam = PlayerTeam.NONE;
+                    }
+                }
+                else
+                {
+                    // Hòa 0 - 0: không ai ghi điểm -> giữ Hòa (cả 2 đội xếp #2)
+                    winTeam = PlayerTeam.NONE;
+                }
+            }
+
+            List<(ulong clientId, int score, int rank, string playerId, string avatarId, PlayerTeam team)> resolvedEntries = new();
+
             for (int i = 0; i < playerScores.Count; i++)
             {
                 ulong clientId = playerScores[i].clientId;
+                int individualScore = playerScores[i].score;
 
                 string playerId = "";
                 string avatarId = "avatar_01";
@@ -129,36 +205,62 @@ namespace TrollArena.Server.Result
                 if (string.IsNullOrEmpty(playerId)) playerId = "Player";
                 if (string.IsNullOrEmpty(avatarId)) avatarId = "avatar_01";
 
+                int assignedRank;
+                if (room.GameMode == GameMode.TEAM_2V2)
+                {
+                    // Đội thắng xếp #1, đội thua (hoặc hòa) đều xếp #2
+                    assignedRank = (winTeam != PlayerTeam.NONE && team == winTeam) ? 1 : 2;
+                }
+                else
+                {
+                    assignedRank = i + 1;
+                }
+
+                resolvedEntries.Add((clientId, individualScore, assignedRank, playerId, avatarId, team));
+            }
+
+            if (room.GameMode == GameMode.TEAM_2V2)
+            {
+                // Xếp đội thắng (#1) lên trên, đội thua (#2) xuống dưới; luôn gom 2 người cùng team đứng liền nhau
+                resolvedEntries.Sort((a, b) =>
+                {
+                    int rankCompare = a.rank.CompareTo(b.rank);
+                    if (rankCompare != 0) return rankCompare;
+
+                    int teamCompare = ((int)a.team).CompareTo((int)b.team);
+                    if (teamCompare != 0) return teamCompare;
+
+                    int scoreCompare = b.score.CompareTo(a.score);
+                    if (scoreCompare != 0) return scoreCompare;
+
+                    return a.clientId.CompareTo(b.clientId);
+                });
+            }
+
+            PlayerMatchResultSnapshot[] playerResults =
+                new PlayerMatchResultSnapshot[resolvedEntries.Count];
+
+            for (int i = 0; i < resolvedEntries.Count; i++)
+            {
+                var e = resolvedEntries[i];
                 playerResults[i] = new PlayerMatchResultSnapshot(
-                    clientId,
-                    playerScores[i].score,
-                    i + 1,
-                    playerId,
-                    avatarId,
-                    team
+                    e.clientId,
+                    e.score,
+                    e.rank,
+                    e.playerId,
+                    e.avatarId,
+                    e.team
                 );
             }
+
             if (room.GameMode == GameMode.FFA)
             {
                 matchResultSnapshot = new(room.GameMode, playerResults, 0, 0, PlayerTeam.NONE);
-            } else if (room.GameMode == GameMode.TEAM_2V2)
+            }
+            else if (room.GameMode == GameMode.TEAM_2V2)
             {
-                giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_A, out int teamAScore);
-                giftScoreSystem.TryGetTeamScore(room, PlayerTeam.TEAM_B, out int teamBScore);
-                PlayerTeam winTeam;
-                if (teamAScore > teamBScore)
-                {
-                    winTeam = PlayerTeam.TEAM_A;
-                }
-                else if (teamBScore > teamAScore)
-                {
-                        winTeam = PlayerTeam.TEAM_B;
-                } else
-                {
-                    winTeam = PlayerTeam.NONE;
-                }
                 matchResultSnapshot = new(room.GameMode, playerResults, teamAScore, teamBScore, winTeam);
-                }
+            }
             return true;
             }
         }
