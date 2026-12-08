@@ -23159,6 +23159,7 @@ MonoBehaviour:
   matchResultBridgePrefab: {fileID: 1501254986320306211, guid: 0645816ea4507f94f858fbc590b353d7, type: 3}
   matchResultNetworkHandler: {fileID: 1328205854}
   combatVfxNetworkPrefab: {fileID: 499671970370152605, guid: 72a70a503a51d394190810a28df48860, type: 3}
+  chatNetworkBridgePrefab: {fileID: 856763780792676712, guid: f6aed19c0476d80479aa30c436af265e, type: 3}
   roomManager: {fileID: 778569098}
   playerSpawnSystem: {fileID: 1029546202}
   backendUrl: https://api-capstone-mini.kaelvercula.me
@@ -24307,6 +24308,52 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2018906207
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2018906208}
+  - component: {fileID: 2018906209}
+  m_Layer: 0
+  m_Name: ServerChatSystem
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2018906208
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2018906207}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 95.00118, y: 14.76542, z: 4.99835}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2018906209
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2018906207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64539f96f5633284d9324d2e74dbfc24, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Chat.ServerChatSystem
+  sessionManager: {fileID: 249351655}
+  messageCooldown: 0.8
 --- !u!1 &2032502822
 GameObject:
   m_ObjectHideFlags: 0
@@ -25109,3 +25156,4 @@ SceneRoots:
   - {fileID: 652747157}
   - {fileID: 1273275990}
   - {fileID: 91917149}
+  - {fileID: 2018906208}

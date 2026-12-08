@@ -31,6 +31,9 @@ namespace TrollArena.Server.Bootstrap
         [SerializeField] private NetworkObject combatVfxNetworkPrefab;
         private NetworkObject giftNetworkBridgeInstance;
         private NetworkObject matchResultNetworkBridgeInstance;
+        [Header("Chat")]
+        [SerializeField] private NetworkObject chatNetworkBridgePrefab;
+        private NetworkObject chatNetworkBridgeInstance;
         [SerializeField] private RoomManager roomManager;
         [Header("Player Spawn")]
         [SerializeField] private PlayerSpawnSystem playerSpawnSystem;
@@ -193,6 +196,16 @@ namespace TrollArena.Server.Bootstrap
             roomRequestHandler.SetRoomNetworkBridge(roomNetworkBridge);
             combatVfxNetworkInstance = Instantiate(combatVfxNetworkPrefab);
             combatVfxNetworkInstance.Spawn();
+            if (chatNetworkBridgePrefab == null)
+            {
+                Debug.LogError("[CHAT] ChatNetworkBridge prefab not assigned.");
+                return;
+            }
+
+            chatNetworkBridgeInstance = Instantiate(chatNetworkBridgePrefab);
+            chatNetworkBridgeInstance.Spawn();
+
+            Debug.Log("[CHAT] ChatNetworkBridge spawned.");
         }
         private string GetAssignedRoomId()
         {
