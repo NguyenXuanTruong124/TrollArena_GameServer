@@ -27,6 +27,7 @@ namespace TrollArena.Server.Gift
         private readonly Dictionary<ulong, long> playerLastScoreOrders = new();
         private readonly Dictionary<ulong, ComboState> comboStates = new();
         private long scoreOrderSequence = 0;
+        private const int ComboBonusPerStack = 30;
         public sealed class DepositScoreCommit
         {
             public bool IsCommitted { get; internal set; }
@@ -122,11 +123,7 @@ namespace TrollArena.Server.Gift
             if (!TryGetSingleGiftData(depositResult, out DepositedGift gift, out ScoringGiftData data)) return false;
 
             if (!TryGetNextCombo(depositResult.ClientId, out int combo)) return false;
-
-            bool isSpecial = gift.GiftType == specialGiftType;
-
-            long calculatedScore = isSpecial ? data.BaseScore : (long)data.BaseScore * combo;
-
+            long calculatedScore = data.BaseScore + (long)ComboBonusPerStack * (combo - 1);
             if (calculatedScore <= 0 || calculatedScore > int.MaxValue) return false;
 
             score = (int)calculatedScore;
@@ -153,11 +150,7 @@ namespace TrollArena.Server.Gift
             if (!TryGetSingleGiftData(result, out DepositedGift gift, out ScoringGiftData data)) return false;
 
             if (!TryGetNextCombo(result.ClientId, out int comboCount)) return false;
-
-            bool isSpecial = gift.GiftType == specialGiftType;
-
-            long bonus = isSpecial ? 0 : (long)data.BaseScore * (comboCount - 1);
-
+            long bonus = (long)ComboBonusPerStack * (comboCount - 1);
             if (bonus > int.MaxValue) return false;
 
             giftScores = new[]
@@ -195,7 +188,6 @@ namespace TrollArena.Server.Gift
             if (!TryGetNextCombo(clientId, out int nextCombo)) return false;
             playerScores.TryGetValue(clientId, out int currentScore);
             totalScore = currentScore + depositScore;
-            // Prepare combo state before the score write. No external callbacks in this boundary.
             bool hadCombo = comboStates.TryGetValue(clientId, out ComboState previousCombo);
             ComboState nextState = new ComboState { Count = nextCombo, LastDepositTime = now };
             comboStates[clientId] = nextState;
@@ -308,7 +300,6 @@ namespace TrollArena.Server.Gift
 
         private void HandlePlayerSessionRemoved(ulong clientId)
         {
-            //RemovePlayerScore(clientId);
             comboStates.Remove(clientId);
         }
 
@@ -334,7 +325,6 @@ namespace TrollArena.Server.Gift
             {
                 if(player == null || player.PlayerTeam != team) continue;
                 playerScores.TryGetValue(player.ClientId, out int playerScore);
-                //if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
                 total += playerScore;
 
                 if (total > int.MaxValue) return false;
