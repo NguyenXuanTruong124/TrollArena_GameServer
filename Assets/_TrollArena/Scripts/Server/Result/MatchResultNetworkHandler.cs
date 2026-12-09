@@ -239,11 +239,11 @@ namespace TrollArena.Server.Result
                 submittedMatchSessions.Add(sessionId);
                 pendingResultPayloads.Remove(sessionId);
                 pendingResultRooms.Remove(sessionId);
-                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server saved the match (MapId: {dto.mapId}) and awarded rewards. MatchSession: {sessionId}");
+                Debug.Log($"[MATCH RESULT SERVER] 🏆 Game Server đã lưu trận đấu (MapId: {dto.mapId}) và phát thưởng thành công! MatchSession: {sessionId}");
             }
             else
             {
-                Debug.LogError($"[MATCH RESULT SERVER] ❌ Game Server failed to submit results to the Backend: {request.error} | Response: {request.downloadHandler?.text}");
+                Debug.LogError($"[MATCH RESULT SERVER] ❌ Game Server gửi kết quả lên Backend thất bại: {request.error} | Response: {request.downloadHandler?.text}");
             }
             if (room.MatchSessionId == sessionId)
                 room.ResultSubmissionFinished = submittedMatchSessions.Contains(sessionId);

@@ -153,11 +153,11 @@ public class PlayerSessionManager : MonoBehaviour
 
         if (request.result == UnityWebRequest.Result.Success)
         {
-            Debug.Log($"[SESSION DISCONNECT] 🏁 Cleared is_in_match for UserId={userId} on the Backend.");
+            Debug.Log($"[SESSION DISCONNECT] 🏁 Đã giải phóng is_in_match = false cho UserId={userId} trên Backend!");
         }
         else
         {
-            Debug.LogWarning($"[SESSION DISCONNECT] ⚠️ Unable to clear is_in_match for UserId={userId}: {request.error}");
+            Debug.LogWarning($"[SESSION DISCONNECT] ⚠️ Không thể giải phóng is_in_match cho UserId={userId}: {request.error}");
         }
     }
 
