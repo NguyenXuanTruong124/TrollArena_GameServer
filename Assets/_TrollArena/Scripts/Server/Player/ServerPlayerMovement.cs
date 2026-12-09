@@ -261,7 +261,7 @@ public class ServerPlayerMovement : NetworkBehaviour, IKnockbackReceiver
             }
             if(playerStamina != null)
             {
-                hasStamina = playerStamina.HasStamina;
+                hasStamina = playerStamina.CanSprint;
             }
 
             bool jumpPressed = command.JumpPressed && !isStunned;
