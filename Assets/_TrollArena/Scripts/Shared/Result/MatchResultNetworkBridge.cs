@@ -8,7 +8,7 @@ namespace TrollArena.Shared.Result
     {
         public static event Action<MatchResultSnapshot> MatchResultReceived;
 
-        [Rpc(SendTo.SpecifiedInParams)]
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         public void SyncMatchResultRpc(
             MatchResultSnapshot matchResultSnapshot,
             RpcParams rpcParams = default)

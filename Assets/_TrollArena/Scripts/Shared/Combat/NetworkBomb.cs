@@ -251,11 +251,15 @@ namespace TrollArena.Shared.Combat
                     continue;
                 }
 
+                var participant = TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(health.NetworkObject);
+                if (participant == null || !participant.IsConnected || NetworkManager == null ||
+                    !NetworkManager.ConnectedClients.ContainsKey(participant.ClientId) ||
+                    health.OwnerClientId != participant.ClientId) continue;
                 shakeReceiver.TriggerCameraShakeRpc(
                     intensity,
                     shakeDuration,
                     RpcTarget.Single(
-                        health.OwnerClientId,
+                        participant.ClientId,
                         RpcTargetUse.Temp
                     )
                 );
@@ -311,7 +315,7 @@ namespace TrollArena.Shared.Combat
         }
 
 
-        [Rpc(SendTo.Everyone)]
+        [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         private void SetVisualRpc(bool visible)
         {
             SetVisual(visible);

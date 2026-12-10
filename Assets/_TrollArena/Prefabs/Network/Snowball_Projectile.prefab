@@ -300,10 +300,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkIceProjectile
   ShowTopMostFoldoutHeaderGroup: 1
   radius: 0.065
-  gravity: 0
+  gravity: 5
   lifetime: 3
-  slowMultiplier: 0.5
-  slowDuration: 2
+  slowMultiplier: 0.35
+  slowDuration: 5
   collisionMask:
     serializedVersion: 2
     m_Bits: 4294967295

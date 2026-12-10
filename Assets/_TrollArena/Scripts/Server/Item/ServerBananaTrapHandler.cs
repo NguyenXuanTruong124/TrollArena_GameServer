@@ -1,4 +1,5 @@
 
+using TrollArena.Shared.Combat;
 using TrollArena.Shared.Item;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
@@ -10,6 +11,7 @@ namespace TrollArena.Server.Item
     {
         private NetworkBananaTrap bananaTrap;
         private bool isTriggered;
+        private TrollArena.Server.Room.RoomPlayer creator;
 
         private void Awake()
         {
@@ -24,22 +26,23 @@ namespace TrollArena.Server.Item
                 isTriggered)
                 return;
 
-            ServerPlayerMovement movement =
-                other.GetComponentInParent<ServerPlayerMovement>();
+            ServerPlayerMovement movement = other.GetComponentInParent<ServerPlayerMovement>();
 
-            if (movement == null)
-                return;
+            if (movement == null) return;
 
-            NetworkPlayerState playerState =
-                movement.GetComponent<NetworkPlayerState>();
+            NetworkPlayerState playerState = movement.GetComponent<NetworkPlayerState>();
 
             if (playerState == null ||
+                !playerState.IsSpawned ||
                 !playerState.IsAlive.Value ||
-                playerState.IsInForcedMovement)
+                playerState.IsInForcedMovement ||
+                playerState.IsShieldActive.Value)
                 return;
 
-            if (movement.OwnerClientId ==
-                bananaTrap.ownerClientId.Value)
+            var rooms = TrollArena.Server.Room.RoomManager.Instance;
+            if (creator == null) rooms?.TryResolveParticipant(bananaTrap.ownerClientId.Value, out _, out creator);
+            if (rooms != null ? rooms.IsCreator(movement.NetworkObject, creator, bananaTrap.ownerClientId.Value) :
+                movement.OwnerClientId == bananaTrap.ownerClientId.Value)
                 return;
 
             Vector3 direction = movement.transform.forward;
@@ -51,6 +54,21 @@ namespace TrollArena.Server.Item
             );
 
             isTriggered = true;
+            Vector3 playerPosition = movement.transform.position;
+            NetworkCombatAudio audio = movement.GetComponent<NetworkCombatAudio>();
+            if (audio != null)
+            {
+                audio.ServerPlaySound(CombatSoundType.BananaSlip, playerPosition);
+                audio.ServerPlaySound(CombatSoundType.PlayerScream, playerPosition);
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "[BANANA] NetworkCombatAudio missing on player."
+                );
+            }
+
+            CombatVfxNetwork.Instance?.ServerPlayBananaSlip(playerState.NetworkObjectId);
             bananaTrap.NetworkObject.Despawn(true);
         }
     }

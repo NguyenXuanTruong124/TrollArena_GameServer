@@ -28,7 +28,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 6299479883431987994}
   m_Father: {fileID: 5894086244995466607}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7692586333721687668
@@ -44,8 +45,8 @@ GameObject:
   - component: {fileID: 116871044050225977}
   - component: {fileID: 9117319619168631663}
   - component: {fileID: 3203527755946069105}
-  - component: {fileID: 5523133203547728029}
-  - component: {fileID: 1068918290481806057}
+  - component: {fileID: -3978014614192629665}
+  - component: {fileID: 8991535740089156925}
   m_Layer: 0
   m_Name: Banana
   m_TagString: Untagged
@@ -190,7 +191,7 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
---- !u!114 &5523133203547728029
+--- !u!114 &-3978014614192629665
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -201,16 +202,18 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 159458cc14882cc4ab2f08bf8087fc2a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Item.NetworkBananaTrap
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkBananaTrap
   ShowTopMostFoldoutHeaderGroup: 1
+  snowHitVfxPrefab: {fileID: 0}
+  snowHitVfxLifetime: 2
   ownerClientId:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 18446744073709551615
-  slipDistance: 3
+  slipDistance: 10
   slipDuration: 0.45
---- !u!114 &1068918290481806057
+--- !u!114 &8991535740089156925
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -222,3 +225,65 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ee095d9b592d0de4c80e9a153c370371, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerBananaTrapHandler
+--- !u!1001 &5829495126838455537
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 18240370851671928}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.58340406
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.8029867
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.07163301
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.09859438
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+      propertyPath: m_Name
+      value: Item_Banana
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+--- !u!4 &6299479883431987994 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 32ec4e43007b52342ba80a5d18df5345, type: 3}
+  m_PrefabInstance: {fileID: 5829495126838455537}
+  m_PrefabAsset: {fileID: 0}

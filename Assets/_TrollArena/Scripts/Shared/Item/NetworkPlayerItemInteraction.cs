@@ -59,63 +59,6 @@ namespace TrollArena.Shared.Item
             base.OnNetworkDespawn();
         }
 
-        //[Rpc(
-        //    SendTo.Server,
-        //    RequireOwnership = true
-        //)]
-        //public void TryPickupItemRpc(
-        //    NetworkObjectReference itemReference)
-        //{
-        //    if (!IsServer)
-        //        return;
-
-        //    if (!itemReference.TryGet(
-        //            out NetworkObject itemNetworkObject))
-        //    {
-        //        return;
-        //    }
-
-        //    if (!itemNetworkObject.IsSpawned)
-        //        return;
-
-        //    NetworkWorldItem worldItem =
-        //        itemNetworkObject.GetComponent<NetworkWorldItem>();
-
-        //    if (worldItem == null)
-        //        return;
-
-        //    float distance =
-        //        Vector3.Distance(
-        //            transform.position,
-        //            itemNetworkObject.transform.position
-        //        );
-
-        //    if (distance > pickupDistance)
-        //    {
-        //        Debug.LogWarning(
-        //            $"[ITEM PICKUP] Rejected. " +
-        //            $"Player={OwnerClientId}, " +
-        //            $"Distance={distance:F2}"
-        //        );
-
-        //        return;
-        //    }
-
-        //    if (!inventory.ServerTryAddItem(
-        //            worldItem.ItemType))
-        //    {
-        //        return;
-        //    }
-
-        //    Debug.Log(
-        //        $"[ITEM PICKUP] " +
-        //        $"Player={OwnerClientId} picked up " +
-        //        $"{worldItem.ItemType}"
-        //    );
-
-        //    itemNetworkObject.Despawn(true);
-        //}
-
         private void HandlePickupCompleted(
             ulong clientId,
             NetworkObjectReference itemReference)
@@ -158,14 +101,13 @@ namespace TrollArena.Shared.Item
                 return;
             }
 
-            if (playerState.IsStunned.Value || playerState.IsInForcedMovement)
+            if (playerState.IsActionDisabled || playerState.IsInForcedMovement)
             {
                 Debug.LogWarning("[ITEM PICKUP] Failed: Player stunned/forced movement");
                 return;
             }
 
-            NetworkWorldItem worldItem =
-                itemObject.GetComponent<NetworkWorldItem>();
+            NetworkWorldItem worldItem = itemObject.GetComponent<NetworkWorldItem>();
 
             if (worldItem == null)
             {
@@ -185,7 +127,7 @@ namespace TrollArena.Shared.Item
                 Debug.LogWarning("[ITEM PICKUP] Failed: Too far");
                 return;
             }
-
+            if (itemObject.GetComponent<NetworkAutoPickup>() != null) return;
             if (inventory == null)
             {
                 Debug.LogWarning("[ITEM PICKUP] Failed: Inventory null");

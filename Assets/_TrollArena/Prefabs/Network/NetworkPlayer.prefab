@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: -3014511868529501125}
   - component: {fileID: 1844701173768531822}
   - component: {fileID: 8505402489348348876}
+  - component: {fileID: 2597106508066435686}
   - component: {fileID: 5798739507109488859}
   - component: {fileID: -4413113944692556880}
   - component: {fileID: 4263131191403738415}
@@ -206,7 +207,22 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
+  IsThunderElectroActive:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   IsUsingMagnet:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  IsShieldActive:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  IsSpeedUpActive:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -330,17 +346,20 @@ MonoBehaviour:
   bananaTrapPrefab: {fileID: 9117319619168631663, guid: 05f7eeee114888741b91bf39992682d9, type: 3}
   bananaPlacementDistance: 2
   gloveRange: 2
-  gloveRadius: 0.8
+  gloveRadius: 10
   gloveOriginHeight: 1
   gloveHitMask:
     serializedVersion: 2
     m_Bits: 4294967295
   thunderDamage: 40
   thunderStunDuration: 1.5
+  lightningStrikeCount: 3
+  lightningSpreadRadius: 0.65
+  lightningStrikeInterval: 0.12
   lightningVfxPrefab: {fileID: 0}
   lightningHeightOffset: 0
   lightningVfxLifetime: 2
-  audio: {fileID: 0}
+  audio: {fileID: -3014511868529501125}
 --- !u!114 &-9142338551081559601
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -358,6 +377,7 @@ MonoBehaviour:
   gravity: -9.81
   groundedVelocity: -2
   jumpVelocity: 7
+  knockbackUpwardVelocity: 9
 --- !u!114 &-2681121288708736996
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -461,6 +481,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Shared.Player.NetworkPlayerCombatAnimation
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &2597106508066435686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5178375855961511870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d70590b2656dd6941aaf19f2f1fef169, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkPlayerNameTag
+  ShowTopMostFoldoutHeaderGroup: 1
+  nameText: {fileID: 0}
+  nameTagCanvas: {fileID: 0}
 --- !u!114 &5798739507109488859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -484,6 +519,9 @@ MonoBehaviour:
   magnetGiftPrefab: {fileID: 2675126340332004926, guid: 6c62846e4843b3d4aafa942d5e31c06c, type: 3}
   iceGunGiftPrefab: {fileID: 8181127534317949378, guid: 0e41063fb5674304fad6905c375eaf5e, type: 3}
   bombGiftPrefab: {fileID: 6123448579488528804, guid: 635f7971503976c42b94be24c7554aa6, type: 3}
+  speedUpPrefab: {fileID: 5362963633044486452, guid: c2752ccd2e09d96469c5cb466d5fcf09, type: 3}
+  healthBuffPrefab: {fileID: 4138719422310812336, guid: f3100e64ddd19ff42a2c3b28dfc32084, type: 3}
+  shieldBuffPrefab: {fileID: 7244732749270688034, guid: 42aca355fd917e649a969e8028b80be1, type: 3}
 --- !u!114 &-4413113944692556880
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -510,7 +548,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ServerPlayerMovement
   ShowTopMostFoldoutHeaderGroup: 1
-  knockbackDistance: 3
+  knockbackDistance: 15
   knockbackDuration: 0.35
   simulation: {fileID: -9142338551081559601}
 --- !u!114 &-2753025260132256081
@@ -525,7 +563,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8bc8c1a9a302d824aac22a04f97764c7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrollArena.Server.Item.ServerMagnetSystem
-  ShowTopMostFoldoutHeaderGroup: 1
   duration: 5
   radius: 6
   pullSpeed: 8
@@ -534,7 +571,6 @@ MonoBehaviour:
   giftPickupSystem: {fileID: 0}
   giftNetworkBridge: {fileID: 0}
   magnetAnimationParameter: IsUsingMagnet
-  audio: {fileID: -3014511868529501125}
 --- !u!1 &8222897210221665370
 GameObject:
   m_ObjectHideFlags: 0

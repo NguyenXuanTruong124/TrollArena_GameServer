@@ -39,5 +39,20 @@ namespace TrollArena.Shared.Player
 
             Health.Value = MaxHealth;
         }
+
+        public bool ServerHealth(int health)
+        {
+            if (!IsServer || !IsSpawned) return false;
+            if (health <= 0 || Health.Value <= 0) return false;
+            if ((maxHealth - Health.Value) <= health)
+            {
+                Health.Value = maxHealth;
+            }
+            else
+            {
+                Health.Value += health;
+            }
+            return true;
+        }
     }
 }

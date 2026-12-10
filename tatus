@@ -1,0 +1,418 @@
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:37: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:38: trailing whitespace.
+[32m+[m[32m        [Header("Backend Config")][m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:39: trailing whitespace.
+[32m+[m[32m        [SerializeField] private string backendUrl = "https://api-capstone-mini.kaelvercula.me";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:40: trailing whitespace.
+[32m+[m[32m        [SerializeField] private string serverToken = "trollarena_secure_cleanup_token_2026";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:41: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:42: trailing whitespace.
+[32m+[m[32m        private void Awake()[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:43: trailing whitespace.
+[32m+[m[32m        {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:44: trailing whitespace.
+[32m+[m[32m            ApplyBackendConfig();[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:45: trailing whitespace.
+[32m+[m[32m        }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:46: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:47: trailing whitespace.
+[32m+[m[32m        private void ApplyBackendConfig()[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:48: trailing whitespace.
+[32m+[m[32m        {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:49: trailing whitespace.
+[32m+[m[32m            var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_MANAGER_URL");[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:50: trailing whitespace.
+[32m+[m[32m            if (!string.IsNullOrEmpty(envUrl)) backendUrl = envUrl;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:51: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:52: trailing whitespace.
+[32m+[m[32m            var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:53: trailing whitespace.
+[32m+[m[32m            if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:54: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:55: trailing whitespace.
+[32m+[m[32m            string normalizedUrl = string.IsNullOrWhiteSpace(backendUrl) ? "" : backendUrl.TrimEnd('/');[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:56: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:57: trailing whitespace.
+[32m+[m[32m            if (playerSessionManager != null)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:58: trailing whitespace.
+[32m+[m[32m                playerSessionManager.ConfigureBackend(normalizedUrl, serverToken);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:59: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:60: trailing whitespace.
+[32m+[m[32m            if (matchResultNetworkHandler != null)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:61: trailing whitespace.
+[32m+[m[32m                matchResultNetworkHandler.ConfigureBackend(normalizedUrl, serverToken);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:62: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:63: trailing whitespace.
+[32m+[m[32m            Debug.Log($"[SERVER] Backend config applied | Url={normalizedUrl}");[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:64: trailing whitespace.
+[32m+[m[32m        }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Bootstrap/ServerBootstrap.cs:65: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:5: trailing whitespace.
+[32m+[m[32musing TrollArena.Shared.Player;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:52: trailing whitespace.
+[32m+[m[32m        private string backendUrl = "https://api-capstone-mini.kaelvercula.me";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:53: trailing whitespace.
+[32m+[m[32m        private string serverToken = "trollarena_secure_cleanup_token_2026";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:55: trailing whitespace.
+[32m+[m[32m        public void ConfigureBackend(string url, string token)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:57: trailing whitespace.
+[32m+[m[32m            if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:192: trailing whitespace.
+[32m+[m[32m                // Nếu người chơi ở lại đến hết trận -> rewardCoins = -1 (để Backend tự động tính thưởng theo Rank / Mode)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:195: trailing whitespace.
+[32m+[m[32m                string teamName = "none";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:196: trailing whitespace.
+[32m+[m[32m                int recordedScore = p.Score;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:197: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:198: trailing whitespace.
+[32m+[m[32m                if (room.GameMode == GameMode.TEAM_2V2)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:199: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:200: trailing whitespace.
+[32m+[m[32m                    if (p.PlayerTeam == PlayerTeam.TEAM_A)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:201: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:202: trailing whitespace.
+[32m+[m[32m                        teamName = "red";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:203: trailing whitespace.
+[32m+[m[32m                        recordedScore = snapshot.TeamAScore;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:204: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:205: trailing whitespace.
+[32m+[m[32m                    else if (p.PlayerTeam == PlayerTeam.TEAM_B)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:206: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:207: trailing whitespace.
+[32m+[m[32m                        teamName = "blue";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:208: trailing whitespace.
+[32m+[m[32m                        recordedScore = snapshot.TeamBScore;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:209: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:210: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:211: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:215: trailing whitespace.
+[32m+[m[32m                    score = recordedScore,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultNetworkHandler.cs:217: trailing whitespace.
+[32m+[m[32m                    team = teamName,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:76: trailing whitespace.
+[32m+[m[32m                // Hòa điểm (> 0): người đạt được mức điểm đó trước sẽ xếp hạng cao hơn[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:77: trailing whitespace.
+[32m+[m[32m                if (a.score > 0)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:78: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:79: trailing whitespace.
+[32m+[m[32m                    long orderA = giftScoreSystem.TryGetPlayerLastScoreOrder(a.clientId, out long oa) ? oa : long.MaxValue;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:80: trailing whitespace.
+[32m+[m[32m                    long orderB = giftScoreSystem.TryGetPlayerLastScoreOrder(b.clientId, out long ob) ? ob : long.MaxValue;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:81: trailing whitespace.
+[32m+[m[32m                    int orderCompare = orderA.CompareTo(orderB);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:82: trailing whitespace.
+[32m+[m[32m                    if (orderCompare != 0)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:83: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:84: trailing whitespace.
+[32m+[m[32m                        return orderCompare;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:85: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:86: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:87: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:91: trailing whitespace.
+[32m+[m[32m            int teamAScore = 0;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:92: trailing whitespace.
+[32m+[m[32m            int teamBScore = 0;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:93: trailing whitespace.
+[32m+[m[32m            PlayerTeam winTeam = PlayerTeam.NONE;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:94: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:95: trailing whitespace.
+[32m+[m[32m            if (room.GameMode == GameMode.TEAM_2V2)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:96: trailing whitespace.
+[32m+[m[32m            {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:97: trailing whitespace.
+[32m+[m[32m                List<ulong> teamAMembers = new();[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:98: trailing whitespace.
+[32m+[m[32m                List<ulong> teamBMembers = new();[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:99: trailing whitespace.
+[32m+[m[32m                long sumA = 0;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:100: trailing whitespace.
+[32m+[m[32m                long sumB = 0;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:101: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:102: trailing whitespace.
+[32m+[m[32m                foreach (var entry in playerScores)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:103: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:104: trailing whitespace.
+[32m+[m[32m                    PlayerTeam memberTeam = PlayerTeam.NONE;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:105: trailing whitespace.
+[32m+[m[32m                    if (context != null)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:106: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:107: trailing whitespace.
+[32m+[m[32m                        context.PlayerTeams.TryGetValue(entry.clientId, out memberTeam);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:108: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:109: trailing whitespace.
+[32m+[m[32m                    if (memberTeam == PlayerTeam.NONE && room.Players != null && room.Players.TryGetValue(entry.clientId, out RoomPlayer rp))[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:110: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:111: trailing whitespace.
+[32m+[m[32m                        memberTeam = rp.PlayerTeam;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:112: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:113: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:114: trailing whitespace.
+[32m+[m[32m                    if (memberTeam == PlayerTeam.TEAM_A)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:115: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:116: trailing whitespace.
+[32m+[m[32m                        teamAMembers.Add(entry.clientId);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:117: trailing whitespace.
+[32m+[m[32m                        sumA += entry.score;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:118: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:119: trailing whitespace.
+[32m+[m[32m                    else if (memberTeam == PlayerTeam.TEAM_B)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:120: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:121: trailing whitespace.
+[32m+[m[32m                        teamBMembers.Add(entry.clientId);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:122: trailing whitespace.
+[32m+[m[32m                        sumB += entry.score;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:123: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:124: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:125: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:126: trailing whitespace.
+[32m+[m[32m                teamAScore = (int)System.Math.Min(sumA, int.MaxValue);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:127: trailing whitespace.
+[32m+[m[32m                teamBScore = (int)System.Math.Min(sumB, int.MaxValue);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:128: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:129: trailing whitespace.
+[32m+[m[32m                if (teamAScore > teamBScore)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:130: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:131: trailing whitespace.
+[32m+[m[32m                    winTeam = PlayerTeam.TEAM_A;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:132: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:133: trailing whitespace.
+[32m+[m[32m                else if (teamBScore > teamAScore)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:134: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:135: trailing whitespace.
+[32m+[m[32m                    winTeam = PlayerTeam.TEAM_B;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:136: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:137: trailing whitespace.
+[32m+[m[32m                else if (teamAScore > 0)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:138: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:139: trailing whitespace.
+[32m+[m[32m                    // Hòa điểm (> 0): đội nào đạt được mức điểm đó trước sẽ thắng (#1)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:140: trailing whitespace.
+[32m+[m[32m                    long teamAOrder = giftScoreSystem.TryGetTeamLastScoreOrder(teamAMembers, out long oa) ? oa : long.MaxValue;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:141: trailing whitespace.
+[32m+[m[32m                    long teamBOrder = giftScoreSystem.TryGetTeamLastScoreOrder(teamBMembers, out long ob) ? ob : long.MaxValue;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:142: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:143: trailing whitespace.
+[32m+[m[32m                    if (teamAOrder < teamBOrder)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:144: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:145: trailing whitespace.
+[32m+[m[32m                        winTeam = PlayerTeam.TEAM_A;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:146: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:147: trailing whitespace.
+[32m+[m[32m                    else if (teamBOrder < teamAOrder)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:148: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:149: trailing whitespace.
+[32m+[m[32m                        winTeam = PlayerTeam.TEAM_B;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:150: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:151: trailing whitespace.
+[32m+[m[32m                    else[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:152: trailing whitespace.
+[32m+[m[32m                    {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:153: trailing whitespace.
+[32m+[m[32m                        winTeam = PlayerTeam.NONE;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:154: trailing whitespace.
+[32m+[m[32m                    }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:155: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:156: trailing whitespace.
+[32m+[m[32m                else[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:157: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:158: trailing whitespace.
+[32m+[m[32m                    // Hòa 0 - 0: không ai ghi điểm -> giữ Hòa (cả 2 đội xếp #2)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:159: trailing whitespace.
+[32m+[m[32m                    winTeam = PlayerTeam.NONE;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:160: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:161: trailing whitespace.
+[32m+[m[32m            }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:162: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:163: trailing whitespace.
+[32m+[m[32m            List<(ulong clientId, int score, int rank, string playerId, string avatarId, PlayerTeam team)> resolvedEntries = new();[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:168: trailing whitespace.
+[32m+[m[32m                int individualScore = playerScores[i].score;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:208: trailing whitespace.
+[32m+[m[32m                int assignedRank;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:209: trailing whitespace.
+[32m+[m[32m                if (room.GameMode == GameMode.TEAM_2V2)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:210: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:211: trailing whitespace.
+[32m+[m[32m                    // Đội thắng xếp #1, đội thua (hoặc hòa) đều xếp #2[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:212: trailing whitespace.
+[32m+[m[32m                    assignedRank = (winTeam != PlayerTeam.NONE && team == winTeam) ? 1 : 2;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:213: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:214: trailing whitespace.
+[32m+[m[32m                else[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:215: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:216: trailing whitespace.
+[32m+[m[32m                    assignedRank = i + 1;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:217: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:218: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:219: trailing whitespace.
+[32m+[m[32m                resolvedEntries.Add((clientId, individualScore, assignedRank, playerId, avatarId, team));[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:220: trailing whitespace.
+[32m+[m[32m            }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:221: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:222: trailing whitespace.
+[32m+[m[32m            if (room.GameMode == GameMode.TEAM_2V2)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:223: trailing whitespace.
+[32m+[m[32m            {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:224: trailing whitespace.
+[32m+[m[32m                // Xếp đội thắng (#1) lên trên, đội thua (#2) xuống dưới; luôn gom 2 người cùng team đứng liền nhau[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:225: trailing whitespace.
+[32m+[m[32m                resolvedEntries.Sort((a, b) =>[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:226: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:227: trailing whitespace.
+[32m+[m[32m                    int rankCompare = a.rank.CompareTo(b.rank);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:228: trailing whitespace.
+[32m+[m[32m                    if (rankCompare != 0) return rankCompare;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:229: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:230: trailing whitespace.
+[32m+[m[32m                    int teamCompare = ((int)a.team).CompareTo((int)b.team);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:231: trailing whitespace.
+[32m+[m[32m                    if (teamCompare != 0) return teamCompare;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:232: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:233: trailing whitespace.
+[32m+[m[32m                    int scoreCompare = b.score.CompareTo(a.score);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:234: trailing whitespace.
+[32m+[m[32m                    if (scoreCompare != 0) return scoreCompare;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:235: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:236: trailing whitespace.
+[32m+[m[32m                    return a.clientId.CompareTo(b.clientId);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:237: trailing whitespace.
+[32m+[m[32m                });[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:238: trailing whitespace.
+[32m+[m[32m            }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:239: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:240: trailing whitespace.
+[32m+[m[32m            PlayerMatchResultSnapshot[] playerResults =[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:241: trailing whitespace.
+[32m+[m[32m                new PlayerMatchResultSnapshot[resolvedEntries.Count];[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:242: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:243: trailing whitespace.
+[32m+[m[32m            for (int i = 0; i < resolvedEntries.Count; i++)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:244: trailing whitespace.
+[32m+[m[32m            {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:245: trailing whitespace.
+[32m+[m[32m                var e = resolvedEntries[i];[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:247: trailing whitespace.
+[32m+[m[32m                    e.clientId,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:248: trailing whitespace.
+[32m+[m[32m                    e.score,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:249: trailing whitespace.
+[32m+[m[32m                    e.rank,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:250: trailing whitespace.
+[32m+[m[32m                    e.playerId,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:251: trailing whitespace.
+[32m+[m[32m                    e.avatarId,[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:252: trailing whitespace.
+[32m+[m[32m                    e.team[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:255: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:259: trailing whitespace.
+[32m+[m[32m            }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:260: trailing whitespace.
+[32m+[m[32m            else if (room.GameMode == GameMode.TEAM_2V2)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Result/MatchResultSystem.cs:263: trailing whitespace.
+[32m+[m[32m            }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/GameRoom.cs:220: trailing whitespace.
+[32m+[m[32m                if (roomState == RoomState.LOBBY)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/GameRoom.cs:221: trailing whitespace.
+[32m+[m[32m                {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/GameRoom.cs:222: trailing whitespace.
+[32m+[m[32m                    gameModeRule.SetupPlayers(players.Values);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/GameRoom.cs:223: trailing whitespace.
+[32m+[m[32m                }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/GameRoom.cs:233: trailing whitespace.
+[32m+[m[32m            {[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/GameRoom.cs:235: trailing whitespace.
+[32m+[m[32m            }[m[41m[m
+Assets/_TrollArena/Scripts/Server/Room/RoomRequestHandler.cs:441: trailing whitespace.
+[32m+[m[32m            networkRoomClient.JoinRoomResultRpc(roomId, networkRoomClient.RpcTarget.Single(clientId, RpcTargetUse.Temp));[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:18: trailing whitespace.
+[32m+[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:19: trailing whitespace.
+[32m+[m[32m    private string backendUrl = "https://api-capstone-mini.kaelvercula.me";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:20: trailing whitespace.
+[32m+[m[32m    private string serverToken = "trollarena_secure_cleanup_token_2026";[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:29: trailing whitespace.
+[32m+[m[32m    public void ConfigureBackend(string url, string token)[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:31: trailing whitespace.
+[32m+[m[32m//<<<<<<< HEAD[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:32: trailing whitespace.
+[32m+[m[32m//        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL");[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:33: trailing whitespace.
+[32m+[m[32m//        backendUrl = ConnectionApprovalHandler.ResolveBackendBaseUrl(backendUrl, envUrl);[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:34: trailing whitespace.
+[32m+[m[32m//        var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:35: trailing whitespace.
+[32m+[m[32m//        if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:37: trailing whitespace.
+[32m+[m[32m        if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');[m[41m[m
+Assets/_TrollArena/Scripts/Server/Session/PlayerSessionManager.cs:38: trailing whitespace.
+[32m+[m[32m        if (!string.IsNullOrWhiteSpace(token)) serverToken = token;[m[41m[m
+Assets/_TrollArena/Scripts/Shared/Player/NetworkPlayerMovement.cs:141: trailing whitespace.
+[32m+[m[32m        // Each command represents one simulation tick. Losing or reordering[m[41m[m
+Assets/_TrollArena/Scripts/Shared/Player/NetworkPlayerMovement.cs:142: trailing whitespace.
+[32m+[m[32m        // commands would advance prediction farther than the server.[m[41m[m
+Assets/_TrollArena/Scripts/Shared/Player/NetworkPlayerMovement.cs:143: trailing whitespace.
+[32m+[m[32m        [Rpc(SendTo.Server, RequireOwnership = true, Delivery = RpcDelivery.Reliable)][m[41m[m

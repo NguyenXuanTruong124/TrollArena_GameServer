@@ -30,6 +30,21 @@ namespace TrollArena.Client.Test
         [SerializeField] private NetworkObject iceGunGiftPrefab;
         [Header("Bomb Test")]
         [SerializeField] private NetworkObject bombGiftPrefab;
+        [Header("Speed Up Test")]
+        [SerializeField] private NetworkObject speedUpPrefab;
+        [Header("Health Buff Test")]
+        [SerializeField] private NetworkObject healthBuffPrefab;
+
+        [Header("Shield Buff Test")]
+        [SerializeField] private NetworkObject shieldBuffPrefab;
+//        private bool CanDebugSpawn()
+//        {
+//#if UNITY_EDITOR || DEVELOPMENT_BUILD
+//            return IsServer && IsSpawned;
+//#else
+//            return false;
+//#endif
+//        }
 
         private void Update()
         {
@@ -65,11 +80,68 @@ namespace TrollArena.Client.Test
             {
                 SpawnBombTestRpc();
             }
+            // P: Spawn Speed Up
+            if (Keyboard.current.pKey.wasPressedThisFrame)
+            {
+                SpawnSpeedUpTestRpc();
+            }
+            if (Keyboard.current.jKey.wasPressedThisFrame)
+            {
+                SpawnHealthBuffTestRpc();
+            }
+            if (Keyboard.current.kKey.wasPressedThisFrame)
+            {
+                SpawnShieldBuffTestRpc();
+            }
         }
-
-        [Rpc(SendTo.Server)]
-        private void SpawnBananaGiftRpc()
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnSpeedUpTestRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
+            if (!IsServer)
+                return;
+
+            if (speedUpPrefab == null)
+            {
+                Debug.LogError("[SPEED UP TEST] Prefab is null");
+                return;
+            }
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+
+            forward.Normalize();
+
+            Vector3 spawnPosition =
+                transform.position +
+                forward * spawnDistance +
+                Vector3.up * 0.5f;
+
+            NetworkObject powerUp = Instantiate(
+                speedUpPrefab,
+                spawnPosition,
+                Quaternion.identity
+            );
+
+            powerUp.Spawn();
+
+            Debug.Log(
+                $"[SPEED UP TEST] Spawned | " +
+                $"Player={OwnerClientId} | " +
+                $"Position={spawnPosition}"
+            );
+        }
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnBananaGiftRpc(RpcParams rpcParams = default)
+        {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (bananaGiftPrefab == null)
             {
                 Debug.LogError("[BANANA TEST] Prefab is null");
@@ -95,9 +167,12 @@ namespace TrollArena.Client.Test
             Debug.Log("[BANANA TEST] Banana gift spawned");
         }
 
-        [Rpc(SendTo.Server)]
-        private void SpawnTrapRpc()
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnTrapRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (trapPrefab == null)
             {
                 Debug.LogError("[TRAP TEST] Trap prefab is null");
@@ -160,9 +235,12 @@ namespace TrollArena.Client.Test
                 $"Position={hit.point}"
             );
         }
-        [Rpc(SendTo.Server)]
-        private void SpawnGloveGiftRpc()
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnGloveGiftRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -197,8 +275,11 @@ namespace TrollArena.Client.Test
             );
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        private void SpawnThunderTestRpc()
+        private void SpawnThunderTestRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (!IsServer || thunderGiftPrefab == null)
                 return;
 
@@ -218,8 +299,11 @@ namespace TrollArena.Client.Test
             );
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        private void SpawnMagnetTestRpc()
+        private void SpawnMagnetTestRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -256,8 +340,11 @@ namespace TrollArena.Client.Test
             );
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        private void SpawnIceGunTestRpc()
+        private void SpawnIceGunTestRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
 
@@ -294,8 +381,11 @@ namespace TrollArena.Client.Test
             );
         }
         [Rpc(SendTo.Server, RequireOwnership = true)]
-        private void SpawnBombTestRpc()
+        private void SpawnBombTestRpc(RpcParams rpcParams = default)
         {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
             if (!IsServer)
                 return;
             Debug.Log(
@@ -334,6 +424,50 @@ namespace TrollArena.Client.Test
                 $"[BOMB TEST] Bomb Pickup spawned | " +
                 $"Player={OwnerClientId} | Position={spawnPosition}"
             );
+        }
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnHealthBuffTestRpc(RpcParams rpcParams = default)
+        {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
+            ServerSpawnBuffForTest(healthBuffPrefab, "HEALTH");
+        }
+
+        [Rpc(SendTo.Server, RequireOwnership = true)]
+        private void SpawnShieldBuffTestRpc(RpcParams rpcParams = default)
+        {
+            if (!(GetComponent<TrollArena.Shared.Player.NetworkPlayerMovement>()?.ServerCanAcceptGameplayInput(rpcParams.Receive.SenderClientId) ?? false)) return;
+            //if (!CanDebugSpawn()) return;
+
+            ServerSpawnBuffForTest(shieldBuffPrefab, "SHIELD");
+        }
+
+        private void ServerSpawnBuffForTest(NetworkObject prefab, string buffName)
+        {
+            if (!IsServer || !IsSpawned)
+                return;
+
+            if (prefab == null)
+            {
+                Debug.LogError($"[{buffName} TEST] Prefab is null");
+                return;
+            }
+
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f)
+                forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 spawnPosition = transform.position
+                + forward * spawnDistance
+                + Vector3.up * 0.5f;
+
+            NetworkObject buff = Instantiate(prefab, spawnPosition, Quaternion.identity);
+            buff.Spawn();
+
+            Debug.Log($"[{buffName} TEST] Spawned | Player={OwnerClientId} | Position={spawnPosition}");
         }
     }
 }

@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TrollArena.Server.Room;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TrollArena.Server.Gift
@@ -12,12 +13,36 @@ namespace TrollArena.Server.Gift
     {
         [SerializeField] private ScoringGiftCatalog catalog;
 
-        [Header("Combo Recipes")]
-        [SerializeField] private GiftComboRecipe[] comboRecipes;
-
-        [SerializeField] private readonly PlayerSessionManager sessionManager;
+        [SerializeField] private PlayerSessionManager sessionManager;
         [SerializeField] private RoomManager roomManager;
+
+        [Header("Time Combo")]
+        [SerializeField, Min(0.1f)] private float comboWindow = 5f;
+
+        [Header("Special Gift")]
+        [Tooltip("Select the Special Gift type from ScoringGiftType.")]
+        [SerializeField] private ScoringGiftType specialGiftType;
+
         private readonly Dictionary<ulong, int> playerScores = new();
+        private readonly Dictionary<ulong, long> playerLastScoreOrders = new();
+        private readonly Dictionary<ulong, ComboState> comboStates = new();
+        private long scoreOrderSequence = 0;
+        private const int ComboBonusPerStack = 30;
+        public sealed class DepositScoreCommit
+        {
+            public bool IsCommitted { get; internal set; }
+        }
+        private class ComboState
+        {
+            public int Count;
+            public double LastDepositTime;
+        }
+        public void GetReconnectCombo(ulong clientId, out int count, out double lastDeposit, out float window)
+        {
+            count = comboStates.TryGetValue(clientId, out ComboState combo) ? combo.Count : 0;
+            lastDeposit = combo != null ? combo.LastDepositTime : 0;
+            window = comboWindow;
+        }
 
         private void OnEnable()
         {
@@ -42,101 +67,66 @@ namespace TrollArena.Server.Gift
                 roomManager.RoomStateChanged -= HandleRoomStateChanged;
             }
         }
+        private bool TryGetServerTime(out double time)
+        {
+            time = 0;
+
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) return false;
+
+            time = NetworkManager.Singleton.ServerTime.Time;
+            return true;
+        }
+        private bool TryGetNextCombo(
+            ulong clientId,
+            out int nextCombo)
+        {
+            nextCombo = 1;
+
+            if (!TryGetServerTime(out double now)) return false;
+
+            if (!comboStates.TryGetValue(clientId, out ComboState state)) return true;
+
+            double elapsed = now - state.LastDepositTime;
+
+            if (elapsed >= 0 && elapsed <= comboWindow)
+            {
+                if (state.Count == int.MaxValue) return false;
+
+                nextCombo = state.Count + 1;
+            }
+
+            return true;
+        }
+        private bool TryGetSingleGiftData(
+            DepositResult result,
+            out DepositedGift gift,
+            out ScoringGiftData data)
+        {
+            gift = null;
+            data = null;
+
+            if (catalog == null || result?.DepositedGifts == null || result.DepositedGifts.Length != 1) return false;
+
+            gift = result.DepositedGifts[0];
+
+            if (gift == null) return false;
+
+            if (!catalog.TryGetGiftData(gift.GiftType, out data)) return false;
+
+            return data != null && data.BaseScore > 0;
+        }
         public bool TryCalculateDepositScore(
             DepositResult depositResult,
             out int score)
         {
             score = 0;
-            if(catalog == null || 
-                depositResult == null || 
-                depositResult.DepositedGifts == null || 
-                depositResult.DepositedGifts.Length == 0) return false;
-            long baseScore = 0;
-            Dictionary<ScoringGiftType, int> giftCounts = new();
-            foreach (DepositedGift gift in depositResult.DepositedGifts) 
-            {
-                if (gift == null) continue;
-                if (!catalog.TryGetGiftData(gift.GiftType, out ScoringGiftData data)) continue;
-                if(data == null || data.BaseScore <= 0) continue;
-                baseScore += data.BaseScore;
-                if (!giftCounts.TryAdd(gift.GiftType, 1)) giftCounts[gift.GiftType]++;
-            }
-            int comboBonus = CalculateBestComboBonus(giftCounts, out string comboName);
+            if (!TryGetSingleGiftData(depositResult, out DepositedGift gift, out ScoringGiftData data)) return false;
 
-            long finalScore = baseScore + comboBonus;
+            if (!TryGetNextCombo(depositResult.ClientId, out int combo)) return false;
+            long calculatedScore = data.BaseScore + (long)ComboBonusPerStack * (combo - 1);
+            if (calculatedScore <= 0 || calculatedScore > int.MaxValue) return false;
 
-            if (finalScore > int.MaxValue) return false;
-
-            score = (int)finalScore;
-
-            Debug.Log(
-                $"[GIFT COMBO] Base={baseScore} | " +
-                $"Combo={comboName} | " +
-                $"Bonus={comboBonus} | " +
-                $"Final={score}"
-            );
-
-            return score > 0;
-        }
-
-        private int CalculateBestComboBonus(
-    Dictionary<ScoringGiftType, int> giftCounts,
-    out string comboName)
-        {
-            comboName = "None";
-
-            if (comboRecipes == null)
-                return 0;
-
-            int bestBonus = 0;
-
-            foreach (GiftComboRecipe recipe in comboRecipes)
-            {
-                if (recipe == null ||
-                    recipe.RequiredGifts == null ||
-                    recipe.RequiredGifts.Length == 0)
-                {
-                    continue;
-                }
-
-                if (!MatchesRecipe(giftCounts, recipe.RequiredGifts))
-                    continue;
-
-                if (recipe.BonusScore <= bestBonus)
-                    continue;
-
-                bestBonus = recipe.BonusScore;
-                comboName = recipe.ComboName;
-            }
-
-            return bestBonus;
-        }
-
-        private bool MatchesRecipe(
-            Dictionary<ScoringGiftType, int> availableGifts,
-            ScoringGiftType[] requiredGifts)
-        {
-            Dictionary<ScoringGiftType, int> requiredCounts = new();
-
-            foreach (ScoringGiftType type in requiredGifts)
-            {
-                if (!requiredCounts.TryAdd(type, 1))
-                    requiredCounts[type]++;
-            }
-
-            foreach (var requirement in requiredCounts)
-            {
-                if (!availableGifts.TryGetValue(
-                    requirement.Key,
-                    out int availableCount))
-                {
-                    return false;
-                }
-
-                if (availableCount < requirement.Value)
-                    return false;
-            }
-
+            score = (int)calculatedScore;
             return true;
         }
 
@@ -150,55 +140,33 @@ namespace TrollArena.Server.Gift
         }
 
         public bool TryGetDepositPopupData(
-    DepositResult result,
-    out DepositScorePopupData[] giftScores,
-    out DepositComboPopupData combo)
+            DepositResult result,
+            out DepositScorePopupData[] giftScores,
+            out DepositComboPopupData combo)
         {
             giftScores = null;
             combo = default;
 
-            if (catalog == null ||
-                result?.DepositedGifts == null ||
-                result.DepositedGifts.Length == 0)
-                return false;
+            if (!TryGetSingleGiftData(result, out DepositedGift gift, out ScoringGiftData data)) return false;
 
-            List<DepositScorePopupData> details = new();
-            Dictionary<ScoringGiftType, int> giftCounts = new();
+            if (!TryGetNextCombo(result.ClientId, out int comboCount)) return false;
+            long bonus = (long)ComboBonusPerStack * (comboCount - 1);
+            if (bonus > int.MaxValue) return false;
 
-            foreach (DepositedGift gift in result.DepositedGifts)
+            giftScores = new[]
             {
-                if (gift == null ||
-                    !catalog.TryGetGiftData(
-                        gift.GiftType,
-                        out ScoringGiftData data) ||
-                    data == null ||
-                    data.BaseScore <= 0)
-                    return false;
-
-                details.Add(new DepositScorePopupData
+                new DepositScorePopupData
                 {
                     GiftType = gift.GiftType,
                     Score = data.BaseScore
-                });
-
-                if (!giftCounts.TryAdd(gift.GiftType, 1))
-                    giftCounts[gift.GiftType]++;
-            }
-
-            int bonus = CalculateBestComboBonus(
-                giftCounts,
-                out string comboName
-            );
-
-            giftScores = details.ToArray();
-
+                }
+            };
             combo = new DepositComboPopupData
             {
-                HasCombo = bonus > 0,
-                BonusScore = bonus,
-                ComboName = comboName
+                HasCombo = comboCount > 1,
+                ComboName = $"x{comboCount}",
+                BonusScore = (int)bonus
             };
-
             return true;
         }
 
@@ -207,55 +175,142 @@ namespace TrollArena.Server.Gift
             int depositScore,
             out int totalScore)
         {
+            return TryAddPlayerScore(clientId, depositScore, out totalScore, null);
+        }
+
+        public bool TryAddPlayerScore(ulong clientId, int depositScore, out int totalScore,
+            DepositScoreCommit commit)
+        {
             totalScore = 0;
-            if (!CanAddPlayerScore(clientId, depositScore))
-                return false;
-            if (depositScore <= 0) return false;
-            if (!playerScores.ContainsKey(clientId))
+            if (commit != null && commit.IsCommitted) return false;
+            if (!CanAddPlayerScore(clientId, depositScore)) return false;
+            if (!TryGetServerTime(out double now)) return false;
+            if (!TryGetNextCombo(clientId, out int nextCombo)) return false;
+            playerScores.TryGetValue(clientId, out int currentScore);
+            totalScore = currentScore + depositScore;
+            bool hadCombo = comboStates.TryGetValue(clientId, out ComboState previousCombo);
+            ComboState nextState = new ComboState { Count = nextCombo, LastDepositTime = now };
+            comboStates[clientId] = nextState;
+            try
             {
-                if(!playerScores.TryAdd(clientId, depositScore)) return false;
-                totalScore = depositScore;
-                return true;
-            } 
-            if (!playerScores.TryGetValue(clientId, out totalScore))
-            {
-                return false;
+                playerScores[clientId] = totalScore;
+                playerLastScoreOrders[clientId] = ++scoreOrderSequence;
+                if (commit != null) commit.IsCommitted = true;
             }
-            totalScore += depositScore;
-            playerScores[clientId] = totalScore;
+            catch
+            {
+                if (hadCombo) comboStates[clientId] = previousCombo;
+                else comboStates.Remove(clientId);
+                throw;
+            }
             return true;
         }
 
         public bool TryGetPlayerScore(
-            ulong clientId, 
+            ulong clientId,
             out int totalScore)
         {
-            totalScore = 0;
-            if(!playerScores.ContainsKey(clientId)) return false;
-            if(!playerScores.TryGetValue(clientId, out totalScore)) return false;
-            return true;
+            return playerScores.TryGetValue(
+                clientId, out totalScore);
         }
 
-        public bool RemovePlayerScore(
-            ulong clientId)
-        { 
+        public bool TryGetPlayerLastScoreOrder(
+            ulong clientId,
+            out long lastScoreOrder)
+        {
+            return playerLastScoreOrders.TryGetValue(
+                clientId, out lastScoreOrder);
+        }
+
+        public bool TryGetTeamLastScoreOrder(
+            IEnumerable<ulong> teamMemberClientIds,
+            out long teamLastScoreOrder)
+        {
+            teamLastScoreOrder = long.MaxValue;
+            if (teamMemberClientIds == null) return false;
+
+            bool foundAny = false;
+            long maxOrder = 0;
+
+            foreach (ulong clientId in teamMemberClientIds)
+            {
+                if (playerLastScoreOrders.TryGetValue(clientId, out long order))
+                {
+                    if (!foundAny || order > maxOrder)
+                    {
+                        maxOrder = order;
+                        foundAny = true;
+                    }
+                }
+            }
+
+            if (foundAny)
+            {
+                teamLastScoreOrder = maxOrder;
+            }
+            return foundAny;
+        }
+
+        public bool RemovePlayerScore(ulong clientId)
+        {
+            comboStates.Remove(clientId);
+            playerLastScoreOrders.Remove(clientId);
             return playerScores.Remove(clientId);
         }
 
-        private void HandlePlayerSessionRemoved(ulong clientId) 
-        { 
-            RemovePlayerScore(clientId);
+        public bool TransferPlayerScore(ulong oldClientId, ulong newClientId, out int transferredScore)
+        {
+            transferredScore = 0;
+            if (!CanTransferPlayerScore(oldClientId, newClientId)) return false;
+            if (oldClientId == newClientId)
+            {
+                playerScores.TryGetValue(newClientId, out transferredScore);
+                return true;
+            }
+
+            if (playerScores.TryGetValue(oldClientId, out int score))
+            {
+                playerScores.Remove(oldClientId);
+                playerScores[newClientId] = score;
+                transferredScore = score;
+                Debug.Log($"[SCORE] Transferred score={score} from ClientId={oldClientId} to ClientId={newClientId}");
+            }
+            else
+            {
+                playerScores.TryGetValue(newClientId, out transferredScore);
+            }
+
+            if (playerLastScoreOrders.TryGetValue(oldClientId, out long lastOrder))
+            {
+                playerLastScoreOrders.Remove(oldClientId);
+                playerLastScoreOrders[newClientId] = lastOrder;
+            }
+
+            if (comboStates.TryGetValue(oldClientId, out ComboState combo))
+            {
+                comboStates.Remove(oldClientId);
+                comboStates[newClientId] = combo;
+            }
+
+            return true;
+        }
+        public bool CanTransferPlayerScore(ulong from, ulong to) => from == to ||
+            (!playerScores.ContainsKey(to) && !comboStates.ContainsKey(to) &&
+         !playerLastScoreOrders.ContainsKey(to));
+
+        private void HandlePlayerSessionRemoved(ulong clientId)
+        {
+            comboStates.Remove(clientId);
         }
 
         private void HandleRoomStateChanged(GameRoom room)
         {
-            if (room == null) return;
-            if(room.RoomState != RoomState.ENDED) return;
-            foreach(RoomPlayer roomPlayer in room.Players.Values)
-            {
-                if(roomPlayer == null) continue;
-                RemovePlayerScore(roomPlayer.ClientId);
-            }
+            //if (room == null || room.RoomState != RoomState.ENDED) return;
+            //foreach(RoomPlayer roomPlayer in room.Players.Values)
+            //{
+            //    if(roomPlayer == null) continue;
+            //    RemovePlayerScore(roomPlayer.ClientId);
+            //}
         }
 
         public bool TryGetTeamScore(
@@ -264,15 +319,17 @@ namespace TrollArena.Server.Gift
             out int teamScore)
         {
             teamScore = 0;
-            if(room == null) return false;
-            if(team == PlayerTeam.NONE) return false;
-            foreach(RoomPlayer player in room.Players.Values)
+            if(room == null || team == PlayerTeam.NONE) return false;
+            long total = 0;
+            foreach (RoomPlayer player in room.Players.Values)
             {
-                if(player == null) continue;
-                if (player.PlayerTeam != team) continue;
-                if(!TryGetPlayerScore(player.ClientId, out int playerScore)) return false;
-                teamScore += playerScore;
+                if(player == null || player.PlayerTeam != team) continue;
+                playerScores.TryGetValue(player.ClientId, out int playerScore);
+                total += playerScore;
+
+                if (total > int.MaxValue) return false;
             }
+            teamScore = (int)total;
             return true;
         }
 
@@ -281,56 +338,18 @@ namespace TrollArena.Server.Gift
             ScoringGiftType candidateType,
             PlayerCarrySystem carrySystem)
         {
-            if (carrySystem == null || comboRecipes == null) return 0f;
+            return 0f;
+        }
 
-            if (!carrySystem.TryGetCarryState(clientId, out var carry) || carry == null) return 0f;
+        public void ClearMatchScores(IEnumerable<ulong> clientIds)
+        {
+            if (clientIds == null)
+                return;
 
-            Dictionary<ScoringGiftType, int> owned = new();
-
-            foreach (CarriedGift gift in carry.Gifts)
+            foreach (ulong clientId in clientIds)
             {
-                if (gift == null) continue;
-
-                if (!owned.TryAdd(gift.GiftType, 1)) owned[gift.GiftType]++;
+                RemovePlayerScore(clientId);
             }
-
-            float highestRisk = 0f;
-
-            foreach (GiftComboRecipe recipe in comboRecipes)
-            {
-                if (recipe?.RequiredGifts == null || recipe.RequiredGifts.Length == 0 || recipe.BonusScore <= 0) continue;
-
-                Dictionary<ScoringGiftType, int> required = new();
-
-                foreach (var type in recipe.RequiredGifts)
-                {
-                    if (!required.TryAdd(type, 1)) required[type]++;
-                }
-
-                int matchedBefore = 0;
-                int matchedAfter = 0;
-
-                foreach (var pair in required)
-                {
-                    owned.TryGetValue(pair.Key, out int count);
-
-                    matchedBefore += Mathf.Min(count, pair.Value);
-
-                    if (pair.Key == candidateType) count++;
-
-                    matchedAfter += Mathf.Min(count, pair.Value);
-                }
-
-                int total = recipe.RequiredGifts.Length;
-
-                if (matchedAfter <= matchedBefore) continue;
-
-                float risk = matchedAfter == total ? 1f : 0.5f * matchedAfter / total;
-
-                highestRisk = Mathf.Max(highestRisk, risk);
-            }
-
-            return highestRisk;
         }
     }
 }

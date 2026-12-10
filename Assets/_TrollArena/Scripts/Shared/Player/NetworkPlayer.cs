@@ -11,7 +11,7 @@ namespace TrollArena.Shared.Player
                 $"[PLAYER] Network player spawned. " +
                 $"OwnerClientId={OwnerClientId}, " +
                 $"IsOwner={IsOwner}, " +
-                $"IsServer={IsServer}"
+                $"IsServer={IsServer} "
             );
         }
 

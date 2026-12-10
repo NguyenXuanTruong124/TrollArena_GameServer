@@ -18,6 +18,7 @@ namespace TrollArena.Shared.Player
         private Vector3 knockbackDirection;
         private float knockbackSpeed;
         private float knockbackRemainingTime;
+        [SerializeField] private float knockbackUpwardVelocity = 27f;
         public bool IsKnockback => isKnockback;
 
         private CharacterController characterController;
@@ -137,13 +138,13 @@ namespace TrollArena.Shared.Player
             direction.y = 0f;
 
             if (direction.sqrMagnitude < 0.001f) direction = transform.forward;
-
+            direction.y = 0f;
             knockbackDirection = direction.normalized;
 
             knockbackRemainingTime = Mathf.Max(0.01f, duration);
 
             knockbackSpeed = Mathf.Max(0f, distance) / knockbackRemainingTime;
-
+            verticalVelocity = knockbackUpwardVelocity;
             isKnockback = true;
 
             LastMovementInput = Vector2.zero;
@@ -182,33 +183,33 @@ namespace TrollArena.Shared.Player
             if (!isKnockback || characterController == null)
                 return;
 
-            float step = Mathf.Min(
-                deltaTime,
-                knockbackRemainingTime
-            );
+            float step = Mathf.Min(deltaTime, knockbackRemainingTime);
 
-            if (characterController.isGrounded && verticalVelocity < 0f)
+            verticalVelocity += gravity * step;
+
+            Vector3 velocity =
+                knockbackDirection * knockbackSpeed +
+                Vector3.up * verticalVelocity;
+
+            CollisionFlags collision =
+                characterController.Move(velocity * step);
+
+            if ((collision & CollisionFlags.Above) != 0 &&
+                verticalVelocity > 0f)
+            {
+                verticalVelocity = 0f;
+            }
+
+            if ((collision & CollisionFlags.Below) != 0 &&
+                verticalVelocity < 0f)
             {
                 verticalVelocity = groundedVelocity;
             }
-            else if (!characterController.isGrounded)
-            {
-                verticalVelocity += gravity * step;
-            }
-
-            Vector3 velocity =
-                knockbackDirection * knockbackSpeed;
-
-            velocity.y = verticalVelocity;
-
-            characterController.Move(velocity * step);
 
             knockbackRemainingTime -= step;
 
             if (knockbackRemainingTime <= 0f)
-            {
                 StopKnockback();
-            }
         }
 
         public void StopSlip()
