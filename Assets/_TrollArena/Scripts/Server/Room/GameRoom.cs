@@ -424,6 +424,12 @@ namespace TrollArena.Server.Room
 
         public bool TryReturnToLobby()
         {
+            Debug.Log(
+    $"[LOBBY CHECK] Room={RoomId} | " +
+    $"State={roomState} | " +
+    $"Players={players.Count} | " +
+    $"Participants={matchParticipantsByUserId.Count}"
+);
             if (roomState != RoomState.ENDED) return false;
             if (!HaveAllPlayersReturnedToLobby()) return false;
             roomState = RoomState.LOBBY;
@@ -440,8 +446,21 @@ namespace TrollArena.Server.Room
             {
                 player.SetReady(IsHost(player.ClientId));
                 player.ResetMatchConnectionState();
+                Debug.Log(
+        $"[LOBBY PLAYER] " +
+        $"ClientId={player.ClientId} | " +
+        $"UserId={player.UserId} | " +
+        $"Phase={player.Phase} | " +
+        $"ConnectionState={player.ConnectionState}"
+    );
             }
-
+            Debug.Log(
+    $"[LOBBY RESET SUCCESS] " +
+    $"Room={RoomId} | " +
+    $"State={roomState} | " +
+    $"Players={players.Count} | " +
+    $"Participants={matchParticipantsByUserId.Count}"
+);
             return true;
         }
         public bool TryReturnPlayerToLobby(ulong clientId)

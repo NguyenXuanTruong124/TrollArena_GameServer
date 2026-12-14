@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TrollArena.Server.Gift;
 using TrollArena.Server.Item;
+using TrollArena.Server.Room;
 using TrollArena.Shared.Combat;
 using TrollArena.Shared.Player;
 using Unity.Netcode;
@@ -14,7 +15,7 @@ namespace TrollArena.Shared.Item
     [RequireComponent(typeof(NetworkPlayerInventory))]
     public class NetworkPlayerItemUse : NetworkBehaviour
     {
-        private ulong GameplayOwnerId => TrollArena.Server.Room.RoomManager.Instance?.ResolveCharacter(NetworkObject)?.GameplayClientId ?? OwnerClientId;
+        private ulong GameplayOwnerId => RoomManager.Instance?.ResolveCharacter(NetworkObject)?.GameplayClientId ?? OwnerClientId;
         [Header("Bomb")]
         [SerializeField] private NetworkObject bombPrefab;
         [SerializeField] private float bombSpawnDistance = 1.5f;
@@ -37,17 +38,12 @@ namespace TrollArena.Shared.Item
         [Header("Banana")]
         [SerializeField] private NetworkObject bananaTrapPrefab;
         [SerializeField] private float bananaPlacementDistance = 2f;
-
-        // Return the actual placed prefab so the local ghost keeps its exact mesh and scale.
         public GameObject GetPlacedItemPrefab(ItemType type)
         {
             NetworkObject prefab = type == ItemType.Trap ? trapPrefab :
                 type == ItemType.Banana ? bananaTrapPrefab : null;
             return prefab != null ? prefab.gameObject : null;
         }
-
-        // Ground query shared by authoritative placement and the local preview.
-        // It reads serialized distances without spawning or consuming an item.
         public bool TryGetPlacementGroundHit(ItemType type, Vector3 aimPoint, out RaycastHit hit)
         {
             hit = default;
@@ -283,7 +279,7 @@ namespace TrollArena.Shared.Item
                 rb.angularVelocity = Vector3.zero;
                 rb.isKinematic = true;
             }
-
+            RoomObjectVisibility.ConfigureFromCharacter(bombObject, NetworkObject);
             bombObject.Spawn();
             activeBombObject = bombObject;
             activeBomb = bomb;
@@ -625,6 +621,7 @@ namespace TrollArena.Shared.Item
                 inventory.ServerTryCancelAction(action);
                 return;
             }
+            RoomObjectVisibility.ConfigureFromCharacter(projectile, NetworkObject);
             projectile.Spawn();
 
             networkProjectile.ServerInitialize(GameplayOwnerId, direction * iceProjectileSpeed);
@@ -723,7 +720,7 @@ namespace TrollArena.Shared.Item
             networkTrap.ServerInitialize(
                 GameplayOwnerId
             );
-
+            RoomObjectVisibility.ConfigureFromCharacter(trap, NetworkObject);
             trap.Spawn();
             if (!inventory.ServerTryCommitAction(action))
             {
@@ -775,7 +772,7 @@ namespace TrollArena.Shared.Item
             }
 
             bananaTrap.ServerInitialize(GameplayOwnerId);
-
+            RoomObjectVisibility.ConfigureFromCharacter(banana, NetworkObject);
             banana.Spawn();
             if (!inventory.ServerTryCommitAction(action))
             {

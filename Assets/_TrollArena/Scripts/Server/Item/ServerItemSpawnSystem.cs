@@ -13,11 +13,25 @@ namespace TrollArena.Server.Item
     {
         public void ShowRoomToClient(string roomId, ulong clientId)
         {
-            if (!roomSpawnStates.TryGetValue(roomId, out RoomItemSpawnState state) ||
-                NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer ||
-                !NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomItemSpawnState state))
+                return;
+
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || !NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId))
+                return;
+
+            if (!RoomObjectVisibility.CanObserve(roomManager, state.Room, clientId))
+                return;
+
             foreach (NetworkObject item in new List<NetworkObject>(state.SpawnedItems))
-                if (item != null && item.IsSpawned && !item.IsNetworkVisibleTo(clientId)) item.NetworkShow(clientId);
+            {
+                if (item == null || !item.IsSpawned)
+                    continue;
+
+                if (item.CheckObjectVisibility != null && item.CheckObjectVisibility(clientId) && !item.IsNetworkVisibleTo(clientId))
+                {
+                    item.NetworkShow(clientId);
+                }
+            }
         }
         private sealed class RoomItemSpawnState
         {
@@ -193,23 +207,6 @@ namespace TrollArena.Server.Item
             }
             int oldPhase = state.CurrentSpawnPhase;
             state.CurrentSpawnPhase = newPhase;
-            Debug.Log(
-        $"[ITEM PHASE] " +
-        $"Room={state.Room.RoomId} | " +
-        $"{oldPhase} -> {newPhase} | " +
-        $"Primary={hotspotController.CurrentHotspot?.RegionName}"
-    );
-        }
-
-        private Transform[] GetAnchorsForPhase(RoomItemSpawnState state)
-        {
-            return state.CurrentSpawnPhase switch
-            {
-                1 => villageItemAnchors,
-                2 => lakeItemAnchors,
-                3 => caveItemAnchors,
-                _ => null
-            };
         }
         private void SpawnMissingItems(RoomItemSpawnState state, int maxSpawnPerCall = int.MaxValue)
         {
@@ -225,17 +222,13 @@ namespace TrollArena.Server.Item
             }
 
             CleanupDestroyedItems(state);
-            MapSpawnRegions mapRegions =
-        hotspotController.ActiveRegions;
+            MapSpawnRegions mapRegions = hotspotController.ActiveRegions;
 
-            SpawnRegion primaryRegion =
-                hotspotController.CurrentHotspot;
+            SpawnRegion primaryRegion = hotspotController.CurrentHotspot;
 
-            SpawnRegion secondaryRegion =
-                hotspotController.SecondaryHotspot;
+            SpawnRegion secondaryRegion = hotspotController.SecondaryHotspot;
 
-            if (mapRegions == null ||
-                primaryRegion == null)
+            if (mapRegions == null || primaryRegion == null)
             {
                 return;
             }
@@ -251,118 +244,60 @@ namespace TrollArena.Server.Item
 
             int playerCount = state.Room.Players.Count;
 
-            int maxItems =
-                GetMaxItemsForPlayerCount(playerCount);
+            int maxItems = GetMaxItemsForPlayerCount(playerCount);
 
-            int missingCount =
-                maxItems - activeItemCount;
+            int missingCount = maxItems - activeItemCount;
 
-            int spawnCount =
-                Mathf.Min(missingCount, maxSpawnPerCall);
+            int spawnCount = Mathf.Min(missingCount, maxSpawnPerCall);
 
             if (spawnCount <= 0)
                 return;
-            List<Vector3> playerPositions =
-                GetPlayerPositions(state);
+            List<Vector3> playerPositions = GetPlayerPositions(state);
 
             if (playerPositions.Count == 0)
                 return;
 
             for (int i = 0; i < spawnCount; i++)
             {
-                Dictionary<NetworkObject, int> activeCounts =
-                    GetActiveItemCounts(state);
+                Dictionary<NetworkObject, int> activeCounts = GetActiveItemCounts(state);
 
-                ItemSpawnDefinition selected =
-                    weightedSelector.Select(
-                        itemDefinitions,
-                        activeCounts
-                    );
+                ItemSpawnDefinition selected = weightedSelector.Select(itemDefinitions, activeCounts);
 
                 if (selected == null)
                     break;
 
-                SpawnResourceType resourceType =
-                    selected.resourceType;
+                SpawnResourceType resourceType = selected.resourceType;
 
-                if (resourceType != SpawnResourceType.Item &&
-                    resourceType != SpawnResourceType.Buff)
-                {
-                    Debug.LogWarning(
-                        $"[ITEM SPAWN] Invalid resource type | " +
-                        $"Item={selected.itemName}"
-                    );
-
-                    continue;
-                }
-                if (!regionSelector.TrySelectRegion(
-                    mapRegions,
-                    primaryRegion,
-                    secondaryRegion,
-                    resourceType,
-                    out SpawnRegion selectedRegion))
-                {
-                    Debug.LogWarning(
-                        $"[ITEM SPAWN] Cannot select region | " +
-                        $"Item={selected.itemName}"
-                    );
-
-                    continue;
-                }
-                if (!regionPositionSampler.TrySamplePosition(
-                    state.Room.RoomId,
-                    selectedRegion,
-                    playerPositions,
-                    out Vector3 groundPosition))
-                {
-                    Debug.LogWarning(
-                        $"[ITEM SPAWN] No valid position | " +
-                        $"Item={selected.itemName} | " +
-                        $"Region={selectedRegion.RegionName}"
-                    );
-
-                    continue;
-                }
-                Vector3 finalPosition =
-                    groundPosition +
-                    Vector3.up * itemSpawnHeightOffset;
-
-                if (!spawnRegistry.IsPositionAvailable(
-                    state.Room.RoomId,
-                    finalPosition))
+                if (resourceType != SpawnResourceType.Item && resourceType != SpawnResourceType.Buff)
                 {
                     continue;
                 }
-                SpawnItem(
-                    state,
-                    selected.prefab,
-                    groundPosition
-                );
+                if (!regionSelector.TrySelectRegion(mapRegions, primaryRegion, secondaryRegion, resourceType, out SpawnRegion selectedRegion))
+                {
+                    continue;
+                }
+                if (!regionPositionSampler.TrySamplePosition(state.Room.RoomId, selectedRegion, playerPositions, out Vector3 groundPosition))
+                {
+                    continue;
+                }
+                Vector3 finalPosition = groundPosition + Vector3.up * itemSpawnHeightOffset;
 
-                Debug.Log(
-                    $"[DYNAMIC ITEM] " +
-                    $"Room={state.Room.RoomId} | " +
-                    $"Phase={hotspotController.CurrentPhase} | " +
-                    $"Item={selected.itemName} | " +
-                    $"Resource={resourceType} | " +
-                    $"Rarity={selected.rarity} | " +
-                    $"Region={selectedRegion.RegionName} | " +
-                    $"Position={finalPosition}"
-                );
+                if (!spawnRegistry.IsPositionAvailable(state.Room.RoomId, finalPosition))
+                {
+                    continue;
+                }
+                SpawnItem(state, selected.prefab, groundPosition);
             }
         }
 
-        private bool SpawnItem(
-            RoomItemSpawnState state,
-            NetworkObject prefab,
-            Vector3 position)
+        private bool SpawnItem(RoomItemSpawnState state, NetworkObject prefab, Vector3 position)
         {
             if (state == null || !state.IsRunning || state.Room == null || prefab == null || spawnRegistry == null)
                 return false;
 
             Vector3 spawnPosition = position + Vector3.up * itemSpawnHeightOffset;
             NetworkObject instance = Instantiate(prefab, spawnPosition, Quaternion.identity);
-
+            RoomObjectVisibility.Configure(instance, roomManager, state.Room);
             instance.Spawn();
             if (!instance.IsSpawned)
             {
@@ -373,11 +308,6 @@ namespace TrollArena.Server.Item
             state.SpawnedItems.Add(instance);
             state.SpawnedItemPrefabs.Add(instance, prefab);
             state.ItemSpawnPhases[instance] = state.CurrentSpawnPhase;
-            Debug.Log(
-    $"[ITEM SPAWN] Room={state.Room.RoomId} | " +
-    $"Item={prefab.name} | " +
-    $"Current={state.SpawnedItems.Count}"
-);
             return true;
         }
 

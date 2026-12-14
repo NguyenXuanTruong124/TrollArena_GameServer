@@ -1,7 +1,11 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TrollArena.Server.Room;
 using TrollArena.Shared.Network;
 using Unity.Netcode;
 using UnityEngine;
-using System.Collections.Generic;
+using UnityEngine.Networking;
 
 namespace TrollArena.Server.Connection
 {
@@ -60,15 +64,19 @@ namespace TrollArena.Server.Connection
             StartCoroutine(Authenticate(request, response, payload, generation));
         }
 
-        private System.Collections.IEnumerator Authenticate(NetworkManager.ConnectionApprovalRequest request,
+        private IEnumerator Authenticate(NetworkManager.ConnectionApprovalRequest request,
             NetworkManager.ConnectionApprovalResponse response, ConnectionPayload payload, uint generation)
         {
-            string baseUrl = ResolveBackendBaseUrl(authenticationBaseUrl,
-                System.Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL"));
-            if (baseUrl == null) { pendingAuthentications.Remove(request.ClientNetworkId); Reject(response, "BackendConfigurationInvalid"); yield break; }
-            using var http = UnityEngine.Networking.UnityWebRequest.Get(baseUrl.TrimEnd('/') + "/api/users/me");
+            string baseUrl = ResolveBackendBaseUrl(authenticationBaseUrl, Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL"));
+            if (baseUrl == null) 
+            { 
+                pendingAuthentications.Remove(request.ClientNetworkId); 
+                Reject(response, "BackendConfigurationInvalid"); 
+                yield break; 
+            }
+            using var http = UnityWebRequest.Get(baseUrl.TrimEnd('/') + "/api/users/me");
             http.SetRequestHeader("Authorization", "Bearer " + payload.accessToken);
-            http.timeout = System.Math.Max(1, System.Math.Min(8, (int)networkManager.NetworkConfig.ClientConnectionBufferTimeout - 1));
+            http.timeout = Math.Max(1, Math.Min(8, (int)networkManager.NetworkConfig.ClientConnectionBufferTimeout - 1));
             yield return http.SendWebRequest();
             if (!pendingAuthentications.TryGetValue(request.ClientNetworkId, out uint current) ||
                 current != generation || networkManager == null || !networkManager.IsListening ||
@@ -76,19 +84,41 @@ namespace TrollArena.Server.Connection
                 yield break;
             pendingAuthentications.Remove(request.ClientNetworkId);
             AuthenticatedProfile profile = null;
-            if (http.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+            if (http.result == UnityWebRequest.Result.Success)
             {
-                try { profile = JsonUtility.FromJson<AuthenticatedProfile>(http.downloadHandler.text); }
-                catch (System.Exception) { }
+                try { 
+                    profile = JsonUtility.FromJson<AuthenticatedProfile>(http.downloadHandler.text);
+                }
+                catch (Exception) { }
             }
-            if (profile == null || string.IsNullOrWhiteSpace(profile.id) ||
-                (!string.IsNullOrEmpty(payload.userId) && payload.userId != profile.id))
-            { Reject(response, "AuthenticationFailed"); yield break; }
+            if (profile == null || string.IsNullOrWhiteSpace(profile.id) || (!string.IsNullOrEmpty(payload.userId) && payload.userId != profile.id))
+            { 
+                Reject(response, "AuthenticationFailed"); 
+                yield break; 
+            }
             payload.userId = profile.id;
             foreach (var entry in approvedPayloads)
+            {
                 if (entry.Key != request.ClientNetworkId && entry.Value.userId == profile.id)
-                { Reject(response, "DuplicateConnection"); yield break; }
-            payload.accessToken = null; // Credentials never enter retained sessions or logs.
+                {
+                    Reject(response, "DuplicateConnection");
+                    yield break;
+                }
+            }
+            RoomManager roomManager = RoomManager.Instance;
+            if (roomManager == null)
+            {
+                Reject(response, "RoomManagerUnavailable");
+                yield break;
+            }
+            if (!roomManager.ValidateConnectionIntent(payload, out string authorizationError))
+            {
+                Debug.LogWarning($"[AUTHORIZATION] Rejected | ClientId={request.ClientNetworkId} | RoomId={payload.roomId} | Reason={authorizationError}");
+
+                Reject(response, authorizationError);
+                yield break;
+            }
+            payload.accessToken = null;
             approvedPayloads[request.ClientNetworkId] = payload;
             Approve(request, response, payload);
         }
@@ -143,7 +173,7 @@ namespace TrollArena.Server.Connection
             response.CreatePlayerObject = false;
             response.Pending = false;
 
-            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic("AUTH_APPROVED", detail: $"ClientId={request.ClientNetworkId} | UserId={payload.userId} | Protocol={payload.protocolVersion} | CreatePlayerObject={response.CreatePlayerObject}");
+            RoomManager.ReconnectDiagnostic("AUTH_APPROVED", detail: $"ClientId={request.ClientNetworkId} | UserId={payload.userId} | Protocol={payload.protocolVersion} | CreatePlayerObject={response.CreatePlayerObject}");
             Debug.Log(
                 $"[CONNECTION] Client approved. " +
                 $"ClientId={request.ClientNetworkId}, " +
@@ -156,7 +186,7 @@ namespace TrollArena.Server.Connection
             NetworkManager.ConnectionApprovalResponse response,
             string reason)
         {
-            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic("AUTH_REJECTED", detail: "Reason=" + reason);
+            RoomManager.ReconnectDiagnostic("AUTH_REJECTED", detail: "Reason=" + reason);
             Debug.LogWarning(
                 $"[CONNECTION] Client rejected. Reason={reason}"
             );
