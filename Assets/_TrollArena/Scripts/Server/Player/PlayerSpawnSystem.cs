@@ -50,18 +50,18 @@ public class PlayerSpawnSystem : MonoBehaviour
             serverMatchManager.MatchReady -= HandleMatchReady;
         }
     }
-    private bool IsClientInRoom(ulong clientId, string roomId)
-    {
-        if (roomManager == null)
-            return false;
+    //private bool IsClientInRoom(ulong clientId, string roomId)
+    //{
+    //    if (roomManager == null)
+    //        return false;
 
-        if (!roomManager.TryGetRoomByClientId(
-                clientId, out GameRoom clientRoom))
-            return false;
+    //    if (!roomManager.TryGetRoomByClientId(
+    //            clientId, out GameRoom clientRoom))
+    //        return false;
 
-        return clientRoom != null &&
-               clientRoom.RoomId == roomId;
-    }
+    //    return clientRoom != null &&
+    //           clientRoom.RoomId == roomId;
+    //}
     private bool SpawnPlayers(GameRoom room)
     {
         if (room == null || room.RoomState != RoomState.IN_MATCH) return false;
@@ -79,16 +79,6 @@ public class PlayerSpawnSystem : MonoBehaviour
             Debug.LogError("[PLAYER SPAWN] ServerMapController missing.");
             return false;
         }
-
-        //// Kích hoạt map trước khi lấy Spawn Point.
-        //if (!serverMapController.ActivateMap(room.SelectedMapId))
-        //{
-        //    Debug.LogError(
-        //        $"[PLAYER SPAWN] Cannot activate map {room.SelectedMapId}"
-        //    );
-        //    return false;
-        //}
-
         var mapSpawns = serverMapController.ActiveSpawnPoints;
 
         if (mapSpawns == null)
@@ -145,27 +135,6 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         foreach (RoomPlayer roomPlayer in room.Players.Values)
         {
-            //Transform spawnPoint = null;
-            //if (room.GameMode == GameMode.FFA)
-            //{
-            //    if (ffaIndex >= ffaSpawnPoints.Length) return;
-            //    spawnPoint = ffaSpawnPoints[ffaIndex];
-            //    ffaIndex++;
-            //} else if (room.GameMode == GameMode.TEAM_2V2)
-            //{
-            //    if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_A)
-            //    {
-            //        if (teamAIndex >= teamASpawnPoints.Length) return;
-            //        spawnPoint = teamASpawnPoints[teamAIndex];
-            //        teamAIndex++;
-            //    } else if (roomPlayer.PlayerTeam == PlayerTeam.TEAM_B)
-            //    {
-            //        if (teamBIndex >= teamBSpawnPoints.Length) return;
-            //        spawnPoint = teamBSpawnPoints[teamBIndex];
-            //        teamBIndex++;
-            //    }
-            //}
-
             Transform spawnPoint = null;
 
             if (room.GameMode == GameMode.FFA)
@@ -214,24 +183,19 @@ public class PlayerSpawnSystem : MonoBehaviour
             }
             Vector3 worldSpawnPosition = spawnPoint.position + room.WorldOffset;
             NetworkObject playerInstance = Instantiate(playerPrefab, worldSpawnPosition, spawnPoint.rotation);
-            Debug.Log(
-    $"[PLAYER SPAWN] Room={room.RoomId} | " +
-    $"Client={roomPlayer.ClientId} | " +
-    $"WorldPos={worldSpawnPosition}"
-);
             NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
             NetworkPlayerMovement networkMovement = playerInstance.GetComponent<NetworkPlayerMovement>();
             if (networkPlayerState == null || networkMovement == null) {
                 Destroy(playerInstance.gameObject);
                 return false;
             }
-            string roomId = room.RoomId;
+            //string roomId = room.RoomId;
 
-            playerInstance.CheckObjectVisibility = clientId =>
-            {
-                return IsClientInRoom(clientId, roomId);
-            };
-
+            //playerInstance.CheckObjectVisibility = clientId =>
+            //{
+            //    return IsClientInRoom(clientId, roomId);
+            //};
+            RoomObjectVisibility.Configure(playerInstance, roomManager, room);
             playerInstance.DontDestroyWithOwner = true;
             if (session != null && roomPlayer.IsConnected && NetworkManager.Singleton.ConnectedClients.ContainsKey(roomPlayer.ClientId))
                 playerInstance.SpawnWithOwnership(roomPlayer.ClientId);
@@ -516,7 +480,8 @@ public class PlayerSpawnSystem : MonoBehaviour
         playerInstance.DontDestroyWithOwner = true;
 
         string roomId = room.RoomId;
-        playerInstance.CheckObjectVisibility = clientId => IsClientInRoom(clientId, roomId);
+        //playerInstance.CheckObjectVisibility = clientId => IsClientInRoom(clientId, roomId);
+        RoomObjectVisibility.Configure(playerInstance, roomManager, room);
         playerInstance.SpawnWithOwnership(session.ClientId);
 
         NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();

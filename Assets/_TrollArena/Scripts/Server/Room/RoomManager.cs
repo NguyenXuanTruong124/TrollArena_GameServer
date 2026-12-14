@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TrollArena.Shared.Network;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
@@ -105,6 +106,119 @@ namespace TrollArena.Server.Room
         {
             assignedRoomId = roomId?.Trim().ToUpperInvariant();
         }
+        public bool ValidateConnectionIntent(ConnectionPayload payload, out string error)
+        {
+            error = null;
+
+            if (payload == null || string.IsNullOrWhiteSpace(payload.userId))
+            {
+                error = "AuthenticationRequired";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(payload.roomId))
+            {
+                error = "InvalidRoomId";
+                return false;
+            }
+
+            string roomId = payload.roomId.Trim().ToUpperInvariant();
+
+            if (!string.IsNullOrWhiteSpace(assignedRoomId) && assignedRoomId != roomId)
+            {
+                error = "RoomMismatch";
+                return false;
+            }
+
+            if (!rooms.TryGetValue(roomId, out GameRoom room))
+            {
+                if (rooms.Count == 0 && assignedRoomId == roomId && !payload.automaticReconnect && string.IsNullOrEmpty(payload.matchSessionId))
+                    return true;
+
+                error = "RoomNotFound";
+                return false;
+            }
+
+            if (room.RoomState == RoomState.LOBBY)
+            {
+                if (payload.automaticReconnect)
+                {
+                    error = "MatchUnavailable";
+                    return false;
+                }
+
+                if (room.IsFull)
+                {
+                    error = "RoomFull";
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (room.RoomState != RoomState.IN_MATCH && room.RoomState != RoomState.STARTING)
+            {
+                error = "MatchUnavailable";
+                return false;
+            }
+
+            if (!room.TryGetOriginalPlayer(payload.userId, out RoomPlayer participant))
+            {
+                error = "NotMatchParticipant";
+                return false;
+            }
+
+            if (participant.ConnectionState == PlayerConnectionState.PermanentlyRemoved)
+            {
+                error = "PermanentlyRemoved";
+                return false;
+            }
+
+            NetworkManager networkManager = NetworkManager.Singleton;
+
+            if (networkManager == null || !networkManager.IsServer)
+            {
+                error = "ServerUnavailable";
+                return false;
+            }
+
+            if (networkManager.ConnectedClients.ContainsKey(participant.ClientId))
+            {
+                error = "DuplicateConnection";
+                return false;
+            }
+
+            if (payload.automaticReconnect)
+            {
+                if (payload.matchSessionId != room.MatchSessionId)
+                {
+                    error = "MatchSessionMismatch";
+                    return false;
+                }
+
+                if (!participant.CanReconnect(networkManager.ServerTime.Time))
+                {
+                    error = "ReconnectUnavailable";
+                    return false;
+                }
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(payload.matchSessionId) && payload.matchSessionId != room.MatchSessionId)
+                {
+                    error = "MatchSessionMismatch";
+                    return false;
+                }
+
+                if (!participant.CanRejoin())
+                {
+                    error = "RejoinUnavailable";
+                    return false;
+                }
+            }
+
+            return true;
+        }
         public bool TryCreateRoom(
             ulong clientId,
             string playerId,
@@ -131,7 +245,6 @@ namespace TrollArena.Server.Room
 
                 return false;
             }
-            //string roomId = GenerateRoomId();
             string roomId = !string.IsNullOrWhiteSpace(assignedRoomId) ? assignedRoomId : GenerateRoomId();
             room = new GameRoom(roomId, clientId, DefaultMaxPlayers, gameMode);
             RoomPlayer host = new RoomPlayer(clientId, playerId, avatarId, userId);
@@ -143,12 +256,6 @@ namespace TrollArena.Server.Room
             }
             rooms.Add(roomId, room);
             clientRooms.Add(clientId, roomId);
-
-            Debug.Log(
-    $"[ROOM] Room created. " +
-    $"RoomId={roomId}, " +
-    $"HostClientId={clientId}"
-);
 
             return true;
         }

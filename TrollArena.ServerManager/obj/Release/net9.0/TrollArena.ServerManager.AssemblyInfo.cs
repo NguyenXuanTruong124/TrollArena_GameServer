@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TrollArena.ServerManager")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f85d1243fdcd6d7be34a0b8df6f02fde7b399197")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2ce46f3658cdd3a83aa9e615357599903e1a61a0")]
 [assembly: System.Reflection.AssemblyProductAttribute("TrollArena.ServerManager")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TrollArena.ServerManager")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

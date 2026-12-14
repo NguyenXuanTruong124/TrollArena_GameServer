@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TrollArena.Server.Room;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -22,15 +23,11 @@ namespace TrollArena.Server.Session
             if (!networkManager.IsServer) return;
             if (clientSessions.ContainsKey(clientId)) return;
             NetworkObject clientSession = Instantiate(clientSessionPrefab);
+            clientSession.CheckObjectVisibility = observerClientId => observerClientId == clientId;
+            clientSession.SpawnWithObservers = true;
             clientSession.SpawnWithOwnership(clientId);
             clientSessions[clientId] = clientSession;
-            TrollArena.Server.Room.RoomManager.ReconnectDiagnostic("SESSION_SPAWN", detail: $"ClientId={clientId} | SessionObjectId={clientSession.NetworkObjectId} | OwnerClientId={clientSession.OwnerClientId} | IsPlayerObject={clientSession.IsPlayerObject} | ObjectRole=SessionRoomChannelNotGameplayCharacter");
-            Debug.Log(
-                $"[CLIENT SESSION] Spawned. " +
-                $"ClientId={clientId}, " +
-                $"NetworkObjectId={clientSession.NetworkObjectId}, " +
-                $"OwnerClientId={clientSession.OwnerClientId}"
-            );
+            RoomManager.ReconnectDiagnostic("SESSION_SPAWN", detail: $"ClientId={clientId} | SessionObjectId={clientSession.NetworkObjectId} | OwnerClientId={clientSession.OwnerClientId} | IsPlayerObject={clientSession.IsPlayerObject} | ObjectRole=SessionRoomChannelNotGameplayCharacter");
         }
 
         private void OnClientDisconnected(ulong clientId) 
