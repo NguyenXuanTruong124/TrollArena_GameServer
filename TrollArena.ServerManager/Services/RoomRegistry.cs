@@ -12,6 +12,7 @@ namespace ServerManager.Services
 
         private const int StartPort = 7777;
         private const int EndPort = 7877;
+        private readonly string publicIp;
 
         public RoomInfo? CreateRoom()
         {
@@ -37,7 +38,7 @@ namespace ServerManager.Services
                 var room = new RoomInfo
                 {
                     RoomId = roomId,
-                    ServerIp = "127.0.0.1",
+                    ServerIp = publicIp,
                     Port = port
                 };
 
@@ -76,6 +77,19 @@ namespace ServerManager.Services
                     roomId.Trim().ToUpperInvariant(),
                     out _
                 );
+            }
+        }
+
+        public RoomRegistry(IConfiguration configuration)
+        {
+            publicIp = configuration["GameServer:PublicIp"]?.Trim()
+                ?? throw new InvalidOperationException(
+                    "GameServer:PublicIp is required.");
+
+            if (string.IsNullOrWhiteSpace(publicIp))
+            {
+                throw new InvalidOperationException(
+                    "GameServer:PublicIp cannot be empty.");
             }
         }
     }
