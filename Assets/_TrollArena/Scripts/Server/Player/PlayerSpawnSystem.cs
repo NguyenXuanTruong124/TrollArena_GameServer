@@ -8,6 +8,7 @@ using TrollArena.Server.Spawn;
 using TrollArena.Shared.Gift;
 using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -50,18 +51,6 @@ public class PlayerSpawnSystem : MonoBehaviour
             serverMatchManager.MatchReady -= HandleMatchReady;
         }
     }
-    //private bool IsClientInRoom(ulong clientId, string roomId)
-    //{
-    //    if (roomManager == null)
-    //        return false;
-
-    //    if (!roomManager.TryGetRoomByClientId(
-    //            clientId, out GameRoom clientRoom))
-    //        return false;
-
-    //    return clientRoom != null &&
-    //           clientRoom.RoomId == roomId;
-    //}
     private bool SpawnPlayers(GameRoom room)
     {
         if (room == null || room.RoomState != RoomState.IN_MATCH) return false;
@@ -189,12 +178,7 @@ public class PlayerSpawnSystem : MonoBehaviour
                 Destroy(playerInstance.gameObject);
                 return false;
             }
-            //string roomId = room.RoomId;
-
-            //playerInstance.CheckObjectVisibility = clientId =>
-            //{
-            //    return IsClientInRoom(clientId, roomId);
-            //};
+            networkPlayerState.SkinId.Value = new FixedString64Bytes(string.IsNullOrWhiteSpace(roomPlayer.AvatarId) ? "reiny_default" : roomPlayer.AvatarId);
             RoomObjectVisibility.Configure(playerInstance, roomManager, room);
             playerInstance.DontDestroyWithOwner = true;
             if (session != null && roomPlayer.IsConnected && NetworkManager.Singleton.ConnectedClients.ContainsKey(roomPlayer.ClientId))
@@ -290,10 +274,6 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         switch (room.RoomState)
         {
-            //case RoomState.IN_MATCH:
-            //    SpawnPlayers(room);
-            //    break;
-
             case RoomState.ENDED:
             case RoomState.LOBBY:
                 DespawnPlayers(room);
@@ -304,7 +284,6 @@ public class PlayerSpawnSystem : MonoBehaviour
     private void DespawnPlayers(GameRoom room)
     {
         if (room == null) return;
-        //if (playerSessionManager == null) return;
 
         foreach (RoomPlayer roomPlayer in room.MatchParticipants.Count > 0 ? room.MatchParticipants.Values : room.Players.Values)
         {
@@ -317,13 +296,11 @@ public class PlayerSpawnSystem : MonoBehaviour
                 //continue;
             }
 
-            //NetworkObject playerObject = session.PlayerObject;
             NetworkObject playerObject = roomPlayer.PlayerObject;
             if (playerObject == null && session != null)
             {
                 playerObject = session.PlayerObject;
             }
-            //NetworkPlayerDeath playerDeath = playerObject.GetComponent<NetworkPlayerDeath>();
             if(playerObject != null)
             {
                 NetworkPlayerDeath playerDeath = playerObject.GetComponent<NetworkPlayerDeath>();
@@ -340,18 +317,6 @@ public class PlayerSpawnSystem : MonoBehaviour
                     Destroy(playerObject.gameObject);
                 }
             }
-            
-
-            //if (playerObject == null) continue;
-
-            
-
-            //session.PlayerObject = null;
-
-            //Debug.Log(
-            //    $"[PLAYER SPAWN] Player despawned | " +
-            //    $"ClientId={roomPlayer.ClientId}"
-            //);
             roomPlayer.ClearPlayerObject();
 
             if (session != null)
@@ -478,13 +443,19 @@ public class PlayerSpawnSystem : MonoBehaviour
 
         NetworkObject playerInstance = Instantiate(playerPrefab, worldSpawnPosition, spawnRotation);
         playerInstance.DontDestroyWithOwner = true;
-
+        NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
+        if (networkPlayerState == null)
+        {
+            Debug.LogError("[PLAYER REJOIN] NetworkPlayerState missing.");
+            Destroy(playerInstance.gameObject);
+            return null;
+        }
+        networkPlayerState.SkinId.Value = new FixedString64Bytes(string.IsNullOrWhiteSpace(roomPlayer.AvatarId) ? "reiny_default" : roomPlayer.AvatarId);
         string roomId = room.RoomId;
-        //playerInstance.CheckObjectVisibility = clientId => IsClientInRoom(clientId, roomId);
         RoomObjectVisibility.Configure(playerInstance, roomManager, room);
         playerInstance.SpawnWithOwnership(session.ClientId);
 
-        NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
+        //NetworkPlayerState networkPlayerState = playerInstance.GetComponent<NetworkPlayerState>();
         if (networkPlayerState != null)
         {
             networkPlayerState.PlayerId.Value = session.PlayerId;
