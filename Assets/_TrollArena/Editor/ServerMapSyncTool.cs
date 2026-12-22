@@ -27,6 +27,11 @@ namespace TrollArena.Server.Editor
         private const string NetworkPlayerPrefabPath = "Assets/_TrollArena/Prefabs/Network/NetworkPlayer.prefab";
         private const string ReportRelativePath = "Temp/server_map_sync_report.txt";
 
+        // The visible lava plane is Y=0. Keep a small contact margin above it
+        // for CharacterController skin width, below the lowest playable floor.
+        private static readonly Vector3 FireLavaPosition = new Vector3(125f, -1.7f, 5f);
+        private static readonly Vector3 FireLavaSize = new Vector3(260f, 4f, 260f);
+
         private static readonly Vector3 FireDepositOrigin = new Vector3(137.54f, 23.46f, 15.84f);
         private static readonly Vector3 FireDepositBoxSize = new Vector3(6.0f, 3.0f, 6.0f);
         private static readonly Vector3 FireDepositBoxCenter = new Vector3(0.0f, 1.5f, 0.0f);
@@ -605,11 +610,11 @@ namespace TrollArena.Server.Editor
 
             var lava = new GameObject("Lava_Hazard_Trigger");
             lava.transform.SetParent(root, false);
-            lava.transform.position = new Vector3(125.000f, 8.200f, 5.000f);
+            lava.transform.position = FireLavaPosition;
             var lavaBox = lava.AddComponent<BoxCollider>();
             lavaBox.isTrigger = true;
             lavaBox.center = Vector3.zero;
-            lavaBox.size = new Vector3(260.0f, 6.0f, 260.0f);
+            lavaBox.size = FireLavaSize;
             WireFallRespawnZone(lava, safeRespawn);
 
             var oob = new GameObject("World_OutOfBounds_Trigger");
@@ -776,7 +781,8 @@ namespace TrollArena.Server.Editor
             // Fire Hazards
             var fLava = FindChildByName(fireMap.transform, "Lava_Hazard_Trigger");
             var fOob = FindChildByName(fireMap.transform, "World_OutOfBounds_Trigger");
-            bool fHazOk = ValidateHazard(fLava, new Vector3(125.000f, 8.200f, 5.000f), FirePlayerSpawns[0].Pos) &&
+            bool fHazOk = ValidateHazard(fLava, FireLavaPosition, FirePlayerSpawns[0].Pos) &&
+                          Vector3.Distance(fLava.GetComponent<BoxCollider>().size, FireLavaSize) < 0.01f &&
                           ValidateHazard(fOob, new Vector3(125.000f, -15.000f, 5.000f), FirePlayerSpawns[0].Pos);
             Check("Fire Hazards & SafeRespawn", fHazOk,
                 $"LavaFound={fLava != null}, OOBFound={fOob != null}");
