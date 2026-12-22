@@ -90,29 +90,10 @@ namespace TrollArena.Server.Spawn
             }
 
             if (room.MatchDuration <= 0d ||
-                hotspotRegionOrder == null ||
-                hotspotRegionOrder.Length != 3)
+                !TryResolvePhaseRegions(regions, 1, out _, out _))
             {
                 Debug.LogError("[HOTSPOT] Invalid configuration.");
                 return false;
-            }
-
-            var usedIds = new System.Collections.Generic.HashSet<int>();
-
-            foreach (int regionId in hotspotRegionOrder)
-            {
-                SpawnRegion region = regions.GetRegionById(regionId);
-
-                if (region == null ||
-                    !region.isActiveAndEnabled ||
-                    !usedIds.Add(regionId))
-                {
-                    Debug.LogError(
-                        $"[HOTSPOT] Invalid or duplicate Region={regionId}"
-                    );
-
-                    return false;
-                }
             }
 
             activeRoom = room;
@@ -173,13 +154,8 @@ namespace TrollArena.Server.Spawn
             int newPhase = ResolvePhase();
 
             if (newPhase == CurrentPhase) return;
-            int primaryIndex = newPhase - 1;
-            int secondaryIndex = (primaryIndex + 1) % hotspotRegionOrder.Length;
-            //int regionId = hotspotRegionOrder[newPhase - 1];
-
-            SpawnRegion nextRegion = ActiveRegions.GetRegionById(hotspotRegionOrder[primaryIndex]);
-            SpawnRegion secondaryRegion = ActiveRegions.GetRegionById(hotspotRegionOrder[secondaryIndex]);
-            if (nextRegion == null || !nextRegion.isActiveAndEnabled || secondaryRegion == null || !secondaryRegion.isActiveAndEnabled)
+            if (!TryResolvePhaseRegions(ActiveRegions, newPhase,
+                out SpawnRegion nextRegion, out SpawnRegion secondaryRegion))
             {
                 Debug.LogError("[HOTSPOT] Region unavailable.");
                 StopMatch();
@@ -205,6 +181,42 @@ namespace TrollArena.Server.Spawn
                 CurrentHotspot,
                 CurrentPhase
             );
+        }
+
+        // Small maps can use one volume for all three timed phases.
+        // Multi-region maps retain the configured unique three-region rotation.
+        private bool TryResolvePhaseRegions(
+            MapSpawnRegions regions, int phase,
+            out SpawnRegion primary, out SpawnRegion secondary)
+        {
+            primary = null;
+            secondary = null;
+            if (regions == null || regions.Regions == null || phase < 1 || phase > 3)
+                return false;
+
+            if (regions.Regions.Count == 1)
+            {
+                primary = regions.Regions[0];
+                secondary = primary;
+                return primary != null && primary.isActiveAndEnabled;
+            }
+
+            if (hotspotRegionOrder == null || hotspotRegionOrder.Length != 3)
+                return false;
+
+            var usedIds = new System.Collections.Generic.HashSet<int>();
+            foreach (int id in hotspotRegionOrder)
+            {
+                SpawnRegion region = regions.GetRegionById(id);
+                if (region == null || !region.isActiveAndEnabled || !usedIds.Add(id))
+                    return false;
+            }
+
+            int index = phase - 1;
+            primary = regions.GetRegionById(hotspotRegionOrder[index]);
+            secondary = regions.GetRegionById(
+                hotspotRegionOrder[(index + 1) % hotspotRegionOrder.Length]);
+            return true;
         }
 
         public bool IsHotspot(SpawnRegion region)
