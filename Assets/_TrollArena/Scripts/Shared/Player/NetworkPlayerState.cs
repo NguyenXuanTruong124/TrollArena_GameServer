@@ -47,7 +47,11 @@ namespace TrollArena.Shared.Player
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server
         );
-
+        public NetworkVariable<FixedString64Bytes> SkinId = new(
+            default,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server
+        );
         public NetworkVariable<bool> IsAlive = new NetworkVariable<bool>(
             default,
             NetworkVariableReadPermission.Everyone,

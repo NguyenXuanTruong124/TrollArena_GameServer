@@ -16,12 +16,27 @@ namespace TrollArena.Server.Gift
     {
         public void ShowRoomToClient(string roomId, ulong clientId)
         {
-            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state) ||
-                NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer ||
-                !NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId)) return;
+            if (!roomSpawnStates.TryGetValue(roomId, out RoomGiftSpawnState state))
+                return;
+
+            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer || !NetworkManager.Singleton.ConnectedClients.ContainsKey(clientId))
+                return;
+
+            if (!RoomObjectVisibility.CanObserve(roomManager, state.Room, clientId))
+                return;
+
             foreach (NetworkScoringGift gift in new List<NetworkScoringGift>(state.ActiveGifts.Values))
-                if (gift != null && gift.IsSpawned && !gift.NetworkObject.IsNetworkVisibleTo(clientId))
-                    gift.NetworkObject.NetworkShow(clientId);
+            {
+                if (gift == null || !gift.IsSpawned)
+                    continue;
+
+                NetworkObject obj = gift.NetworkObject;
+
+                if (obj.CheckObjectVisibility != null && obj.CheckObjectVisibility(clientId) && !obj.IsNetworkVisibleTo(clientId))
+                {
+                    obj.NetworkShow(clientId);
+                }
+            }
         }
         private sealed class RoomGiftSpawnState
         {
@@ -426,11 +441,6 @@ namespace TrollArena.Server.Gift
 
             state.SpecialSpawnCount++;
             state.PendingSpecialSpawns--;
-
-            Debug.Log(
-    $"[SPECIAL GIFT] Room={state.Room.RoomId} | " +
-    $"Spawned {state.SpecialSpawnCount}/2 at {specialPosition}"
-);
         }
 
 
@@ -440,15 +450,7 @@ namespace TrollArena.Server.Gift
             NetworkObject prefab = GetGiftPrefab(giftType);
 
             if (prefab == null) return false;
-
-            // Map anchors already include their authored surface clearance.
-            // Adding another metre here makes Winter gifts float twice as high.
-
-            NetworkObject giftObject = Instantiate(
-                prefab,
-                spawnPosition,
-                Quaternion.identity
-            );
+            NetworkObject giftObject = Instantiate(prefab, spawnPosition, Quaternion.identity);
 
             NetworkScoringGift gift = giftObject.GetComponent<NetworkScoringGift>();
 
@@ -474,7 +476,7 @@ namespace TrollArena.Server.Gift
             }
 
             gift.Weight.Value = data.Weight;
-
+            RoomObjectVisibility.Configure(giftObject, roomManager, state.Room);
             giftObject.Spawn();
             if (spawnRegistry != null)
             {
@@ -486,14 +488,6 @@ namespace TrollArena.Server.Gift
             {
                 state.GiftSpawnPhases[giftInstanceId] = state.CurrentSpawnPhase;
             }
-            Debug.Log(
-    $"[GIFT SPAWN] Room={state.Room.RoomId} | " +
-    $"Id={giftInstanceId} | " +
-    $"Type={giftType} | " +
-    $"Prefab={prefab.name} | " +
-    $"Current={state.ActiveGifts.Count}/" +
-    $"{GetMaxGiftsForPlayerCount(state.Room.Players.Count)}"
-);
             return true;
         }
 
@@ -657,7 +651,7 @@ namespace TrollArena.Server.Gift
             gift.GiftInstanceId.Value = newId;
             gift.GiftType.Value = carriedGift.GiftType;
             gift.Weight.Value = carriedGift.Weight;
-
+            RoomObjectVisibility.Configure(giftObject, roomManager, state.Room);
             giftObject.Spawn();
 
             state.ActiveGifts.Add(newId, gift);

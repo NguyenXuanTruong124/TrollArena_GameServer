@@ -8,6 +8,8 @@ using TrollArena.Shared.Player;
 using TrollArena.Shared.Room;
 using Unity.Netcode;
 using UnityEngine;
+using TrollArena.Server.Item;
+using TrollArena.Shared.Gift;
 
 namespace TrollArena.Server.Room
 {
@@ -76,34 +78,59 @@ namespace TrollArena.Server.Room
         public ReconnectResult Prepare(PlayerSession session, ReconnectRequest request, NetworkRoomClient channel)
         {
             RoomManager.ReconnectDiagnostic("MANUAL_REQUEST", detail: $"Phase=Received | AuthenticatedUserId={session?.UserId} | NewClientId={session?.ClientId} | RoomId={request?.RoomId} | MatchSessionId={request?.MatchSessionId} | Request={request?.RequestId} | Mode={request?.Mode}");
-            var result = new ReconnectResult { FailureReason = ReconnectFailureReason.AuthenticationRequired };
+            var result = new ReconnectResult 
+            { 
+                FailureReason = ReconnectFailureReason.AuthenticationRequired 
+            };
             if (session == null || request == null || string.IsNullOrEmpty(session.UserId) ||
                 channel == null || !channel.IsSpawned || channel.OwnerClientId != session.ClientId ||
                 !NetworkManager.Singleton.ConnectedClients.ContainsKey(session.ClientId)) return result;
             result.RoomId = request.RoomId; result.MatchSessionId = request.MatchSessionId;
             result.RequestId = request.RequestId;
             result.Mode = request.Mode;
-            if (Rooms == null || !Rooms.TryGetRoom(request.RoomId, out GameRoom room) ||
-                room.MatchSessionId != request.MatchSessionId)
-            { result.FailureReason = ReconnectFailureReason.MatchNotFound; return result; }
+            if (Rooms == null || !Rooms.TryGetRoom(request.RoomId, out GameRoom room) || room.MatchSessionId != request.MatchSessionId)
+            { 
+                result.FailureReason = ReconnectFailureReason.MatchNotFound; 
+                return result; 
+            }
             if (room.RoomState != RoomState.STARTING && room.RoomState != RoomState.IN_MATCH)
-            { result.FailureReason = ReconnectFailureReason.MatchEnded; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.MatchEnded; 
+                return result; 
+            }
             if (!room.TryGetOriginalPlayer(session.UserId, out RoomPlayer player))
-            { result.FailureReason = ReconnectFailureReason.InvalidParticipant; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.InvalidParticipant; 
+                return result; 
+            }
             RoomManager.ReconnectDiagnostic("MANUAL_REQUEST", player, $"Phase=ParticipantResolved | NewClientId={session.ClientId} | Request={request.RequestId} | Mode={request.Mode}");
             result.ReconnectDeadline = player.ReconnectDeadline;
             if (player.ConnectionState == PlayerConnectionState.PermanentlyRemoved)
-            { result.FailureReason = ReconnectFailureReason.PermanentlyRemoved; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.PermanentlyRemoved; 
+                return result; 
+            }
             if (reservations.ContainsKey(player) || player.ConnectionState == PlayerConnectionState.Restoring)
-            { result.FailureReason = ReconnectFailureReason.RestoreInProgress; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.RestoreInProgress; 
+                return result; 
+            }
             if (player.IsConnected || NetworkManager.Singleton.ConnectedClients.ContainsKey(player.ClientId))
-            { result.FailureReason = ReconnectFailureReason.DuplicateConnection; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.DuplicateConnection; 
+                return result; 
+            }
             double now = NetworkManager.Singleton.ServerTime.Time;
-            if (!Enum.IsDefined(typeof(ReconnectMode), request.Mode) ||
-                !(request.Mode == ReconnectMode.Manual ? player.CanRejoin() : player.CanReconnect(now)))
-            { result.FailureReason = ReconnectFailureReason.DeadlineExpired; return result; }
+            if (!Enum.IsDefined(typeof(ReconnectMode), request.Mode) || !(request.Mode == ReconnectMode.Manual ? player.CanRejoin() : player.CanReconnect(now)))
+            { 
+                result.FailureReason = ReconnectFailureReason.DeadlineExpired; 
+                return result; 
+            }
             if (room.RoomState == RoomState.IN_MATCH && (player.PlayerObject == null || !player.PlayerObject.IsSpawned))
-            { result.FailureReason = ReconnectFailureReason.MissingCharacter; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.MissingCharacter; 
+                return result; 
+            }
             var carry = FindFirstObjectByType<PlayerCarrySystem>();
             var scores = FindFirstObjectByType<GiftScoreSystem>();
             var matches = FindFirstObjectByType<ServerMatchManager>();
@@ -113,13 +140,21 @@ namespace TrollArena.Server.Room
                 (room.RoomState == RoomState.IN_MATCH && !matches.TryGetMatch(room.RoomId, out _)) ||
                 (matches.TryGetMatch(room.RoomId, out MatchContext context) &&
                     (context.MatchSessionId != room.MatchSessionId || !context.CanRemap(source, session.ClientId))))
-            { result.FailureReason = ReconnectFailureReason.StateCollision; return result; }
-            // Kept closed by default until the coordinated client/server activation checklist is satisfied.
+            { 
+                result.FailureReason = ReconnectFailureReason.StateCollision; 
+                return result; 
+            }
             if (!Rooms.ReconnectLifecycleEnabled)
-            { result.FailureReason = ReconnectFailureReason.SynchronizationUnavailable; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.SynchronizationUnavailable; 
+                return result; 
+            }
             ulong oldTransport = player.ClientId;
             if (!player.TryBeginRestore(session.ClientId, now, request.Mode == ReconnectMode.Manual))
-            { result.FailureReason = ReconnectFailureReason.RestoreInProgress; return result; }
+            { 
+                result.FailureReason = ReconnectFailureReason.RestoreInProgress; 
+                return result; 
+            }
             uint generation = player.ConnectionGeneration;
             reservations.Add(player, generation);
             completed.Remove(player); completionChannels.Remove(player);
@@ -127,7 +162,6 @@ namespace TrollArena.Server.Room
             bool carryMoved = false, scoreMoved = false, contextMoved = false, mappingMoved = false, committed = false;
             try
             {
-                // Preflight and commit run on Unity's main thread without yielding or external callbacks.
                 if (!carry.TryTransferCarryState(source, session.ClientId)) throw new InvalidOperationException();
                 carryMoved = source != session.ClientId;
                 if (!scores.TransferPlayerScore(source, session.ClientId, out _)) throw new InvalidOperationException();
@@ -142,22 +176,35 @@ namespace TrollArena.Server.Room
                 if (player.PlayerObject != null && player.PlayerObject.IsSpawned)
                 {
                     foreach (RoomPlayer other in room.MatchParticipants.Values)
-                        if (other.PlayerObject != null && other.PlayerObject.IsSpawned &&
-                            other.ConnectionState != PlayerConnectionState.PermanentlyRemoved &&
-                            !other.PlayerObject.IsNetworkVisibleTo(session.ClientId))
-                            other.PlayerObject.NetworkShow(session.ClientId);
-                    // Ownership stays with the server until the Step 09 acknowledgement boundary.
-                    // This also blocks ownership-required item/combat RPCs while synchronizing.
+                    {
+                        if (other.PlayerObject == null ||
+                            !other.PlayerObject.IsSpawned ||
+                            other.ConnectionState ==
+                                PlayerConnectionState.PermanentlyRemoved)
+                            continue;
+
+                        NetworkObject obj = other.PlayerObject;
+
+                        if (RoomObjectVisibility.CanObserve(
+                                Rooms, room, session.ClientId) &&
+                            obj.CheckObjectVisibility != null &&
+                            obj.CheckObjectVisibility(session.ClientId) &&
+                            !obj.IsNetworkVisibleTo(session.ClientId))
+                        {
+                            obj.NetworkShow(session.ClientId);
+                        }
+                    }
                     player.PlayerObject.GetComponent<NetworkPlayerMovement>()?.ServerSuspendConnectionInput();
                     player.PlayerObject.GetComponent<ServerPlayerMovement>()?.ServerResetInputSequence();
                     carry.RefreshCarryWeight(session.ClientId);
                 }
+                RoomObjectVisibility.ShowAuthorizedForClient(session.ClientId);
                 FindFirstObjectByType<ScoringGiftSpawnSystem>()?.ShowRoomToClient(room.RoomId, session.ClientId);
-                FindFirstObjectByType<TrollArena.Server.Item.ServerItemSpawnSystem>()?.ShowRoomToClient(room.RoomId, session.ClientId);
+                FindFirstObjectByType<ServerItemSpawnSystem>()?.ShowRoomToClient(room.RoomId, session.ClientId);
                 result.Accepted = true; result.RequiresSynchronization = true;
                 result.ConnectionGeneration = generation; result.FailureReason = ReconnectFailureReason.None;
                 result = Capture(room, player, result);
-                result.SynchronizationRevision = TrollArena.Shared.Gift.GiftNetworkBridge.NextStateRevision();
+                result.SynchronizationRevision = GiftNetworkBridge.NextStateRevision();
                 synchronizations[player] = result;
                 channels[player] = channel;
                 Debug.Log($"[RESTORE] Prepared | Request={result.RequestId} | Generation={generation} | Revision={result.SynchronizationRevision}");
@@ -174,9 +221,12 @@ namespace TrollArena.Server.Room
                     player.UpdateClientId(oldTransport);
                 }
                 session.PlayerObject = null;
-                // Committed dictionaries keep their new source; retries never copy data back or duplicate it.
                 Debug.LogError($"[RESTORE] Preparation interrupted: {exception.GetType().Name}");
                 Interrupt(player, generation);
+                RoomObjectVisibility.HideUnauthorizedForClient(session.ClientId);
+                result.Accepted = false;
+                result.RequiresSynchronization = false;
+
                 result.FailureReason = ReconnectFailureReason.RestoreFailed;
             }
             return result;
@@ -352,6 +402,7 @@ namespace TrollArena.Server.Room
             if (player.PlayerObject != null && player.PlayerObject.IsSpawned)
                 player.PlayerObject.RemoveOwnership();
             player.TryInterruptRestore(player.ClientId, generation, NetworkManager.Singleton.ServerTime.Time);
+            RoomObjectVisibility.HideUnauthorizedForClient(player.ClientId);
             RoomManager.ReconnectDiagnostic("RESTORE_ABORTED", player, "Stage=Prepared | Phase=CleanupCompleted");
             reservations.Remove(player);
             synchronizations.Remove(player); channels.Remove(player);
@@ -365,6 +416,7 @@ namespace TrollArena.Server.Room
             player.InterruptUnconfirmedCompletion(result.ConnectionGeneration, result.DisconnectedAt,
                 result.ReconnectDeadline, NetworkManager.Singleton.ServerTime.Time);
             if (player.PlayerObject != null && player.PlayerObject.IsSpawned) player.PlayerObject.RemoveOwnership();
+            RoomObjectVisibility.HideUnauthorizedForClient(session.ClientId);
             RoomManager.ReconnectDiagnostic("RESTORE_ABORTED", player, "Stage=CompletedUnconfirmed | Phase=CleanupCompleted");
             completed.Remove(player); completionChannels.Remove(player);
         }

@@ -28,11 +28,6 @@ public class PlayerSessionManager : MonoBehaviour
 
     public void ConfigureBackend(string url, string token)
     {
-//<<<<<<< HEAD
-//        var envUrl = Environment.GetEnvironmentVariable("TROLLARENA_BACKEND_URL");
-//        backendUrl = ConnectionApprovalHandler.ResolveBackendBaseUrl(backendUrl, envUrl);
-//        var envToken = Environment.GetEnvironmentVariable("TROLLARENA_CLEANUP_TOKEN");
-//        if (!string.IsNullOrEmpty(envToken)) serverToken = envToken;
         if (roomManager == null) roomManager = FindFirstObjectByType<RoomManager>();
         if (!string.IsNullOrWhiteSpace(url)) backendUrl = url.TrimEnd('/');
         if (!string.IsNullOrWhiteSpace(token)) serverToken = token;
@@ -117,16 +112,12 @@ public class PlayerSessionManager : MonoBehaviour
             $"[SESSION] Player session removed. " +
             $"ClientId={clientId}"
         );
-
-        // New event for the upcoming reconnect lifecycle.
         PlayerDisconnected?.Invoke(
             session,
             disconnectType
         );
         
         RoomManager.ReconnectDiagnostic("DISCONNECT", diagnosticParticipant, $"Phase=AfterLegacyCleanup | Classification={disconnectType} | SecurePreservation=false | LegacyLeave=true | OwnerBefore={diagnosticOwnerBefore}");
-
-        // Tự động thông báo sang Backend giải phóng cờ is_in_match khi người chơi rớt mạng / tắt ngang
         if (!session.HasRequestedPermanentLeave && !string.IsNullOrEmpty(session.UserId))
         {
             StartCoroutine(NotifyBackendClearPlayer(session.UserId));
@@ -172,7 +163,18 @@ public class PlayerSessionManager : MonoBehaviour
     {
         return sessions.TryGetValue(clientId, out session);
     }
+    public bool TryGetAuthorizedPayload(ulong clientId, out ConnectionPayload payload)
+    {
+        payload = null;
 
+        if (connectionApprovalHandler == null || !sessions.TryGetValue(clientId, out PlayerSession session))
+            return false;
+
+        if (!connectionApprovalHandler.TryGetApprovedPayload(clientId, out payload))
+            return false;
+
+        return payload != null && !string.IsNullOrWhiteSpace(session.UserId) && session.UserId == payload.userId;
+    }
     public void UpdateSessionAvatar(ulong clientId, string avatarId)
     {
         if (sessions.TryGetValue(clientId, out PlayerSession session))

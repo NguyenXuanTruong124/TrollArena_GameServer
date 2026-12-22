@@ -12,5 +12,8 @@ namespace TrollArena.Shared.Network
         public string avatarId;
         public string clientVersion;
         public string protocolVersion;
+        public string roomId;
+        public string matchSessionId;
+        public bool automaticReconnect;
     }
 }
