@@ -350,6 +350,7 @@ namespace TrollArena.Server.Editor
                 platformInstance.localScale = Vector3.one;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(platformInstance);
 
+                EnsureFirePropCollisions(root);
                 PrefabUtility.SaveAsPrefabAsset(root, FireMapPrefabPath);
             }
             finally
@@ -627,8 +628,57 @@ namespace TrollArena.Server.Editor
             WireFallRespawnZone(oob, safeRespawn);
         }
 
+        // Keep the walkable deck separate from the hollow space beneath it.
+        // Called for both the prefab and scene so a later map sync preserves this fix.
+        public static void EnsureFirePropCollisions(GameObject fireMap)
+        {
+            var lowerChest = fireMap.transform.Find("Demonstration/ChestBig_001");
+            if (lowerChest != null)
+                UnityEngine.Object.DestroyImmediate(lowerChest.gameObject);
+
+            // This decoration also contains detached copies of the lid and inner gold.
+            // Remove only those copies beside the deleted chest, preserving other treasure.
+            var decoration = fireMap.transform.Find("Demonstration");
+            var formerChestPosition = new Vector3(130.81213f, 17.570744f, 11.542112f);
+            if (decoration != null)
+            {
+                foreach (var piece in decoration.Cast<Transform>().Where(t =>
+                    (t.name == "Lid_002" || t.name == "GoldPile_002") &&
+                    (t.position - formerChestPosition).sqrMagnitude < 4f).ToArray())
+                    UnityEngine.Object.DestroyImmediate(piece.gameObject);
+            }
+
+            var pedestal = fireMap.GetComponentsInChildren<Transform>(true)
+                .Single(t => t.name == "PedestalBig_001");
+            var mesh = pedestal.GetComponent<MeshFilter>().sharedMesh;
+            if (mesh == null) throw new InvalidOperationException("Missing statue pedestal mesh");
+            var bounds = mesh.bounds;
+            const float thickness = 0.5f;
+            var scale = pedestal.lossyScale;
+            var center = new Vector3(bounds.center.x,
+                bounds.max.y - thickness / (2f * Mathf.Abs(scale.y)), bounds.center.z);
+            var gameplay = FindChildByName(fireMap.transform, "_GAMEPLAY") ?? fireMap.transform;
+            var floor = gameplay.Find("StatuePedestalCollider");
+            if (floor == null)
+            {
+                floor = new GameObject("StatuePedestalCollider").transform;
+                floor.SetParent(gameplay, false);
+            }
+            floor.gameObject.layer = LayerMask.NameToLayer("Ground");
+            floor.localScale = Vector3.one;
+            floor.SetPositionAndRotation(pedestal.TransformPoint(center), pedestal.rotation);
+            var box = floor.GetComponent<BoxCollider>();
+            if (box == null) box = floor.gameObject.AddComponent<BoxCollider>();
+            box.enabled = true;
+            box.isTrigger = false;
+            box.center = Vector3.zero;
+            box.size = new Vector3(bounds.size.x * Mathf.Abs(scale.x), thickness,
+                bounds.size.z * Mathf.Abs(scale.z));
+        }
+
         private static void EnsureFireSantaBase(GameObject fireMap)
         {
+            EnsureFirePropCollisions(fireMap);
             Transform existing = fireMap.transform.Find("Fire_DepositZone");
             GameObject go;
             if (existing != null)
@@ -951,7 +1001,7 @@ namespace TrollArena.Server.Editor
                     }
                 }
 
-                var landings = FireStatueStepTops.Concat(new[] { new Vector3(136.15f, 22.93f, 8.89f) }).ToArray();
+                var landings = FireStatueStepTops.Concat(new[] { new Vector3(136.15f, 23.35f, 8.89f) }).ToArray();
                 for (int i = 0; i < landings.Length; i++)
                 {
                     Vector3 landing = landings[i];
